@@ -9,6 +9,7 @@ import { int, pathD, pct, tag, touchesDisc } from "../svg.ts";
 import { SUN_DATES, type SunDate } from "../m7/sun.ts";
 import { RING_M, sunAround } from "../proposal.ts";
 import { dec } from "./walking.ts";
+import { frameArea, frameDist, inside, insideK, touchesFrame } from "../frame.ts";
 
 export function overview(c: Ctx): string {
   const { s, lang, R, v } = c, col = s.color, t = T[lang] as any, ov = t.ov;
@@ -47,7 +48,7 @@ export type OvCell = { id: string; v: string; k: string; sub?: string; n: number
 export function overviewCells(c: Ctx, inb = framed(c, true), md: SunDate = SUN_DATES.includes(c.p.date as SunDate) ? (c.p.date as SunDate) : "12-21") {
   const { s, lang, R } = c, col = s.color, t = T[lang] as any, ov = t.ov;
   const P = c.site.proposal;
-  const disc = Math.PI * R * R;
+  const disc = frameArea(c.f);
   let cells: OvCell[], notes: string[], ans: { v: string; k: string; color?: string }[];
   if (P) {
     const st = P.stats, b = st.boundary_m2, sa = sunAround(c.site.__base, c.site, md);
@@ -65,15 +66,15 @@ export function overviewCells(c: Ctx, inb = framed(c, true), md: SunDate = SUN_D
     ans = b ? [{ v: dec(st.far, 2, lang), k: ov.far, color: col.accent }, { v: pct(st.footprint_m2, b, lang), k: ov.cover_p }]
       : [{ v: int(Math.round(st.gfa_m2), lang), k: ov.gfa, color: col.accent }];
   } else {
-    const built = unionAreaInDisc(inb.map((b: any) => b.footprint), R);
+    const built = unionAreaInDisc(inb.map((b: any) => b.footprint), c.f);
     const trusted = inb.filter((b: any) => b.height_m != null && b.confidence !== "C");
     const tallest = trusted.reduce((a: number, b: any) => Math.max(a, b.height_m), 0);
-    const gw = [...c.site.green, ...c.site.water].filter((f: any) => touchesDisc(f.geometry, R));
+    const gw = [...c.site.green, ...c.site.water].filter((f: any) => touchesFrame(f.geometry, c.f));
     gw.forEach((f: any) => c.used.add(f.source));
-    const green = unionAreaInDisc(gw.map((f: any) => f.geometry), R);
-    const roads = c.site.roads.filter((f: any) => touchesDisc(f.geometry, R));
+    const green = unionAreaInDisc(gw.map((f: any) => f.geometry), c.f);
+    const roads = c.site.roads.filter((f: any) => touchesFrame(f.geometry, c.f));
     roads.forEach((f: any) => c.used.add(f.source));
-    const km = roads.reduce((a: number, f: any) => a + lengthInDisc(f.geometry, R), 0) / 1000;
+    const km = roads.reduce((a: number, f: any) => a + lengthInDisc(f.geometry, c.f), 0) / 1000;
     const nC = inb.filter((b: any) => b.confidence === "C").length;
     cells = [
       { id: "bld", n: inb.length, unit: "count", v: int(inb.length, lang), k: ov.bld },

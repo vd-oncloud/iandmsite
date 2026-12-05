@@ -1,5 +1,5 @@
 // M6 (TypeScript) from a local pack, compared with pipeline/cut_site.py.
-//   node scripts/cut.ts [packDir] [--lat 10.7725 --lon 106.698 --r 400 --id hcm-ben-thanh] [--out file] [--py file]
+//   node scripts/cut.ts [packDir] [--lat 10.7725 --lon 106.698 --r 400 --id hcm-ben-thanh] [--frame square] [--out file] [--py file]
 // Default: Ben Thanh from the core pack, compared byte for byte with schema/samples/site-context.ben-thanh.json.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -13,7 +13,7 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 const argv = process.argv.slice(2);
 const opt = (k: string, d: string) => (argv.includes(`--${k}`) ? argv[argv.indexOf(`--${k}`) + 1] : d);
 const pack = (argv[0] && !argv[0].startsWith("--") ? argv[0] : here("../data/packs/vn-hcm/v2026.Q4-core")).replace(/[\\/]+$/, "");
-const isDefault = !argv.some((a) => ["--lat", "--lon", "--r", "--id"].includes(a));
+const isDefault = !argv.some((a) => ["--lat", "--lon", "--r", "--id", "--frame"].includes(a));
 
 export function fileSource(dir: string): PackSource {
   const json = (f: string) => JSON.parse(readFileSync(`${dir}/${f}`, "utf8"));
@@ -25,6 +25,7 @@ const { site, stats } = await cutSite(fileSource(pack), geos, {
   id: opt("id", "hcm-ben-thanh"),
   name: { vi: opt("name-vi", "Chợ Bến Thành, Quận 1, TP.HCM"), en: opt("name-en", "Ben Thanh Market, District 1, HCMC") },
   lat: Number(opt("lat", "10.7725")), lon: Number(opt("lon", "106.698")), r: Number(opt("r", "400")),
+  frame: opt("frame", "circle") === "square" ? "square" : "circle",
 });
 const text = pyDumps(site);
 const issues = validate(site, "site-context");

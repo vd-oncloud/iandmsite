@@ -29,7 +29,7 @@ export const UI: Record<string, [string, string]> = {
   pick_title: ["Chọn khu đất", "Choose a site"],
   pick_sub: ["Bấm lên bản đồ hoặc gõ tên đường, địa danh.", "Click the map or type a street or place name."],
   shape: ["Hình khung", "Frame"], circle: ["Tròn", "Circle"], square: ["Vuông", "Square"],
-  radius: ["Bán kính", "Radius"], analyze: ["Phân tích khu đất", "Analyse site"],
+  radius: ["Bán kính", "Radius"], side: ["Cạnh", "Side"], analyze: ["Phân tích khu đất", "Analyse site"],
   back_set: ["Về bộ tấm đang xem", "Back to the sheets"],
   // panel phân tích
   on_sheet: ["Hiện trên tấm", "Show on sheet"],
@@ -116,6 +116,30 @@ export const CHIP_EN: Record<string, string> = { "Quận 3 cũ": "Old District 3
 export const t = (k: string, en: boolean) => UI[k][en ? 1 : 0];
 export const tf = (k: string, en: boolean, v: Record<string, string | number> = {}) =>
   MSG[k][en ? 1 : 0].replace(/\{(\w+)\}/g, (_, x) => String(v[x] ?? `{${x}}`));
+
+// Self-build
+// Card "No data for this area yet" on the pick screen (B10 session 7): a point outside every pack on this machine.
+Object.assign(UI, {
+  nd_t: ["Khu này chưa có dữ liệu", "No data for this area yet"],
+  nd_1: ["Lần đầu: cài Python 3.12 và thư viện (xem hướng dẫn).", "First time: install Python 3.12 and the libraries (see the guide)."],
+  nd_2: ["Trong thư mục app, chạy:", "In the app folder, run:"],
+  nd_3: ["Tải lại trang, vùng mới hiện trên bản đồ.", "Reload the page; the new area shows on the map."],
+  nd_copy: ["Chép lệnh", "Copy"],
+  nd_copied: ["Đã chép lệnh.", "Command copied."],
+  nd_copy_err: ["Không chép được, hãy bôi đen lệnh để chép.", "Could not copy; select the command instead."],
+  nd_link: ["Xem hướng dẫn chi tiết →", "Read the full guide →"],
+} satisfies Record<string, [string, string]>);
+Object.assign(MSG, {
+  nd_p: ["Máy này chỉ có dữ liệu {a}. Khu khác bạn tự dựng được, mỗi ô 11 × 11 km mất khoảng {m} phút:",
+    "This computer only has data for {a}. You can build other areas yourself, about {m} minutes per 11 × 11 km cell:"],
+  out_any: ["Chưa có dữ liệu tại {p}.", "No data at {p}."],
+  pack_open: ["Đang mở gói {v}…", "Opening pack {v}…"],
+} satisfies Record<string, [string, string]>);
+/** Self-build guide (docs/, VI + EN). */
+export const GUIDE_URL = {
+  vi: "https://github.com/vd-oncloud/iandmsite/blob/main/docs/tu-dung-vung.md",
+  en: "https://github.com/vd-oncloud/iandmsite/blob/main/docs/build-your-area.md",
+};
 
 // Proposal
 // Words of the proposed-massing screen (B10 session 5). Kept as one block at the end of the file (session 3 edits the sheet

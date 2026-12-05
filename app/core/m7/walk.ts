@@ -2,6 +2,7 @@
 // Graph: every road vertex is a node (key = coordinates to the cm; Overture segments share vertices at junctions),
 // consecutive vertices are edges. Start = the centre snapped to the nearest edge (the snap distance is walked too).
 // Dijkstra with a binary heap, ties broken by node key → same result in every runtime.
+import { asFrame, type Fr } from "../frame.ts";
 type Pt = [number, number];
 
 /** Walking speed: 4.8 km/h = 80 m per minute (common planning value; ITE / TCVN guides use 4–5 km/h). */
@@ -18,7 +19,8 @@ export type Walk = { pieces: WalkPiece[]; start: Pt; snap_m: number; max_in_R: n
 
 const key = (p: Pt) => `${p[0].toFixed(2)},${p[1].toFixed(2)}`;
 
-export function walk(roads: any[], R = Infinity): Walk {
+export function walk(roads: any[], fr: number | Fr = Infinity): Walk {
+  const f = asFrame(fr), R = f.R, sq = f.shape === "square";
   const nodes = new Map<string, number>(); // key → index
   const P: Pt[] = [];
   const adj: [number, number][][] = []; // [to, length]
@@ -116,7 +118,7 @@ export function walk(roads: any[], R = Infinity): Walk {
     for (let i = 0; i < k; i++) {
       const s0 = (i / k) * L, s1 = ((i + 1) / k) * L, dm = along(e, (s0 + s1) / 2, L), band = bandOf(dm);
       const mx = ax + ((bx - ax) * (i + 0.5)) / k, my = ay + ((by - ay) * (i + 0.5)) / k;
-      if (isFinite(dm) && mx * mx + my * my <= R * R && dm > maxIn) maxIn = dm;
+      if (isFinite(dm) && (sq ? Math.abs(mx) <= R && Math.abs(my) <= R : mx * mx + my * my <= R * R) && dm > maxIn) maxIn = dm;
       const p1: Pt = [ax + ((bx - ax) * (i + 1)) / k, ay + ((by - ay) * (i + 1)) / k];
       if (cur && cur.band === band) cur.pts.push(p1);
       else {

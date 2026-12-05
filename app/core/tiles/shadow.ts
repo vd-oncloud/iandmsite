@@ -22,7 +22,7 @@ export function shadow(c: Ctx): string {
   const sun = sunAt(c.site, md, hour * 60), vec = sun.vec, up = sun.alt > 0;
   const X = (p: Pt) => n(v.ox + p[0] * v.k), Y = (p: Pt) => n(v.oy - p[1] * v.k);
   const d = (rs: Pt[][]) => rs.map((r) => "M" + r.map((p) => `${X(p)},${Y(p)}`).join("L") + "Z").join("");
-  const near = (p: Prism) => p.rings.some((r) => r.some(([x, y]) => x * x + y * y < (R + 80) * (R + 80))); // frame + room for long shadows in
+  const near = (p: Prism) => p.rings.some((r) => r.some(([x, y]) => c.f.shape === "square" ? Math.max(Math.abs(x), Math.abs(y)) < R + 80 : x * x + y * y < (R + 80) * (R + 80))); // frame + room for long shadows in
   const all = prismsOf(c.site).filter(near);
   const SH = col.shadow ?? col.text_muted, LOST = col.shadow_lost ?? "#3f9152", ADD = col.accent;
   const [open, close] = page(c, "shadow");

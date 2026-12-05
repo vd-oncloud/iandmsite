@@ -1,5 +1,6 @@
 """Independent numbers for the B5 tiles (check A3: numbers on the tile = numbers in the data), computed with shapely,
-not with the tile code. Run once per sample change:  py -3.12 scripts/b5_expected.py  → tests/b5-expected.json
+not with the tile code. Run once per sample change:  py -3.12 scripts/b5_expected.py [--square]  → tests/b5-expected.json
+(--square: square sample, frame = the square, zones = 3 × 3 equal cells → tests/b5-expected-square.json)
 Ben Thanh sample, frame = disc R around the origin (local metres)."""
 import json
 from pathlib import Path
@@ -8,9 +9,13 @@ from shapely.geometry import Point, shape
 from shapely.ops import unary_union
 
 ROOT = Path(__file__).resolve().parents[1]
-site = json.loads((ROOT / "schema/samples/site-context.ben-thanh.json").read_text(encoding="utf-8"))
+import sys
+SQUARE = "--square" in sys.argv   # B10: square frame sample (site-context.ben-thanh-square.json → *-square.json)
+SAMPLE = "site-context.ben-thanh-square.json" if SQUARE else "site-context.ben-thanh.json"
+site = json.loads((ROOT / "schema/samples" / SAMPLE).read_text(encoding="utf-8"))
 R = site["frame"]["radius_m"]
-disc = Point(0, 0).buffer(R, quad_segs=1024)
+disc = shapely.box(-R, -R, R, R) if SQUARE else Point(0, 0).buffer(R, quad_segs=1024)
+INSIDE = (lambda x, y: abs(x) <= R and abs(y) <= R) if SQUARE else (lambda x, y: math.hypot(x, y) <= R)
 inb = [b for b in site["buildings"] if b["in_frame"]]
 
 
@@ -23,7 +28,7 @@ touch = lambda fs: [f for f in fs if shape(f["geometry"]).intersects(disc)]
 green, water, roads = touch(site["green"]), touch(site["water"]), touch(site["roads"])
 lv = lambda f: min(5, max(1, f.get("level") or 5))
 out = dict(
-    sample="site-context.ben-thanh.json",
+    sample=SAMPLE,
     frame_area_m2=round(disc.area, 1),
     buildings=dict(n=len(inb), built_m2=round(area_in([b["footprint"] for b in inb]), 1)),
     green=dict(n=len(green), area_m2=round(area_in([f["geometry"] for f in green]), 1)),
@@ -46,7 +51,12 @@ def zone(feats, area):
         geo = shape(g)
         first = geo if geo.geom_type == "Polygon" else geo.geoms[0]
         cx, cy = Polygon(first.exterior).centroid.coords[0]
-        z = 8 if math.hypot(cx, cy) < R / 3 else round(((math.degrees(math.atan2(cx, cy)) + 360) / 45)) % 8
+        if SQUARE:   # 3 × 3 cells: (row south→north, col west→east) → zone
+            col = -1 if cx < -R / 3 else 1 if cx > R / 3 else 0
+            row = -1 if cy < -R / 3 else 1 if cy > R / 3 else 0
+            z = [5, 4, 3, 6, 8, 2, 7, 0, 1][(row + 1) * 3 + col + 1]
+        else:
+            z = 8 if math.hypot(cx, cy) < R / 3 else round(((math.degrees(math.atan2(cx, cy)) + 360) / 45)) % 8
         A[z] += area(geo)
     best = max(range(9), key=lambda z: (A[z], -z))
     share = A[best] / sum(A)
@@ -68,7 +78,7 @@ if w:
 from collections import Counter
 import numpy as np
 out["use"] = dict(Counter(b.get("use") or "none" for b in inb))
-fin = [f for f in site.get("facilities", []) if math.hypot(*f["position"]) <= R]
+fin = [f for f in site.get("facilities", []) if INSIDE(*f["position"])]
 sch = [math.hypot(*f["position"]) for f in fin if f["kind"] == "education"]
 out["facilities"] = dict(n=len(fin), by_kind=dict(Counter(f["kind"] for f in fin)), solid=sum(1 for f in fin if "geometry" in f),
                          nearest_school_m=round(min(sch), 1) if sch else None)
@@ -79,7 +89,7 @@ out["trees"] = dict(n=len(tr), area_m2=round(area_in([f["geometry"] for f in tr]
 t = site.get("terrain")
 if t:
     zs = np.array([t["z"][j * t["nx"] + i] for j in range(t["ny"]) for i in range(t["nx"])
-                   if t["z"][j * t["nx"] + i] is not None and math.hypot(t["x0"] + i * t["step_m"], t["y0"] + j * t["step_m"]) <= R])
+                   if t["z"][j * t["nx"] + i] is not None and INSIDE(t["x0"] + i * t["step_m"], t["y0"] + j * t["step_m"])])
     out["terrain"] = dict(n=int(zs.size), p5=round(float(np.percentile(zs, 5)), 2), p95=round(float(np.percentile(zs, 95)), 2))
-(ROOT / "tests/b5-expected.json").write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+(ROOT / ("tests/b5-expected-square.json" if SQUARE else "tests/b5-expected.json")).write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 print(json.dumps(out, ensure_ascii=False))

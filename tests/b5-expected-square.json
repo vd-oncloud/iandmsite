@@ -1,0 +1,126 @@
+{
+ "sample": "site-context.ben-thanh-square.json",
+ "frame_area_m2": 640000.0,
+ "buildings": {
+  "n": 1091,
+  "built_m2": 180514.9
+ },
+ "green": {
+  "n": 44,
+  "area_m2": 68730.7
+ },
+ "water": {
+  "n": 3,
+  "area_m2": 320.8
+ },
+ "roads": {
+  "1": {
+   "n": 55,
+   "km": 3.268
+  },
+  "2": {
+   "n": 35,
+   "km": 2.075
+  },
+  "3": {
+   "n": 58,
+   "km": 4.981
+  },
+  "4": {
+   "n": 39,
+   "km": 3.318
+  },
+  "5": {
+   "n": 201,
+   "km": 11.603
+  }
+ },
+ "highrise_28": 49,
+ "lowrise_14": 688,
+ "zones": {
+  "highrise_28": {
+   "zone": 2,
+   "share": 0.2936
+  },
+  "lowrise_14": {
+   "zone": -1,
+   "share": 0.1917
+  },
+  "green": {
+   "zone": 5,
+   "share": 0.6691
+  }
+ },
+ "wind": {
+  "year": {
+   "bin_share": [
+    0.42066,
+    0.43683,
+    0.10601,
+    0.00995,
+    0.00033
+   ],
+   "max_dir": 6
+  },
+  "dry": {
+   "bin_share": [
+    0.37612,
+    0.45116,
+    0.13405,
+    0.01251,
+    0.00031
+   ],
+   "max_dir": 6
+  },
+  "wet": {
+   "bin_share": [
+    0.45214,
+    0.42666,
+    0.08621,
+    0.00817,
+    0.00036
+   ],
+   "max_dir": 10
+  }
+ },
+ "use": {
+  "none": 674,
+  "residential": 115,
+  "commercial": 263,
+  "civic": 15,
+  "religion": 9,
+  "education": 10,
+  "health": 5
+ },
+ "facilities": {
+  "n": 36,
+  "by_kind": {
+   "education": 11,
+   "religion": 10,
+   "health": 4,
+   "culture": 7,
+   "civic": 2,
+   "market": 2
+  },
+  "solid": 14,
+  "nearest_school_m": 220.2
+ },
+ "trees": {
+  "n": 372,
+  "area_m2": 68177.4,
+  "by_band": {
+   "1": 33841.9,
+   "2": 31941.5,
+   "3": 2394.1
+  },
+  "zone": {
+   "zone": 5,
+   "share": 0.3158
+  }
+ },
+ "terrain": {
+  "n": 729,
+  "p5": 3.24,
+  "p95": 10.6
+ }
+}

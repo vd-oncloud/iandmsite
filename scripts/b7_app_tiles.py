@@ -1,7 +1,7 @@
 """B7 check C3 (app side): the tiles the real app makes in a browser, saved as the app saves them, for comparison with MCP.
 Against the dev server (npm run dev → :5178), Chromium via playwright.
 Run: py -3.12 scripts/b7_app_tiles.py <outDir> [--link <token>]
-  cases: chip "Bến Thành" and the point 10.7801 N 106.6952 E (R 400): every data tile × paper/dark × vi/en via the app's
+  cases: chip "Bến Thành" and the point 10.7801 N 106.6952 E (R 400), each round and square (B10): every data tile × paper/dark × vi/en via the app's
   svgOf (the string its Tải SVG button saves) · with --link <token> (a ?p= Proposal link made by scripts/b7_compare.ts):
   the app opens the link, cuts, loads + locks the Proposal; the 5 reacting tiles are saved from the Proposal view.
 Files: <outDir>/<site id>[__<proposal id>]__<tile>__<style>__<lang>.svg + shot_*.png. Exits 1 on any page error."""
@@ -68,7 +68,17 @@ with sync_playwright() as p:
         pg.evaluate("window.__iandm.pick(106.6952, 10.7801, 400)")
         pg.click("#go"); wait_cut(pg)
         n2 = dump(pg)
-        print(f"Bến Thành {n1} tấm · điểm 10.7801,106.6952 {n2} tấm")
+        # square frame (B10): the toggle on the pick card, then the same two sites
+        pg.click("#edit")
+        pg.click('#chips button:has-text("Bến Thành")'); pg.click("#fr-square")
+        pg.click("#go"); wait_cut(pg)
+        n3 = dump(pg)
+        pg.screenshot(path=str(out / "shot_app_ben-thanh_square.png"))
+        pg.click("#edit")
+        pg.evaluate("window.__iandm.pick(106.6952, 10.7801, 400, undefined, 'square')")
+        pg.click("#go"); wait_cut(pg)
+        n4 = dump(pg)
+        print(f"Bến Thành {n1} tấm · điểm 10.7801,106.6952 {n2} tấm · vuông: Bến Thành {n3} · điểm {n4}")
     br.close()
 if errors:
     print("\n".join(errors[:10])); sys.exit(1)

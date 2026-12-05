@@ -12,6 +12,7 @@ import { blockUse, markIslands } from "./core/m7/density.ts";
 import { walk, WALK_M_PER_MIN } from "./core/m7/walk.ts";
 import { sunHours, SUN_DATES } from "./core/m7/sun.ts";
 import { median } from "./core/tiles/block.ts";
+import { frameArea, insideK, touchesFrame } from "./core/frame.ts";
 
 export type Lang = "vi" | "en";
 export type Num = { v: string; sub?: string; k: string };
@@ -74,7 +75,7 @@ const km = (m: number, lang: Lang = "vi") => `${lang === "vi" ? (m / 1000).toFix
 export function tileNumbers(site: any, tile: TileId, p: Params, lang: Lang = "vi"): Num[] {
   const c = context(site, STYLES.paper, lang, p);
   const w = (vi: string, en: string) => (lang === "en" ? en : vi);
-  const R = c.R, disc = Math.PI * R * R;
+  const R = c.f, disc = frameArea(c.f);
   const inb = framed(c);
   const hasH = inb.filter((b: any) => b.height_m != null);
   const maxH = hasH.reduce((a: number, b: any) => Math.max(a, b.height_m), 0);
@@ -98,14 +99,14 @@ export function tileNumbers(site: any, tile: TileId, p: Params, lang: Lang = "vi
       ];
     }
     case "green": {
-      const g = site.green.filter((f: any) => touchesDisc(f.geometry, R));
-      const wt = site.water.filter((f: any) => touchesDisc(f.geometry, R));
+      const g = site.green.filter((f: any) => touchesFrame(f.geometry, R));
+      const wt = site.water.filter((f: any) => touchesFrame(f.geometry, R));
       const ga = g.length ? unionAreaInDisc(g.map((f: any) => f.geometry), R) : 0;
       const wa = wt.length ? unionAreaInDisc(wt.map((f: any) => f.geometry), R) : 0;
       return [{ v: pct(ga, disc, lang), k: w("cây xanh / khu đất", "green / site") }, { v: pct(wa, disc, lang), k: w("mặt nước / khu đất", "water / site") }, { v: int(g.length + wt.length, lang), k: w("mảng xanh + nước", "green + water patches") }];
     }
     case "roads": {
-      const rs = site.roads.filter((f: any) => touchesDisc(f.geometry, R));
+      const rs = site.roads.filter((f: any) => touchesFrame(f.geometry, R));
       const lv = (f: any) => Math.min(5, Math.max(1, f.level ?? 5));
       const L = (k: (x: number) => boolean) => rs.filter((f: any) => k(lv(f))).reduce((a: number, f: any) => a + lengthInDisc(f.geometry, R), 0);
       return [{ v: km(L(() => true), lang), k: w("tổng chiều dài đường", "total road length") }, { v: km(L((x) => x <= 2), lang), k: w("đường chính (cấp 1–2)", "main roads (level 1–2)") }, { v: km(L((x) => x === 5), lang), k: w("lối đi / hẻm", "paths / alleys") }];
@@ -129,7 +130,7 @@ export function tileNumbers(site: any, tile: TileId, p: Params, lang: Lang = "vi
         { v: pct(k("residential"), known.length, lang), k: w("ở / nhà biết chức năng", "residential / known use") }];
     }
     case "facilities": {
-      const f = (site.facilities ?? []).filter((x: any) => Math.hypot(x.position[0], x.position[1]) <= R);
+      const f = (site.facilities ?? []).filter((x: any) => insideK(R, x.position[0], x.position[1], 1));
       const k = (g: string) => f.filter((x: any) => x.kind === g).length;
       return [{ v: int(f.length, lang), k: w("công trình công cộng", "public facilities") }, { v: int(k("education"), lang), k: w("trường học", "schools") }, { v: int(k("health"), lang), k: w("y tế", "health") }];
     }
@@ -179,14 +180,14 @@ const dec = (x: number, d: number, lang: Lang) => (lang === "vi" ? x.toFixed(d).
 export function siteFacts(site: any, lang: Lang = "vi"): Num[] {
   const c = context(site, STYLES.paper, lang, {});
   const w = (vi: string, en: string) => (lang === "en" ? en : vi);
-  const R = c.R, disc = Math.PI * R * R;
+  const R = c.f, disc = frameArea(c.f);
   const inb = framed(c);
   const built = unionAreaInDisc(inb.map((b: any) => b.footprint), R);
   const maxH = inb.reduce((a: number, b: any) => (b.height_m != null ? Math.max(a, b.height_m) : a), 0);
   // green + water, as the Site overview tile and MCP describe_site count it (same number on the same screen)
-  const g = [...site.green, ...site.water].filter((f: any) => touchesDisc(f.geometry, R));
+  const g = [...site.green, ...site.water].filter((f: any) => touchesFrame(f.geometry, R));
   const ga = g.length ? unionAreaInDisc(g.map((f: any) => f.geometry), R) : 0;
-  const roads = site.roads.filter((f: any) => touchesDisc(f.geometry, R)).reduce((a: number, f: any) => a + lengthInDisc(f.geometry, R), 0);
+  const roads = site.roads.filter((f: any) => touchesFrame(f.geometry, R)).reduce((a: number, f: any) => a + lengthInDisc(f.geometry, R), 0);
   const C = inb.filter((b: any) => b.confidence === "C").length;
   return [
     { v: int(inb.length, lang), k: w("Nhà trong khung", "Buildings in frame") }, { v: pct(built, disc, lang), k: w("Mật độ xây dựng", "Site coverage") },

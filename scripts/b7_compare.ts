@@ -1,7 +1,7 @@
 // B7 check C3 (MCP side): make the same tiles through the MCP server (stdio, as Claude does) and compare byte for byte with
 // the files the real app saved in a browser (scripts/b7_app_tiles.py).
 //   node scripts/b7_compare.ts <appDir> [--proposal]
-//   without --proposal: chip "Bến Thành" + point 10.7801 N 106.6952 E, every data tile × paper/dark × vi/en
+//   without --proposal: chip "Bến Thành" + point 10.7801 N 106.6952 E, round + square, every data tile × paper/dark × vi/en
 //   --proposal: an AI-placed Proposal on Bến Thành (author ai, confidence U); writes <appDir>/link.txt = the app's ?p= token
 //               for b7_app_tiles.py --link, and compares the 5 reacting tiles when the app files are there.
 import { readFileSync, existsSync, writeFileSync, mkdirSync } from "node:fs";
@@ -36,7 +36,7 @@ const cmp = (file: string) => {
 const DATA = (Object.keys(TILE_INFO) as TileId[]).filter((k) => TILE_INFO[k].status !== "no_open_data");
 
 if (!withP) {
-  for (const args of [{ query: "Bến Thành" }, { lat: 10.7801, lon: 106.6952 }]) {
+  for (const args of [{ query: "Bến Thành" }, { lat: 10.7801, lon: 106.6952 }, { query: "Bến Thành", frame: "square" }, { lat: 10.7801, lon: 106.6952, frame: "square" }]) {
     const f = await call("find_site", args);
     for (const tile of DATA) for (const style of ["paper", "dark"]) for (const lang of ["vi", "en"])
       cmp((await call("create_tile", { site_id: f.site_id, tile, style, lang })).file);

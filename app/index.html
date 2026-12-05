@@ -33,12 +33,23 @@
     </div>
     <div class="chips" id="chips"></div>
     <div class="tag" id="tag" hidden><i></i><span id="tag-name"></span><span class="mono" id="tag-ll"></span></div>
-    <div class="row2"><span data-u="shape">Hình khung</span><span class="seg2"><button class="on" data-u="circle">Tròn</button><button disabled title="Đang dựng" data-u-title="soon" data-u="square">Vuông</button></span></div>
-    <div class="row2 nb"><span data-u="radius">Bán kính</span><b class="mono" id="rv">400 m</b></div>
+    <div class="row2"><span data-u="shape">Hình khung</span><span class="seg2"><button class="on" id="fr-circle" data-u="circle" aria-pressed="true">Tròn</button><button id="fr-square" data-u="square" aria-pressed="false">Vuông</button></span></div>
+    <div class="row2 nb"><span data-u="radius" id="r-lab">Bán kính</span><b class="mono" id="rv">400 m</b></div>
     <input id="r" class="rng" type="range" min="200" max="800" step="50" value="400" />
     <button class="go" id="go" disabled data-u="analyze">Phân tích khu đất</button>
     <div class="hint" id="hint">Bấm vào bản đồ, gõ tên đường / địa danh, hoặc kéo chấm đỏ để dời khu đất.</div>
     <button class="back" id="back" hidden>← <span data-u="back_set">Về bộ tấm đang xem</span></button>
+  </section>
+  <!-- pick: a point outside every pack on this machine → how to build it (B10 session 7) -->
+  <section class="glass nd" id="nd" hidden aria-live="polite">
+    <b class="nd-t"><i></i><span data-u="nd_t">Khu này chưa có dữ liệu</span></b>
+    <p class="mut2" id="nd-p"></p>
+    <ol>
+      <li data-u="nd_1">Lần đầu: cài Python 3.12 và thư viện (xem hướng dẫn).</li>
+      <li><span class="nd-r"><span data-u="nd_2">Trong thư mục app, chạy:</span><button class="nd-cp" id="nd-cp" data-u="nd_copy">Chép lệnh</button></span><code id="nd-cmd"></code></li>
+      <li data-u="nd_3">Tải lại trang, vùng mới hiện trên bản đồ.</li>
+    </ol>
+    <a id="nd-a" target="_blank" rel="noopener" data-u="nd_link">Xem hướng dẫn chi tiết →</a>
   </section>
   <div class="legal"><span id="pack"></span> · © <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></div>
 

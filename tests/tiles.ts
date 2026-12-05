@@ -336,5 +336,56 @@ for (const [tile, [want, z]] of Object.entries(ansWant)) {
   row(labIds.length > 0 && labIds.length <= 12 && labIds.every((x) => !cIds.has(x)) && /\d+ tầng</.test(group(fl, "height-labels")),
     "switch units=floors", `${labIds.length} labels in floors, none on level C`);
 }
+
+// ---------- B10 square frame: every tile, golden __square, answers vs shapely (b5 / m7 -expected-square.json) ----------
+console.log("— B10 square frame: C3 · A2 golden (__square) · answers vs shapely");
+{
+  const sq = JSON.parse(readFileSync(here("../schema/samples/site-context.ben-thanh-square.json"), "utf8"));
+  const exS = JSON.parse(readFileSync(here("./b5-expected-square.json"), "utf8"));
+  const m7S = JSON.parse(readFileSync(here("./m7-expected-square.json"), "utf8"));
+  const smS = sq.summary, inbS = sq.buildings.filter((b: any) => b.in_frame);
+  let n = 0, same = 0, gold = 0, noGold = 0, square = 0;
+  for (const tile of Object.keys(TILES) as (keyof typeof TILES)[])
+    for (const style of ["paper", "dark"] as const)
+      for (const lang of ["vi", "en"] as const) {
+        const name = `${tile}__${style}__${lang}__square`;
+        const svg = renderTile(sq, { tile, style, lang });
+        n++;
+        if (renderTile(JSON.parse(JSON.stringify(sq)), { tile, style, lang }) === svg) same++;
+        if (/<clipPath id="frame"><rect /.test(svg)) square++;
+        const gf = here(`./golden/${name}.svg`);
+        if (!existsSync(gf)) noGold++;
+        else if (readFileSync(gf, "utf8").replace(/\r\n/g, "\n") === svg) gold++;
+        else row(false, `${name} A2 golden`, "differs → send images for re-approval");
+      }
+  row(same === n, "square C3 identical bytes", `${same}/${n} tile renders`);
+  row(square === n, "square frame drawn as a square", `${square}/${n} clip paths are a rect`);
+  row(noGold === n ? null : gold === n, "square A2 golden", noGold === n ? "no golden yet" : `${gold}/${n} identical`);
+  const hasHS = inbS.filter((b: any) => b.height_m != null).length;
+  const dec = (x: number, d: number) => x.toFixed(d).replace(".", ",");
+  const want: Record<string, [string[], number | null]> = {
+    buildings: [[pctS(exS.buildings.built_m2 / exS.frame_area_m2), String(exS.buildings.n).replace(/\B(?=(\d{3})+(?!\d))/g, ".")], null],
+    highrise: [[String(exS.highrise_28), zv(exS.zones.highrise_28.zone)], exS.zones.highrise_28.zone],
+    lowrise: [[pctS(exS.lowrise_14 / hasHS), zv(exS.zones.lowrise_14.zone)], exS.zones.lowrise_14.zone],
+    green: [[pctS(exS.green.area_m2 / exS.frame_area_m2), zv(exS.zones.green.zone)], exS.zones.green.zone],
+    roads: [[kmS(exS.roads[1].km + exS.roads[2].km), kmS(exS.roads[5].km)], null],
+    confidence: [[pctS((smS.by_confidence.A + smS.by_confidence.B) / smS.buildings_in_frame), pctS(smS.by_confidence.C / smS.buildings_in_frame)], null],
+    walking: [[pctS(m7S.walking.share5), `${dec(m7S.walking.max_min, 1)} phút`], null],
+    block: [[`${dec(m7S.block.median_ha, 2)} ha`, String(m7S.block.whole)], null],
+    density: [[dec(m7S.density.far_gross, 2), pctS(m7S.density.cover)], null],
+  };
+  for (const [tile, [w, z]] of Object.entries(want)) {
+    const svg = renderTile(sq, { tile: tile as any, style: "paper", lang: "vi" });
+    const got = answerVals(svg);
+    // walking %: the core walks 4 m pieces banded at their middle, the shapely script integrates every 0,25 m → band
+    // edges move a few metres (Ben Thanh: +5,7 m in < 5 min for both frames, 0,02 point) — allow 0,1 point
+    const ok = got.length === w.length && got.every((g, i) => g === w[i] || (g.endsWith(" km") && Math.abs(num(g, "vi") - num(w[i], "vi")) <= 0.011)
+      || (tile === "walking" && i === 0 && Math.abs(num(g, "vi") - num(w[i], "vi")) <= 0.1 + 1e-9));
+    row(ok && (z === null || zoneOf(svg) === z), `square ${tile} answer`, `${got.join(" · ")}${z === null ? "" : ` · zone ${zoneOf(svg)}`} (want ${w.join(" · ")})`);
+  }
+  const b = renderTile(sq, { tile: "buildings", style: "paper", lang: "vi" });
+  const d = ids(group(b, "bld")), built = num(legendSub(b, "cover").split("/")[0], "vi");
+  row(d.length === exS.buildings.n && near(built, exS.buildings.built_m2, 0.001), "square buildings drawn + built m²", `${d.length} / ${exS.buildings.n} · ${built} m² vs shapely ${exS.buildings.built_m2}`);
+}
 console.log(bad ? `\n${bad} FAILED` : "\nall passed");
 process.exit(bad ? 1 : 0);

@@ -4,14 +4,15 @@ import { T } from "../i18n.ts";
 import { answer, footer, frameAndHeader, page, type Ctx } from "../chrome.ts";
 import { bgroup, framed, legend, unionAreaInDisc } from "../parts.ts";
 import { int, pct } from "../svg.ts";
+import { frameArea, frameDist, inside, insideK, touchesFrame } from "../frame.ts";
 
 export function buildings(c: Ctx): string {
   const { s, lang, R } = c, t = T[lang];
   const inb = framed(c);
   const [open, close] = page(c, "buildings");
   const o = [open, bgroup(c, "bld", s.color.figure ?? s.color.text, inb), close, frameAndHeader(c, t["buildings.kicker"], t["buildings.title"])];
-  const disc = Math.PI * R * R;
-  const built = unionAreaInDisc(inb.map((b: any) => b.footprint), R);
+  const disc = frameArea(c.f);
+  const built = unionAreaInDisc(inb.map((b: any) => b.footprint), c.f);
   o.push(answer(c, [{ v: pct(built, disc, lang), k: t.ans.cover }, { v: int(inb.length, lang), k: t.ans.n_bld }]));
   o.push(legend(c, t["buildings.legend"], [
     { id: "bld", fill: s.color.figure ?? s.color.text, label: t["buildings.item"], sub: int(inb.length, lang), n: inb.length },

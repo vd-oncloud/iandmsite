@@ -4,6 +4,7 @@ import { T } from "../i18n.ts";
 import { answer, footer, frameAndHeader, MAP, page, type Ctx } from "../chrome.ts";
 import { contextBuildings, framed, legend, lengthInDisc } from "../parts.ts";
 import { esc, int, n, pathD, tag, touchesDisc } from "../svg.ts";
+import { frameArea, frameDist, inside, insideK, touchesFrame } from "../frame.ts";
 
 type Pt = [number, number];
 const WIDTH = [6, 4.4, 3.2, 1.8, 1]; // px per level
@@ -12,7 +13,7 @@ const MAX_NAMES = 10, LABEL_SIZE = 11.5, MIN_GAP = 70;
 export function roads(c: Ctx): string {
   const { s, lang, R, v } = c, col = s.color, t = T[lang];
   const ctxB = framed(c);
-  const rs = c.site.roads.filter((f: any) => touchesDisc(f.geometry, R)).sort((a: any, b: any) => (a.id < b.id ? -1 : 1));
+  const rs = c.site.roads.filter((f: any) => touchesFrame(f.geometry, c.f)).sort((a: any, b: any) => (a.id < b.id ? -1 : 1));
   rs.forEach((f: any) => c.used.add(f.source));
   const lv = (f: any) => Math.min(5, Math.max(1, f.level ?? 5));
   const colour = (k: number) => col.road_lv?.[k - 1] ?? (k <= 3 ? col.text : col.text_muted); // per-tile palette or shared tokens
@@ -36,12 +37,12 @@ export function roads(c: Ctx): string {
 
   const items: any[] = [];
   const km = (L: number) => `${lang === "vi" ? (L / 1000).toFixed(2).replace(".", ",") : (L / 1000).toFixed(2)} km`;
-  const lenOf = (pred: (k: number) => boolean) => rs.filter((f: any) => pred(lv(f))).reduce((a: number, f: any) => a + lengthInDisc(f.geometry, R), 0);
+  const lenOf = (pred: (k: number) => boolean) => rs.filter((f: any) => pred(lv(f))).reduce((a: number, f: any) => a + lengthInDisc(f.geometry, c.f), 0);
   o.push(answer(c, [{ v: km(lenOf((k) => k <= 2)), k: t.ans.main_km, color: colour(1) }, { v: km(lenOf((k) => k === 5)), k: t.ans.alley_km }]));
   for (const k of [1, 2, 3, 4, 5]) {
     const list = rs.filter((f: any) => lv(f) === k);
     if (!list.length) continue;
-    const L = list.reduce((a: number, f: any) => a + lengthInDisc(f.geometry, R), 0);
+    const L = list.reduce((a: number, f: any) => a + lengthInDisc(f.geometry, c.f), 0);
     items.push({ id: `road${k}`, fill: colour(k), line: { w: WIDTH[k - 1], dash: k === 5 ? "3 2.5" : undefined }, label: t.road_lv[k - 1],
       sub: `${lang === "vi" ? String((L / 1000).toFixed(2)).replace(".", ",") : (L / 1000).toFixed(2)} km · ${int(list.length, lang)}`, n: list.length });
   }
@@ -86,7 +87,7 @@ function nameLabels(c: Ctx, rs: any[]): { name: string; pts: Pt[] }[] {
     // longest run of vertices inside 0.88 R
     let best: Pt[] = [], cur: Pt[] = [];
     for (const p of chain) {
-      if (Math.hypot(p[0], p[1]) <= 0.88 * R) cur.push(p);
+      if (insideK(c.f, p[0], p[1], 0.88)) cur.push(p);
       else { if (len(cur) > len(best)) best = cur; cur = []; }
     }
     if (len(cur) > len(best)) best = cur;
@@ -103,7 +104,7 @@ function nameLabels(c: Ctx, rs: any[]): { name: string; pts: Pt[] }[] {
     if (cd.L * v.k < need) continue;
     const mid = along(px, len(px) / 2);
     if (placed.some((p) => Math.hypot(p.mid[0] - mid[0], p.mid[1] - mid[1]) < MIN_GAP)) continue;
-    if (Math.hypot(mid[0] - v.ox, mid[1] - v.oy) > MAP / 2 - 20) continue;
+    if (frameDist(c.f, mid[0] - v.ox, mid[1] - v.oy) > c.hp - 20) continue;
     placed.push({ name: cd.name, pts: px, mid });
   }
   return placed.map(({ name, pts }) => ({ name, pts }));

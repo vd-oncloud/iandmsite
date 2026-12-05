@@ -6,6 +6,7 @@ import { T } from "../i18n.ts";
 import { answer, footer, frameAndHeader, page, text, type Ctx } from "../chrome.ts";
 import { contextBuildings, framed, legend } from "../parts.ts";
 import { int, n, tag } from "../svg.ts";
+import { asFrame, frameDist, insideK, type Fr } from "../frame.ts";
 
 export const FLAT_M = 15;
 const STEPS = [1, 2, 5, 10, 20, 25, 50, 100];
@@ -16,14 +17,15 @@ const q = (a: number[], p: number) => {
 };
 
 /** Relief numbers of the grid inside the frame (shared with the app panel and tests). */
-export function terrainStats(site: any, R: number) {
+export function terrainStats(site: any, fr: number | Fr) {
+  const f = asFrame(fr);
   const tr = site.terrain;
   if (!tr) return null;
   const zs: number[] = [];
   for (let j = 0; j < tr.ny; j++)
     for (let i = 0; i < tr.nx; i++) {
       const z = tr.z[j * tr.nx + i];
-      if (z != null && Math.hypot(tr.x0 + i * tr.step_m, tr.y0 + j * tr.step_m) <= R) zs.push(z);
+      if (z != null && insideK(f, tr.x0 + i * tr.step_m, tr.y0 + j * tr.step_m, 1)) zs.push(z);
     }
   if (!zs.length) return null;
   const p5 = q(zs, 0.05), p95 = q(zs, 0.95);
@@ -58,7 +60,7 @@ function contour(tr: any, L: number): [number, number, number, number][] {
 
 export function terrain(c: Ctx): string {
   const { s, lang, R, v } = c, col = s.color, t = T[lang] as any;
-  const st = terrainStats(c.site, R);
+  const st = terrainStats(c.site, c.f);
   if (st) c.used.add(c.site.terrain.source);
   const [open, close] = page(c, "terrain");
   const o = [open, contextBuildings(c, framed(c))];
@@ -71,7 +73,7 @@ export function terrain(c: Ctx): string {
     const labs: string[] = [];
     for (const L of levels) {
       if (Math.round(L / step) % 5 !== 0) continue;
-      const mid = contour(c.site.terrain, L).map(([x0, y0, x1, y1]) => [(x0 + x1) / 2, (y0 + y1) / 2]).filter(([x, y]) => Math.hypot(x, y) < R * 0.85);
+      const mid = contour(c.site.terrain, L).map(([x0, y0, x1, y1]) => [(x0 + x1) / 2, (y0 + y1) / 2]).filter(([x, y]) => frameDist(c.f, x, y) < R * 0.85);
       if (!mid.length) continue;
       const [x, y] = mid.reduce((a, b) => (b[0] > a[0] ? b : a));
       labs.push(tag("text", { x: n(v.ox + x * v.k), y: n(v.oy - y * v.k + 4), "data-z": L }, `${L} m`));

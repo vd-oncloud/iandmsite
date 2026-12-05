@@ -40,7 +40,7 @@ with sync_playwright() as p:
     pg.on("pageerror", lambda e: errors.append("pageerror: " + str(e)))
     pg.on("console", lambda m: m.type == "error" and errors.append("console: " + m.text))
     if link:
-        pg.goto(f"http://localhost:5178/?p={link}", wait_until="networkidle")
+        pg.goto(f"http://localhost:5178/?lang=vi&theme=paper&p={link}", wait_until="networkidle")
         pg.wait_for_function("window.__iandm !== undefined", timeout=30000)
         wait_cut(pg)
         pg.wait_for_function("window.__iandm.pv() && window.__iandm.pv().step === 'chot' && window.__iandm.pv().res", timeout=120000)
@@ -56,13 +56,14 @@ with sync_playwright() as p:
         pg.screenshot(path=str(out / "shot_app_de-xuat.png"))
         print(f"link: {len(info['res'])} tấm Đề xuất · date {info['date']} hour {info['hour']} cmp {info['cmp']} · author {json.dumps(info['author'])}")
     else:
-        pg.goto("http://localhost:5178/", wait_until="networkidle")
+        pg.goto("http://localhost:5178/?lang=vi&theme=paper", wait_until="networkidle")
         pg.wait_for_function("window.__iandm !== undefined", timeout=30000)
         pg.click('#chips button:has-text("Bến Thành")')
         pg.click("#go"); wait_cut(pg)
         n1 = dump(pg)
         pg.evaluate("document.querySelector('#res').scrollIntoView({block:'start'})"); pg.wait_for_timeout(500)
         pg.screenshot(path=str(out / "shot_app_ben-thanh.png"))
+        pg.click("#edit")  # sidebar · Đổi: back to the map
         pg.evaluate("window.__iandm.pick(106.6952, 10.7801, 400)")
         pg.click("#go"); wait_cut(pg)
         n2 = dump(pg)

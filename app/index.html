@@ -8,84 +8,83 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" />
   <link rel="stylesheet" href="./style.css" />
+  <!-- theme before first paint: remembered choice, else the machine's light/dark setting (B10, Anh 06.12) -->
+  <script>
+    try {
+      const q = new URLSearchParams(location.search).get("theme"), m = q || localStorage.getItem("iandm.theme");
+      const dark = m ? m === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+      document.documentElement.classList.toggle("dark", dark);
+    } catch (e) {}
+  </script>
 </head>
-<!-- Layout "sheet book". States on <body data-st>: chon (pick) · cat (cutting) · kq (result). -->
+<!-- Workbench, 3 zones (B10). States on <body data-st>: chon (pick a site on the map) · cat (cutting) · kq (result). -->
 <body data-st="chon">
-  <header class="hd"><div class="wrap">
-    <div class="brand"><b>I&amp;M Site</b><span class="dot">.</span><small>PHÂN TÍCH KHU ĐẤT</small></div>
-    <div class="sp"></div>
-    <span class="lnk" id="pack" title="Gói dữ liệu vùng">…</span>
-    <span class="sg" data-k="lang" title="Ngôn ngữ chữ trên tấm (giao diện app là tiếng Việt) · Language of the sheets (the app interface is Vietnamese)"><button data-v="vi" class="on">VI</button><button data-v="en">EN</button></span>
-    <span class="sg" data-k="style"><button data-v="paper" class="on">Paper</button><button data-v="dark">Dark</button></span>
-  </div></header>
+  <div id="map"></div>
 
-  <section class="wrap hero1">
-    <div>
-      <h1>Một khu đất ở TP.HCM <span class="mut">— 18 tấm phân tích + model .3dm.</span></h1>
-      <p>Dữ liệu mở (Overture · OSM · Google Open Buildings · ERA5). Cắt ngay trong trình duyệt, không cần đăng nhập.</p>
+  <!-- pick: glass card over the full-bleed map -->
+  <section class="glass card" id="pick">
+    <div class="mk">I<i>&amp;</i>M</div>
+    <h1 data-u="pick_title">Chọn khu đất</h1>
+    <p class="mut2" data-u="pick_sub">Bấm lên bản đồ hoặc gõ tên đường, địa danh.</p>
+    <div class="q">
+      <span class="ic">⌕</span><input id="q" type="search" autocomplete="off" placeholder="Lê Lợi, Pasteur, chợ Bến Thành" />
+      <button class="kbd" id="find" title="Tìm">Enter</button>
+      <ul id="hits" class="hits" hidden></ul>
     </div>
-    <div class="meta">
-      <div><b id="m-n">…</b>nhà trong gói</div>
-      <div><b>18</b>tấm / khu đất</div>
-      <div><b id="m-v">…</b>gói dữ liệu</div>
-    </div>
+    <div class="chips" id="chips"></div>
+    <div class="tag" id="tag" hidden><i></i><span id="tag-name"></span><span class="mono" id="tag-ll"></span></div>
+    <div class="row2"><span data-u="shape">Hình khung</span><span class="seg2"><button class="on" data-u="circle">Tròn</button><button disabled title="Đang dựng" data-u="square">Vuông</button></span></div>
+    <div class="row2 nb"><span data-u="radius">Bán kính</span><b class="mono" id="rv">400 m</b></div>
+    <input id="r" class="rng" type="range" min="200" max="800" step="50" value="400" />
+    <button class="go" id="go" disabled data-u="analyze">Phân tích khu đất</button>
+    <div class="hint" id="hint">Bấm vào bản đồ, gõ tên đường / địa danh, hoặc kéo chấm đỏ để dời khu đất.</div>
+    <button class="back" id="back" hidden>← <span data-u="back_set">Về bộ tấm đang xem</span></button>
   </section>
+  <div class="legal"><span id="pack"></span> · © <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></div>
 
-  <section class="wrap pick" id="pick">
-    <div class="ck-city"><span class="on">TP.HCM</span><span class="soon">Hà Nội · sắp có</span><span class="soon">Đà Nẵng · sắp có</span></div>
-    <div class="ck-chips" id="chips"></div>
-    <div class="ck-map">
-      <div id="map"></div>
-      <div class="ck-search">
-        <span class="q">⌕<input id="q" type="search" autocomplete="off" placeholder="vd: Lê Lợi, Pasteur, chợ Bến Thành" /></span>
-        <button class="find" id="find">Tìm</button>
-        <ul id="hits" class="hits" hidden></ul>
-      </div>
-      <div class="ck-tag" id="tag" hidden><i></i><span id="tag-name"></span><span class="mono" id="tag-ll"></span></div>
-    </div>
-    <div class="ck-bar">
-      <div class="ck-row" id="ctl">
-        <div><span class="lab">Khu đất</span><span class="ck-seg"><span class="on">Điểm</span><span class="off" title="Sắp có: Việt Nam chưa có bản đồ địa chính mở">Lô đất<sup>SẮP CÓ</sup></span><span class="off" title="Ranh khu đất (lô) vẽ trong chế độ Đề xuất, sau khi tạo tấm">Ranh<sup>ĐỀ XUẤT</sup></span></span></div>
-        <div><span class="lab">Hình</span><span class="ck-seg"><span class="on">Tròn</span><span class="off" title="Sắp có: bộ cắt hiện chỉ cắt tròn">Vuông<sup>SẮP CÓ</sup></span><span class="off" title="Sắp có: bộ cắt hiện chỉ cắt tròn">Chữ nhật<sup>SẮP CÓ</sup></span></span></div>
-        <div class="ck-rad"><span class="lab">Bán kính</span><span class="mono"><b id="rv">400 m</b></span><input id="r" type="range" min="200" max="800" step="50" value="400" /></div>
-        <div class="ck-go"><button id="go" disabled>Tạo tấm phân tích</button></div>
-      </div>
-      <div class="prog" id="prog" hidden></div>
-      <div class="ck-hint" id="hint">Bấm vào bản đồ, gõ tên đường / địa danh, hoặc kéo chấm đỏ để dời khu đất.</div>
-      <div class="ck-mass"><span>Khối đề xuất</span><span class="beta">MỚI</span><span class="mut">Tạo tấm xong, bật <b>Đề xuất</b> ở thanh trên: vẽ ranh, đặt khối hộp / đa giác, chốt khối để xem chiều cao, giờ nắng, mật độ, bóng đổ. Nạp khối concept từ .3dm / GLB: bản sau.</span></div>
-    </div>
-  </section>
-
-  <section class="wrap strip5" id="strip5"></section>
-
+  <!-- result: sidebar · sheet · panel -->
   <section id="res" hidden>
-    <div class="st"><div class="wrap">
-      <div class="brand"><b>I&amp;M Site</b><span class="dot">.</span></div>
-      <img class="mini" id="mini" alt="" />
-      <div class="site"><b id="s-name">…</b><span class="mono mut" id="s-ll"></span></div>
-      <button class="edit" id="edit">✎ Sửa khu đất</button>
+    <nav class="glass sb" id="sb">
+      <div class="hd">
+        <div class="mk">I<i>&amp;</i>M</div>
+        <div class="nm"><b>I&amp;M Site</b><small data-u="app_sub">Phân tích khu đất</small></div>
+        <button class="cl" id="sb-cl" aria-label="Thu gọn">‹</button>
+      </div>
+      <label class="sr"><span class="ic">⌕</span><input id="ts" type="search" autocomplete="off" placeholder="Tìm tấm" /><span class="kbd">Ctrl K</span></label>
+      <div class="navl" id="idx"></div>
       <div class="sp"></div>
-      <span class="sg mode" id="mode"><button data-m="ht" class="on">Hiện trạng</button><button data-m="dx">Đề xuất</button></span>
-      <span class="sg" data-k="style"><button data-v="paper" class="on">Paper</button><button data-v="dark">Dark</button></span>
-      <span class="sg" data-k="lang" title="Ngôn ngữ chữ trên tấm (giao diện app là tiếng Việt) · Language of the sheets (the app interface is Vietnamese)"><button data-v="vi" class="on">VI</button><button data-v="en">EN</button></span>
-      <div class="dd">
-        <button class="btn ink" id="dl">Tải xuống ▾</button>
-        <div class="menu" id="menu" hidden>
-          <button data-dl="3dm">Model .3dm <small>khối nhà, đường, cây, nước</small></button>
-          <button data-dl="zip">SVG cả bộ (.zip) <small>22 tấm</small></button>
-          <button data-dl="png">PNG tấm đang xem</button>
-          <button data-dl="json">Site JSON <small>dữ liệu đã cắt</small></button>
+      <div class="ft">
+        <div class="dd">
+          <button class="ni" id="dl" data-tip="Xuất bộ tấm"><span class="ic">⇩</span><span class="tx" data-u="export_set">Xuất bộ tấm</span></button>
+          <div class="menu" id="menu" hidden>
+            <button data-dl="zip">SVG cả bộ (.zip) <small>22 tấm</small></button>
+            <button data-dl="svg">SVG tấm đang xem</button>
+            <button data-dl="png">PNG tấm đang xem</button>
+            <button data-dl="3dm">Model .3dm <small>khối nhà, đường, cây, nước</small></button>
+            <button data-dl="json">Site JSON <small>dữ liệu đã cắt</small></button>
+          </div>
+        </div>
+        <button class="ni" id="sw-dark" data-tip="Chế độ tối"><span class="ic">☾</span><span class="tx" data-u="dark">Chế độ tối</span><span class="sw"></span></button>
+        <div class="ni" id="ln" data-tip="VI | EN"><span class="ic">文</span><span class="tx" data-u="lang">Ngôn ngữ</span><span class="seg3" data-k="lang"><button data-v="vi">VI</button><button data-v="en">EN</button></span></div>
+        <div class="site2">
+          <img class="th" id="mini" alt="" />
+          <div class="tx"><b id="s-name">…</b><small class="mono" id="s-ll"></small></div>
+          <button class="ed" id="edit" data-u="change">Đổi</button>
         </div>
       </div>
-    </div></div>
-    <div class="wrap facts" id="facts"></div>
-    <section class="pro" id="pro" hidden></section>
-    <section class="desk"><div class="wrap hero2">
+    </nav>
+    <main class="zone">
+      <button class="glass nav" data-go="-1" aria-label="Tấm trước">←</button>
       <div class="sheet" id="sheet"></div>
-      <div class="info" id="info"></div>
-    </div></section>
-    <section class="wrap idx"><div class="row" id="idx"></div></section>
-    <footer class="wrap foot mut" id="foot"></footer>
+      <button class="glass nav" data-go="1" aria-label="Tấm sau">→</button>
+    </main>
+    <aside class="glass info" id="panel">
+      <div class="prog" id="prog" hidden></div>
+      <div id="info"></div>
+    </aside>
+    <section class="pro" id="pro" hidden></section>
+    <div id="facts" hidden></div>
+    <div id="foot" hidden></div>
   </section>
 
   <div class="lbx" id="lbx" hidden>

@@ -19,10 +19,8 @@ with sync_playwright() as p:
     pg = br.new_page(viewport=dict(width=1440, height=900), accept_downloads=True, device_scale_factor=1)
     pg.on("pageerror", lambda e: errors.append("pageerror: " + str(e)))
     pg.on("console", lambda m: m.type == "error" and errors.append("console: " + m.text))
-    pg.goto("http://localhost:5178/", wait_until="networkidle")
+    pg.goto(f"http://localhost:5178/?theme={style}&lang=vi", wait_until="networkidle")
     pg.wait_for_function("window.__iandm !== undefined", timeout=30000)
-    if style == "dark":
-        pg.click('.hd .sg[data-k="style"] button[data-v="dark"]')
     chip = opt("--chip")
     if chip: pg.click(f'#chips button:has-text("{chip}")')
     else: pg.evaluate(f"window.__iandm.pick({lon}, {lat}, {r})")

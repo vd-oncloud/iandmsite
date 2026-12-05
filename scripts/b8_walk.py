@@ -20,6 +20,12 @@ def shot(pg, name, top=None):
     pg.wait_for_timeout(400)
     pg.screenshot(path=str(out / f"{name}.png"))
 
+def tile(pg, t):
+    """Open a sheet from the sidebar as a user does: open its group first when the group is folded."""
+    if not pg.is_visible(f'#idx .ix[data-t="{t}"]'):
+        pg.click(f'#idx .ni.grp:has(+ .sub .ix[data-t="{t}"])')
+    pg.click(f'#idx .ix[data-t="{t}"]')
+
 def save_dl(pg, click, sub=""):
     with pg.expect_download(timeout=180000) as dl:
         click()
@@ -30,7 +36,8 @@ def save_dl(pg, click, sub=""):
 
 with sync_playwright() as p:
     br = p.chromium.launch()
-    pg = br.new_page(viewport=dict(width=W, height=H), accept_downloads=True, device_scale_factor=1)
+    # the app opens as the machine is set (light/dark, language): pin a Vietnamese, light machine
+    pg = br.new_page(viewport=dict(width=W, height=H), accept_downloads=True, device_scale_factor=1, locale="vi-VN", color_scheme="light")
     pg.on("pageerror", lambda e: errors.append("pageerror: " + str(e)))
     pg.on("console", lambda m: m.type == "error" and errors.append("console: " + m.text))
     t = time.perf_counter()
@@ -84,18 +91,18 @@ with sync_playwright() as p:
     # 06b the last two sheets (B6 Tổng quan, Bóng đổ) clicked in the index as a user would
     for t_id in ["overview", "shadow"]:
         n_err = len(errors)
-        pg.click(f'#idx .ix[data-t="{t_id}"]')
+        tile(pg, t_id)
         pg.wait_for_timeout(900)
         rep[f"bam_{t_id}"] = {"loi_moi": errors[n_err:], "tieu_de_panel": pg.inner_text("#info h2") if pg.query_selector("#info h2") else None}
     shot(pg, "06b_tam-18", "#res")
     # 07 lightbox on Sun hours
-    pg.click('#idx .ix[data-t="sun"]')
+    tile(pg, "sun")
     pg.evaluate("document.querySelector('#res').scrollIntoView({block:'start'})")
     pg.click("#sheet")
     pg.wait_for_timeout(800)
     shot(pg, "07_xem-lon")
     pg.keyboard.press("Escape")
-    pg.click('#idx .ix[data-t="buildings"]')
+    tile(pg, "buildings")
 
     # 08 download menu + every download
     pg.evaluate("document.querySelector('#res').scrollIntoView({block:'start'})")
@@ -114,7 +121,7 @@ with sync_playwright() as p:
     rep["tai"] = tai
 
     # 09 Đề xuất: boundary by clicks + one box, as a user sketches
-    pg.click('#mode button[data-m="dx"]')
+    pg.click('#mode button[data-m="dx"]')  # sidebar · Thiết kế · Khối đề xuất
     pg.wait_for_selector(".pe-svg")
     pg.evaluate("document.querySelector('#res').scrollIntoView({block:'start'})")
     pg.wait_for_timeout(300)
@@ -141,10 +148,9 @@ with sync_playwright() as p:
     rep["tai_de_xuat_3dm"] = {"file": f.name, "MB": round(f.stat().st_size / 1048576, 2)}
 
     # 11 Dark + EN (Hiện trạng)
-    pg.click('#mode button[data-m="ht"]')
-    pg.click('.hd .sg[data-k="style"] button[data-v="dark"]')
-    pg.click('.hd .sg[data-k="lang"] button[data-v="en"]')
-    pg.click('#idx .ix[data-t="height"]')
+    tile(pg, "height")  # a sheet in the sidebar leaves Đề xuất
+    pg.click("#sw-dark")
+    pg.click('#ln [data-k="lang"] button[data-v="en"]')
     shot(pg, "11_dark-en", "#res")
     br.close()
 

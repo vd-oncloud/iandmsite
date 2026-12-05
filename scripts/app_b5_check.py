@@ -21,10 +21,9 @@ with sync_playwright() as p:
     pg = br.new_page(viewport=vp, accept_downloads=True, device_scale_factor=1)
     pg.on("pageerror", lambda e: errors.append("pageerror: " + str(e)))
     pg.on("console", lambda m: m.type == "error" and errors.append("console: " + m.text))
-    pg.goto("http://localhost:5178/", wait_until="networkidle")
+    # light / dark and language are pinned in the URL (the app otherwise opens as the machine is set)
+    pg.goto(f"http://localhost:5178/?theme={style}&lang=vi", wait_until="networkidle")
     pg.wait_for_function("window.__iandm !== undefined", timeout=30000)
-    if style == "dark":
-        pg.click('.hd .sg[data-k="style"] button[data-v="dark"]')
     if chip:
         pg.click(f'#chips button:has-text("{chip}")')
     else:
@@ -52,14 +51,14 @@ with sync_playwright() as p:
         b = pg.query_selector_all("#idx .ix")[i]
         tile = b.get_attribute("data-t")
         t = time.perf_counter()
-        b.click()
+        b.evaluate("e => e.click()")  # sheets of a folded sidebar group are hidden
         pg.wait_for_function(f"window.__iandm.state.tile === '{tile}' && document.querySelector('#sheet svg') !== null")
         svg = pg.evaluate("document.querySelector('#sheet').innerHTML")
         ms = (time.perf_counter() - t) * 1000
         (out / f"{tile}__{style}__vi.svg").write_text(svg, encoding="utf-8")
         kv = pg.eval_on_selector_all("#info .kv > div", "els => els.map(e => e.innerText.replace(/\\n/g, ' '))")
         print(f"  {tile:<11} {len(svg) / 1024:6.0f} KB  {ms:5.0f} ms  · {' | '.join(kv)}")
-    pg.query_selector_all("#idx .ix")[1].click()
+    pg.query_selector_all("#idx .ix")[1].evaluate("e => e.click()")
     pg.wait_for_timeout(500)
     pg.evaluate("document.querySelector('.idx').scrollIntoView({block:'center'})")
     pg.wait_for_timeout(500)

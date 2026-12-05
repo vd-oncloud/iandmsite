@@ -1,0 +1,81 @@
+# Tự dựng dữ liệu cho khu của bạn
+
+*English: [build-your-area.md](build-your-area.md)*
+
+App đi kèm dữ liệu khu trung tâm TP.HCM. Bấm vào chỗ chưa có dữ liệu, app hiện thẻ **Khu này chưa có dữ liệu** kèm lệnh để dựng. Trang này giải thích lệnh đó. Mọi thứ chạy trên máy bạn, từ dữ liệu mở; không gửi gì lên mạng.
+
+## 1. Cài đặt (một lần)
+
+Bạn đã có app (Git + Node, xem [README](../README.vi.md)). Dựng dữ liệu cần thêm **Python 3.12**:
+
+1. Cài Python 3.12 từ [python.org](https://www.python.org/downloads/) (Windows: tích *Add python.exe to PATH*).
+2. Trong thư mục app:
+
+```
+py -3.12 -m pip install -r pipeline/requirements.txt
+```
+
+macOS / Linux: thay `py -3.12` bằng `python3.12` ở mọi lệnh trong trang này.
+
+## 2. Dựng
+
+Chọn một trong các lệnh sau, chạy trong thư mục app:
+
+```
+py -3.12 pipeline/run.py --tam 108.221,16.068          # ô 0,1° (≈ 11 × 11 km) quanh một điểm: kinh độ,vĩ độ
+py -3.12 pipeline/run.py --tinh "Đà Nẵng" --o 0.1      # một ô 0,1° ở trung tâm tỉnh
+py -3.12 pipeline/run.py --tinh "Đà Nẵng" --o 0.2      # 2 × 2 ô (≈ 22 × 22 km)
+py -3.12 pipeline/run.py --tinh "Đà Nẵng"              # cả tỉnh (lớn: nhiều giờ, nhiều GB)
+```
+
+- `--tam` là lệnh thẻ trong app đưa cho bạn: điểm bạn vừa bấm. Tỉnh được tìm theo điểm.
+- `--tinh` nhận tên tỉnh, thành phố có dấu hay không dấu ("Da Nang", "Thành phố Đà Nẵng"), theo sắp xếp hành chính 2025 (34 tỉnh). Gõ sai tên thì lệnh in danh sách đầy đủ.
+- `--o` là cạnh ô vuông tính bằng độ, bội của 0,1.
+
+Chạy xong bạn thấy dòng `gate: PASS …` và thư mục gói mới, ví dụ `data/packs/vn-dn/v2026.Q4-e1082n160`.
+
+## 3. Mở trong app
+
+Chạy `npm run dev` (hoặc tải lại trang nếu app đang mở). Vùng mới hiện thành khung nét đứt trên bản đồ; bấm vào trong khung là app mở gói đó. Mở thẳng cũng được: `http://localhost:5178/?pack=/packs/vn-dn/v2026.Q4-e1082n160`.
+
+## Thời gian và dung lượng (đo thật)
+
+Một ô 0,1° ở Đà Nẵng (`--tam 108.25,15.95`, 06.12.2026, 16 luồng, cáp quang):
+
+| Bước | Thời gian | Tải về / chiếm ổ |
+|---|---|---|
+| Danh sách tỉnh (chỉ lần đầu) | ≈ 25 s | — |
+| M1 tải: dữ liệu vector Overture cho 1 ô | ≈ 3,5 phút | 15 MB |
+| M1 tải: raster chiều cao tán (4 ô, mỗi ô ≈ 78 km) | ≈ 3 phút | 1,6 GB, giữ ở `data/work/src` |
+| M1 tải: địa hình (2 ô 1°) | ≈ 5 s | 36 MB |
+| M2 ghép (đọc chiều cao Google 2.5D qua mạng, gió) | 86 s | — |
+| M3 kiểm + M3b lớp | 102 s | — |
+| M4 đóng gói + cổng phát hành | 5 s | **gói 21,7 MB** |
+| **Tổng** | **≈ 10–11 phút** (đo được 9 phút 10 giây khi đã có sẵn một ô raster) | file trung gian 45 MB |
+
+Ô có 116.474 nhà: mức tin A (chiều cao đo) 15, B (ước) 66.200, C 50.259. Mở một khu đất 400 m của gói này trong app tải ≈ 11 MB, cắt ≈ 1,3 s.
+
+Ô thứ hai ở gần nhanh hơn: ô raster (chiều cao tán phủ ≈ 78 km, địa hình 1°) dùng chung, giữ ở `data/work/src/`.
+
+## Lệnh làm gì
+
+| Bước | Làm | Lưu ở |
+|---|---|---|
+| M1 tải | ranh tỉnh, rồi nhà, đường, cây xanh, mặt nước, địa điểm, sử dụng đất theo từng ô 0,1° từ Overture Maps; raster chiều cao tán, địa hình | `data/work/<phạm vi>/m1`, `data/work/src` |
+| M2 ghép | ước chiều cao nhà từ Google Open Buildings 2.5D khi Overture không có; bề rộng đường; hoa gió (ERA5, 10 năm) | `m2` |
+| M3 kiểm | sửa hình, bỏ trùng footprint, gán mức tin cho từng chiều cao | `m3` |
+| M3b lớp | công năng nhà, công trình công cộng, cây, địa hình | `m3` |
+| M4 đóng gói | GeoParquet + ô bản đồ + manifest, rồi cổng phát hành (khuôn dữ liệu + mã băm) | `data/packs/<id>/<phiên bản>` |
+
+Chạy dở (mất mạng, tắt máy) thì chạy lại đúng lệnh cũ là tiếp. Gói không bao giờ bị ghi đè; muốn dựng lại thì xoá thư mục gói trong `data/packs/` và `data/work/<phạm vi>/` tương ứng.
+
+## Giới hạn của nguồn
+
+- **Độ phủ không đều.** Footprint lấy từ OpenStreetMap, Google, Microsoft qua Overture. Thành phố lớn phủ tốt; thị trấn, nông thôn ít footprint và rất ít chiều cao đo được, nên nhiều nhà mang mức tin B (ước) hoặc C.
+- **Chiều cao ước từ Google Open Buildings 2.5D dừng ở năm 2023.** Nhà mới hơn không có số ước.
+- **Tán cây** (Meta & WRI, 1 m) từ ảnh vệ tinh 2016 trở đi; **địa hình** là Copernicus GLO-30, mô hình bề mặt 30 m có cả nhà và cây (cao độ mặt đất là ước).
+- **Gió** là ERA5 lưới 0,25° (≈ 28 km): một hoa gió đại diện cho cả một vùng rộng.
+- **Địa danh** trong ô tìm kiếm chỉ chọn tay cho TP.HCM; nơi khác tìm được theo tên đường.
+- **Phía đông 109,5° Đông** (đảo xa bờ) bị từ chối, như ở mọi phần của app.
+- Ô nằm trên ranh tỉnh được cắt theo tỉnh; phía bên kia thì dựng theo tỉnh bên cạnh.
+- Dựng gói cho việc thương mại: đọc [điều khoản Open-Meteo](https://open-meteo.com/en/terms) trước. Giấy phép từng nguồn: [DATA-LICENSE.md](../DATA-LICENSE.md).

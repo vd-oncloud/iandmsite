@@ -18,13 +18,14 @@ import { pyDumps } from "./cut/pyjson.ts";
 import { question, siteFacts } from "./sheet-info.ts";
 import { ProposalView, PRO_TILES } from "./proposal/view.ts";
 import { decodeLink, encodeLink } from "./proposal/link.ts";
-import { CHIP_EN, GROUPS, UI, tf } from "./ui/chu.ts";
+import { CHIP_EN, GROUPS, UI, tf, GUIDE_URL } from "./ui/chu.ts";
 
 type Style = "paper" | "dark";
 type Lang = "vi" | "en";
 const params = new URLSearchParams(location.search);
 declare const __DEFAULT_PACK__: string; // vite.config.ts: core pack if built here, else the sample pack in the repo
-const PACK = params.get("pack") ?? __DEFAULT_PACK__;
+let PACK = params.get("pack") ?? __DEFAULT_PACK__;
+type PackRef = { url: string; id: string; version: string; status?: string; name: { vi: string; en: string }; bbox: number[] };
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const n2 = (i: number) => String(i + 1).padStart(2, "0");
@@ -69,19 +70,33 @@ const setHint = (msg?: string | (() => string), err = false) => {
   hint.textContent = hintMsg ? hintMsg() : W("hint0"); hint.classList.toggle("err", err);
 };
 
-// ---------- pack ----------
-const src = await urlSource(PACK);
-const man = src.manifest;
-const [bx0, by0, bx1, by1] = man.extent.bbox_wgs84;
+// ---------- packs ----------
+// Every pack on this machine: the dev server lists data/packs/*/*/manifest.json at /packs/index.json (vite.config.ts).
+// A point inside another pack opens that pack; a point outside every pack shows the card "No data for this area yet"
+// with the command that builds it (pipeline/run.py --tam lon,lat).
+let src = await urlSource(PACK);
+let man = src.manifest;
+const PACKS: PackRef[] = await fetch("/packs/index.json").then((r) => (r.ok ? r.json() : [])).catch(() => []);
+if (!PACKS.some((p) => p.url === PACK)) PACKS.push({ url: PACK, id: man.id, version: man.version, status: man.status, name: man.name, bbox: man.extent.bbox_wgs84 });
 const inside = (lon: number, lat: number) => insideExtent(man, lon, lat);
+const inBox = (b: number[], lon: number, lat: number) => lon >= b[0] && lon <= b[2] && lat >= b[1] && lat <= b[3];
+const boxArea = (b: number[]) => (b[2] - b[0]) * (b[3] - b[1]);
+/** Pack for a point: released before sample, then the smallest extent (the most detailed). */
+const packAt = (lon: number, lat: number) => PACKS.filter((p) => inBox(p.bbox, lon, lat))
+  .sort((a, b) => Number(a.status !== "release") - Number(b.status !== "release") || boxArea(a.bbox) - boxArea(b.bbox))[0];
+const [bx0, by0, bx1, by1] = man.extent.bbox_wgs84;
+const HOME: [number, number] = inBox(man.extent.bbox_wgs84, 106.698, 10.7725) ? [106.698, 10.7725] : [(bx0 + bx1) / 2, (by0 + by1) / 2];
+/** Place name after the site name: "TP.HCM" for the HCMC packs, else the pack name up to ":" ("Đà Nẵng: ô 0,1° …"). */
+const city = () => (man.id === "vn-hcm" ? W("city") : man.name[state.lang].split(/:| \(| —/)[0]);
 
 // ---------- map (OpenFreeMap bright): picker, then the stage under the workbench ----------
 // Attribution is our own line (.legal, bottom right) so it reads in dark mode too.
 const map = new maplibregl.Map({
   container: "map",
   style: "https://tiles.openfreemap.org/styles/bright",
-  center: [106.698, 10.7725], zoom: 14.5,
-  maxBounds: [bx0 - 0.06, by0 - 0.05, Math.min(bx1 + 0.06, EAST_LIMIT_LON), by1 + 0.05], minZoom: 11, maxZoom: 18.5,
+  center: HOME, zoom: 14.5,
+  // the whole country west of the hard limit: a click anywhere either opens a pack or explains how to build one
+  maxBounds: [101.5, 7.6, EAST_LIMIT_LON, 23.8], minZoom: 5, maxZoom: 18.5,
   attributionControl: false, maxPitch: 60,
   canvasContextAttributes: { preserveDrawingBuffer: true },
 } as any);
@@ -103,7 +118,8 @@ const square = (lon: number, lat: number, r: number) => {
 /** Frame size as the card shows it: radius (round) or side (square). */
 const sizeText = () => `${state.frame === "square" ? 2 * state.r : state.r} m`;
 const frameText = (r = state.r) => (state.frame === "square" ? `${2 * r} × ${2 * r} m` : `R ${r} m`);
-const extent = { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [[bx0, by0], [bx1, by0], [bx1, by1], [bx0, by1], [bx0, by0]] } };
+const extent = { type: "FeatureCollection", features: PACKS.map(({ bbox: [x0, y0, x1, y1] }) => ({ type: "Feature", properties: {},
+  geometry: { type: "LineString", coordinates: [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]] } })) };
 map.on("load", () => {
   map.addSource("extent", { type: "geojson", data: extent as any });
   map.addSource("site", { type: "geojson", data: empty });
@@ -136,7 +152,8 @@ function setSt(st: "chon" | "cat" | "kq") {
 const dotEl = document.createElement("div");
 dotEl.className = "ck-dot";
 const marker = new maplibregl.Marker({ element: dotEl, draggable: true });
-function drawRing(lon = state.point?.lon, lat = state.point?.lat) {
+let ndAt: [number, number] | null = null; // point outside every pack (card "No data for this area yet")
+function drawRing(lon = state.point?.lon ?? ndAt?.[0], lat = state.point?.lat ?? ndAt?.[1]) {
   const s = map.getSource("site") as maplibregl.GeoJSONSource | undefined;
   if (!s || lon == null || lat == null) return;
   s.setData({ type: "Feature", properties: {}, geometry: (state.frame === "square" ? square : circle)(lon, lat, state.r) } as any);
@@ -147,10 +164,12 @@ map.on("click", (e) => pick(e.lngLat.lng, e.lngLat.lat));
 
 function pick(lon: number, lat: number, name?: { vi: string; en: string }) {
   if (!inside(lon, lat)) {
-    setHint(() => F("out_pack", { p: ll(lat, lon), v: man.version }), true);
-    if (state.point) marker.setLngLat([state.point.lon, state.point.lat]), drawRing();
+    const p = packAt(lon, lat);
+    if (p) { void openPack(p).then(() => pick(lon, lat, name)); return; }
+    noData(lon, lat);
     return;
   }
+  $("nd").hidden = true; ndAt = null;
   state.point = { ...roundPoint(lat, lon), name };
   marker.setLngLat([state.point.lon, state.point.lat]).addTo(map);
   drawRing();
@@ -164,8 +183,40 @@ function pick(lon: number, lat: number, name?: { vi: string; en: string }) {
 function paintTag() {
   if (!state.point) return;
   const nm = state.point.name;
-  $("tag-name").textContent = nm ? `${nm[state.lang]}, ${W("city")}` : W("picked");
+  $("tag-name").textContent = nm ? `${nm[state.lang]}, ${city()}` : W("picked");
 }
+/** Open another pack on this machine (the point is inside it): cutter source, gazetteer, chips, footer line. */
+async function openPack(p: PackRef) {
+  setHint(() => F("pack_open", { v: `${p.id} ${p.version}` }));
+  src = await urlSource(p.url); man = src.manifest; PACK = p.url;
+  loadGaz();
+  paintSettings();
+}
+/** Point outside every pack: ring where the user clicked, Analyse locked, the card with the build command. */
+function noData(lon: number, lat: number) {
+  state.point = null; ndAt = [lon, lat];
+  marker.setLngLat([lon, lat]).addTo(map);
+  drawRing(lon, lat);
+  $("tag").hidden = true;
+  $<HTMLButtonElement>("go").disabled = true;
+  document.querySelectorAll("#chips button").forEach((b) => b.classList.remove("on"));
+  setHint(() => F("out_any", { p: ll(lat, lon) }), true);
+  paintNd();
+  $("nd").hidden = false;
+}
+const PY = /win/i.test(navigator.platform || navigator.userAgent) ? "py -3.12" : "python3.12";
+const BUILD_MIN = "10–15"; // measured: docs/build-your-area.md (one 0.1° cell, fresh machine)
+function paintNd() {
+  const [lon, lat] = ndAt ?? [0, 0];
+  const areas = PACKS.map((p) => (p.id === "vn-hcm" ? W("city") : p.name[state.lang].split(/:| \(| —/)[0]));
+  $("nd-p").textContent = F("nd_p", { a: areas.filter((v, i) => areas.indexOf(v) === i).join(", "), m: BUILD_MIN });
+  $("nd-cmd").textContent = `${PY} pipeline/run.py --tam ${lon.toFixed(3)},${lat.toFixed(3)}`;
+  $<HTMLAnchorElement>("nd-a").href = GUIDE_URL[state.lang];
+}
+$("nd-cp").addEventListener("click", () => navigator.clipboard?.writeText($("nd-cmd").textContent ?? "")
+  .then(() => say(W("nd_copied")), () => say(W("nd_copy_err"), true)));
+// the card sits under the pick card, whatever height that has
+new ResizeObserver(() => ($("nd").style.top = `${$("pick").offsetTop + $("pick").offsetHeight + 16}px`)).observe($("pick"));
 const rIn = $<HTMLInputElement>("r");
 rIn.addEventListener("input", () => ((state.r = Number(rIn.value)), ($("rv").textContent = sizeText()), drawRing()));
 // frame toggle Tròn / Vuông: the slider keeps R (radius / half side), the card shows the radius or the side
@@ -184,10 +235,10 @@ $("fr-circle").addEventListener("click", () => setFrame("circle"));
 $("fr-square").addEventListener("click", () => setFrame("square"));
 setFrame(state.frame);
 
-// district chips (outside the pack → locked, no fake run)
+// district chips (HCMC; outside every pack → locked, no fake run)
 for (const [name, lat, lon] of CHIPS) {
   const b = document.createElement("button");
-  const ok = inside(lon, lat);
+  const ok = !!packAt(lon, lat);
   b.dataset.name = name;
   b.disabled = !ok;
   b.addEventListener("click", () => {
@@ -197,11 +248,17 @@ for (const [name, lat, lon] of CHIPS) {
   });
   $("chips").append(b);
 }
-($("chips").firstElementChild as HTMLButtonElement).click();
+if (inside(CHIPS[0][2], CHIPS[0][1])) ($("chips").firstElementChild as HTMLButtonElement).click();
+else pick(...HOME);
 
 // ---------- name search (gazetteer) ----------
 let gaz: any[] = [];
-fetch(`${PACK}/gazetteer.json`).then((r) => r.json()).then((g) => (gaz = indexGazetteer(g)));
+function loadGaz() {
+  const at = PACK;
+  gaz = [];
+  fetch(`${at}/gazetteer.json`).then((r) => r.json()).then((g) => at === PACK && (gaz = indexGazetteer(g)));
+}
+loadGaz();
 const qIn = $<HTMLInputElement>("q"), hitsEl = $<HTMLUListElement>("hits");
 let hits: any[] = [], sel = 0;
 function showHits() {
@@ -453,6 +510,8 @@ function paintSettings() {
   document.querySelectorAll<HTMLElement>("[data-u-aria]").forEach((el) => el.setAttribute("aria-label", W(el.dataset.uAria!)));
   if (!$("xuat").hidden) drawX();
   $("pack").textContent = `${W("pack")} ${man.id} ${man.version}`;
+  $("chips").hidden = man.id !== "vn-hcm";
+  if (!$("nd").hidden) paintNd();
   document.querySelectorAll<HTMLButtonElement>("#chips button").forEach((b) => {
     const nm = en() ? CHIP_EN[b.dataset.name!] ?? b.dataset.name! : b.dataset.name!;
     b.textContent = b.disabled ? `${nm} · ${W("out_pack")}` : nm;
@@ -511,7 +570,7 @@ function prog(i: number, extra = "", t0 = 0) {
     (t0 ? `<span class="t">${((performance.now() - t0) / 1000).toFixed(1).replace(".", ",")} s</span>` : "");
 }
 const siteName = (name?: { vi: string; en: string }) =>
-  `${name ? name[state.lang] : W("picked")}, ${W("city")}`;
+  `${name ? name[state.lang] : W("picked")}, ${city()}`;
 $("go").addEventListener("click", async () => {
   if (!state.point) return;
   const goBtn = $<HTMLButtonElement>("go");
@@ -734,6 +793,7 @@ function setMode(m: "ht" | "dx") {
 function withFrame(url: string): string {
   const u = new URL(url);
   if (state.frame === "square") u.searchParams.set("frame", "square"); else u.searchParams.delete("frame");
+  if (PACK !== __DEFAULT_PACK__) u.searchParams.set("pack", PACK); else u.searchParams.delete("pack");
   return u.toString();
 }
 // a shared link (?p=…) opens the same site + Proposal: pick, cut, then Proposal mode
@@ -752,7 +812,7 @@ if (params.get("p")) {
 
 // dev hook for automated checks: window.__iandm.pick(lon, lat, r, name?) then click "go"
 (window as any).__iandm = {
-  make3dm, json: () => pyDumps(state.site), state, go, svgOf, pv: () => pv, setMode, dataTiles: DATA,
+  make3dm, json: () => pyDumps(state.site), state, go, svgOf, pv: () => pv, setMode, dataTiles: DATA, packs: PACKS, pack: () => PACK,
   pick: (lon: number, lat: number, r?: number, name?: string, frame?: "circle" | "square") => {
     if (frame) setFrame(frame);
     if (r) (rIn.value = String(r)), (state.r = r), ($("rv").textContent = sizeText());

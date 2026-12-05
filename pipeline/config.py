@@ -2,6 +2,7 @@
 
 Không chứa đường dẫn máy khác ngoài DATA (gitignored) — gói vùng và dữ liệu trung gian không vào git.
 """
+import json, os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent          # gốc repo iandmsite
@@ -68,6 +69,13 @@ REGIONS = {
                  name={"vi": "TP.HCM (ranh 2025)", "en": "Ho Chi Minh City (2025 boundary)"}),
 }
 EPSG = 32648                                            # UTM 48N cho toàn TP.HCM (106–108° E nằm trong múi 48 + mép 49; Côn Đảo 106,6° E)
+# Phạm vi dựng theo tỉnh (run.py --tinh / --tam) ở múi UTM của nó: run.py đặt IANDM_EPSG cho các bước con.
+EPSG = int(os.environ.get("IANDM_EPSG") or EPSG)
+
+
+def utm_epsg(lon):
+    """EPSG UTM bắc bán cầu theo kinh độ (VN: 48 tới 108° E, 49 từ 108° E)."""
+    return 32600 + int((lon + 180) // 6) + 1
 
 # ---- luật dữ liệu ----
 MIN_AREA_B = 30.0                                       # Q24: B = ước Google 2.5D và nhà ≥ 30 m²
@@ -105,8 +113,22 @@ def tier(h):
     return 1 if h < a else 2 if h < b else 3 if h < c else 4 if h < d else 5
 
 
+def region_spec(scope):
+    """core / full (TP.HCM, ở REGIONS) hoặc phạm vi tỉnh do run.py --tinh / --tam ghi ở data/work/<scope>/scope.json."""
+    if scope in REGIONS:
+        return REGIONS[scope]
+    f = DATA / "work" / scope / "scope.json"
+    if not f.exists():
+        raise SystemExit(f"Phạm vi lạ '{scope}': dùng core | full, hoặc tạo bằng  py -3.12 pipeline/run.py --tinh \"<tỉnh>\" [--o 0.1]")
+    spec = json.loads(f.read_text(encoding="utf-8"))
+    if spec["epsg"] != EPSG:
+        raise SystemExit(f"Phạm vi '{scope}' ở EPSG {spec['epsg']} nhưng bước này chạy EPSG {EPSG}: chạy qua pipeline/run.py "
+                         f"(hoặc đặt IANDM_EPSG={spec['epsg']})")
+    return spec
+
+
 def pack_version(scope, quarter="2026.Q4"):
-    sfx = REGIONS[scope]["version_suffix"]
+    sfx = region_spec(scope)["version_suffix"]
     return f"v{quarter}" + (f"-{sfx}" if sfx else "")
 
 

@@ -177,7 +177,7 @@ def trees(con, scope, geom_region, rep):
     for i in range(math.floor(w / FETCH_CELL), math.floor(e / FETCH_CELL) + 1):
         for j in range(math.floor(s / FETCH_CELL), math.floor(n / FETCH_CELL) + 1):
             c = box(i * FETCH_CELL, j * FETCH_CELL, (i + 1) * FETCH_CELL, (j + 1) * FETCH_CELL).intersection(geom_region)
-            if not c.is_empty:
+            if c.area > 0:   # ô chỉ chạm mép vùng (vd vùng là đúng một ô) cho giao là đường thẳng → không có điểm ảnh
                 cells.append((f"{i}_{j}", c))
     rows, px_tree, px_masked, px_all = [], 0, 0, 0
     for cid, cg in cells:
@@ -250,12 +250,23 @@ def terrain(con, scope, geom_region, rep):
     pad = 0.02                                       # khu đất ở rìa vùng vẫn có lưới đủ R 800 m + đệm
     w, s, e, n = w - pad, s - pad, e + pad, n + pad
     tiles = sorted({f"N{math.floor(y):02d}_00_E{math.floor(x):03d}_00" for x in (w, e) for y in (s, n)})
-    if len(tiles) != 1:
-        raise SystemExit(f"M3b terrain: vùng phủ {len(tiles)} ô DEM 1° — chưa ghép ô (cần cho gói ranh đầy đủ)")
-    with rasterio.open(SRC / f"dem_{tiles[0]}.tif") as r:
-        win = from_bounds(w, s, e, n, r.transform).round_offsets().round_lengths()
-        z = r.read(1, window=win).astype("float64")
-        tf = r.window_transform(win)
+    tiles = [t for t in tiles if (SRC / f"dem_{t}.tif").exists()]       # ô toàn biển: Copernicus không có (M1 bỏ qua)
+    if not tiles:
+        raise SystemExit("M3b terrain: không có ô DEM nào cho vùng (M1 chưa tải?)")
+    if len(tiles) == 1:
+        with rasterio.open(SRC / f"dem_{tiles[0]}.tif") as r:
+            win = from_bounds(w, s, e, n, r.transform).round_offsets().round_lengths()
+            z = r.read(1, window=win).astype("float64")
+            tf = r.window_transform(win)
+    else:   # vùng (+ đệm) vắt qua đường độ chẵn: ghép các ô 1° (cùng lưới 1″ ở vĩ độ VN)
+        from rasterio.merge import merge
+        srcs = [rasterio.open(SRC / f"dem_{t}.tif") for t in tiles]
+        try:
+            zz, tf = merge(srcs, bounds=(w, s, e, n))
+        finally:
+            for r in srcs:
+                r.close()
+        z = zz[0].astype("float64")
     ground = ndimage.uniform_filter(ndimage.minimum_filter(z, size=DEM_MIN_WIN, mode="nearest"), size=3, mode="nearest")
     rows = []
     ny, nx = z.shape

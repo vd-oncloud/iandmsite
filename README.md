@@ -164,11 +164,18 @@ These apps change often: if a step differs, follow the app's own MCP documentati
 
 ## Build data for another area
 
-For developers; **not needed to use the app**. The sample pack is cut from a pack built by the pipeline. To build the full Ho Chi Minh City core (24 wards, ≈ 134,000 buildings, 28 MB) or adapt it to another area you need **Python 3.12** and an internet connection (Overture Maps on S3, Google Open Buildings, Open-Meteo, Copernicus DEM, Meta canopy height). The commands below are for Windows; on macOS / Linux use `python3.12` instead of `py -3.12`.
+**Your own area, step by step: [docs/build-your-area.md](docs/build-your-area.md).** Clicking a place without data in the app shows the command; one 0.1° cell (≈ 11 × 11 km) takes about 10–15 minutes:
+
+```
+py -3.12 pipeline/run.py --tam 108.221,16.068          # the cell around a point (longitude,latitude)
+py -3.12 pipeline/run.py --tinh "Đà Nẵng" --o 0.1      # a cell at the centre of a province (2025 names)
+```
+
+The rest of this section is for developers; **not needed to use the app**. The sample pack is cut from a pack built by the pipeline. To build the full Ho Chi Minh City core (24 wards, ≈ 134,000 buildings, 28 MB) or adapt it to another area you need **Python 3.12** and an internet connection (Overture Maps on S3, Google Open Buildings, Open-Meteo, Copernicus DEM, Meta canopy height). The commands below are for Windows; on macOS / Linux use `python3.12` instead of `py -3.12`.
 
 ```
 py -3.12 -m pip install -r pipeline/requirements.txt
-py -3.12 pipeline/run.py core                                      # M1 fetch → M2 merge → M3 check → M4 pack (+ release gate)
+py -3.12 pipeline/run.py core                                      # M1 fetch → M2 merge → M3 check → M3b layers → M4 pack (+ release gate)
 py -3.12 pipeline/sample_pack.py data/packs/vn-hcm/v2026.Q4-core   # cut a small sample pack from it
 ```
 

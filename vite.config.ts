@@ -17,6 +17,9 @@ export default defineConfig(({ command }) => ({
     strictPort: true,
     fs: { allow: [searchForWorkspaceRoot(process.cwd()), realpathSync("node_modules")] },
   },
+  // Pre-bundle cache per checkout (default node_modules/.vite is shared when node_modules is linked between worktrees,
+  // and two dev servers then invalidate each other's deps: "504 Outdated Optimize Dep").
+  cacheDir: "../out/vite-cache",
   build: { outDir: "../out/app", emptyOutDir: true, target: "es2022" },
   // maplibre-gl 6 starts its worker from new URL("./maplibre-gl-worker.mjs", import.meta.url): pre-bundling breaks that URL
   optimizeDeps: { exclude: ["geos-wasm", "rhino3dm", "maplibre-gl"] },

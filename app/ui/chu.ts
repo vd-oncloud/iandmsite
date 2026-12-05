@@ -252,9 +252,9 @@ export const DG: Record<string, [string, string]> = {
 };
 export const DMSG: Record<string, [string, string]> = {
   art_t: ["{site}: lớp hiện trạng", "{site}: existing layers"], art_tp: ["{site}: hiện trạng và đề xuất", "{site}: existing and proposed"],
-  art_sw: ["Axo hướng Tây Nam · R {r} m", "Southwest axonometric · R {r} m"], art_se: ["Axo hướng Đông Nam · R {r} m", "Southeast axonometric · R {r} m"],
-  art_free: ["Axo xoay tự do · R {r} m", "Free axonometric · R {r} m"],
-  lg_site: ["tâm khu đất, vòng R {r} m", "site centre, R {r} m ring"],
+  art_sw: ["Axo hướng Tây Nam · {r}", "Southwest axonometric · {r}"], art_se: ["Axo hướng Đông Nam · {r}", "Southeast axonometric · {r}"],
+  art_free: ["Axo xoay tự do · {r}", "Free axonometric · {r}"],
+  lg_site: ["tâm khu đất, vòng {r}", "site centre, {r} ring"], lg_site_sq: ["tâm khu đất, khung {r}", "site centre, {r} frame"],
   gap_m: ["{v} m", "{v} m"],
   added: ["Đã thêm “{n}” vào Diagram · {k} lớp", "Added “{n}” to the diagram · {k} layers"],
   set_on: ["Diagram sẽ có trong Xuất bộ tấm ({f}).", "The diagram goes into Export set ({f})."], set_off: ["Đã bỏ Diagram khỏi bộ tấm.", "Diagram removed from the set."],

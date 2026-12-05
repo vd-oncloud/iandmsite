@@ -110,6 +110,7 @@ SCREENS = {
     "diagram-sang-vi": ("paper", "vi", "kq", "height", "dg"),
     "diagram-toi-en": ("dark", "en", "kq", "height", "dg"),
     "diagram-sang-en": ("paper", "en", "kq", "height", "dgx"),  # + 2 layers ticked, export menu open
+    "diagram-vuong-toi-vi": ("dark", "vi", "kq", "height", "dgsq"),  # Square frame: square plates, "800 × 800 m"
 }
 # a Proposal as in the UX sketch 2c / mock scene3d.js: boundary = the lot b0163 scaled 1.25, podium 0.92 × 4 floors, tower 22 × 22 m × 20 floors
 MAKE = """(en) => { const v = window.__iandm.pv(), s = window.__iandm.state.site;
@@ -141,7 +142,7 @@ def run(names):
             pg.goto(APP)
             pg.wait_for_function("window.__iandm", timeout=60000)
             pg.evaluate(f"window.__iandm.pick({LON}, {LAT}, {R}, 'Lê Lợi')")
-            if extra == "square":
+            if extra in ("square", "dgsq"):
                 pg.click("#fr-square")
             if extra == "nodata":  # Thủ Đức, outside the core pack (the spot of the UX sketch 6g)
                 pg.evaluate("window.__iandm.pick(106.7700, 10.8500)")
@@ -163,7 +164,7 @@ def run(names):
                 else:
                     pg.evaluate("window.__iandm.pv().lock()")
                     pg.wait_for_function("window.__iandm.pv().res && window.__iandm.pv().res.stats && document.querySelector('.pe-card .thumbs')", timeout=120000)
-            if extra in ("dg", "dgx"):
+            if extra in ("dg", "dgx", "dgsq"):
                 pg.evaluate("window.__iandm.setMode('dg')")
                 pg.wait_for_function("window.__iandm.dv() && window.__iandm.dv().ready > 0", timeout=60000)
                 if extra == "dgx":

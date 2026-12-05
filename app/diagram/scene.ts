@@ -6,13 +6,13 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { prism, geomOf } from "../proposal/scene3d.ts";
-import { DPAL, plateSvg, type LayerData, type Style } from "./layers.ts";
+import { DPAL, plateSvg, rimXZ, TILE, TILE_SQ, type Box, type LayerData, type Style } from "./layers.ts";
 
 const rad = Math.PI / 180;
 export const VIEWS = { sw: { az: 215, el: 26 }, se: { az: 145, el: 26 } } as const;
 
-async function texture(L: LayerData, px: number): Promise<THREE.Texture> {
-  const u = URL.createObjectURL(new Blob([plateSvg(L, px)], { type: "image/svg+xml" }));
+async function texture(L: LayerData, px: number, B: Box): Promise<THREE.Texture> {
+  const u = URL.createObjectURL(new Blob([plateSvg(L, px, B)], { type: "image/svg+xml" }));
   try {
     const im = new Image(); im.src = u; await im.decode();
     const cv = document.createElement("canvas"); cv.width = cv.height = px;
@@ -26,7 +26,7 @@ async function texture(L: LayerData, px: number): Promise<THREE.Texture> {
 export class Exploded {
   r: THREE.WebGLRenderer; cam: THREE.OrthographicCamera; ctl: OrbitControls;
   az = VIEWS.sw.az; el = VIEWS.sw.el;
-  gap = 400; layers: LayerData[] = []; R: number;
+  gap = 400; layers: LayerData[] = []; R: number; sq: boolean;
   /** canvas area inside the host where the stack is fitted: [left, top, right, bottom] px */
   box: [number, number, number, number] = [0, 0, 0, 0];
   onView: (user: boolean) => void = () => {};
@@ -37,7 +37,7 @@ export class Exploded {
   private user = false;
 
   constructor(private host: HTMLElement, site: any, private style: Style) {
-    this.R = site.frame.radius_m;
+    this.R = site.frame.radius_m; this.sq = site.frame.shape === "square";
     this.r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
     this.r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     this.r.shadowMap.enabled = true; this.r.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -77,16 +77,18 @@ export class Exploded {
     if (style !== this.style) { this.style = style; this.hemi.groundColor.set(DPAL[style].hemi); this.tex.forEach((t) => t.dispose()); this.tex.clear(); }
     const px = layers.length > 6 ? 1536 : 2048;
     const need = layers.map((L) => `${L.key}|${L.frag.length}|${L.plate}|${px}`);
-    const got = await Promise.all(layers.map(async (L, i) => this.tex.get(need[i]) ?? texture(L, px).then((t) => (this.tex.set(need[i], t), t))));
+    const got = await Promise.all(layers.map(async (L, i) => this.tex.get(need[i]) ?? texture(L, px, this.sq ? TILE_SQ : TILE).then((t) => (this.tex.set(need[i], t), t))));
     if (g !== this.gen) return;
     for (const [k, t] of [...this.tex]) if (!need.includes(k)) (t.dispose(), this.tex.delete(k));
     this.clear();
     const R = this.R, ring = DPAL[style].ring;
-    const circle = [...Array(193)].map((_, i) => new THREE.Vector3(Math.cos((i / 96) * Math.PI) * R, 0, Math.sin((i / 96) * Math.PI) * R));
+    const rim = rimXZ(R, this.sq), circle = [...rim, rim[0]].map(([x, z]) => new THREE.Vector3(x, 0, z));
+    // plate shape: disc or square, both with UVs 0…1 over the map square (u east, v north) like the texture
+    const disc = () => (this.sq ? new THREE.PlaneGeometry(2 * R, 2 * R) : new THREE.CircleGeometry(R, 160)).rotateX(-Math.PI / 2);
     layers.forEach((L, i) => {
       const y = this.y(i), grp = new THREE.Group();
       grp.position.y = y; grp.userData.key = L.key;
-      const plate = new THREE.Mesh(new THREE.CircleGeometry(R, 160).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: got[i], side: THREE.DoubleSide }));
+      const plate = new THREE.Mesh(disc(), new THREE.MeshBasicMaterial({ map: got[i], side: THREE.DoubleSide }));
       grp.add(plate);
       grp.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(circle.map((p) => p.clone().setY(0.4))), new THREE.LineBasicMaterial({ color: ring })));
       if (L.prisms.length) {
@@ -102,7 +104,7 @@ export class Exploded {
         geo.setAttribute("color", new THREE.Float32BufferAttribute(C, 3));
         const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
         m.castShadow = true; grp.add(m);
-        const film = new THREE.Mesh(new THREE.CircleGeometry(R, 160).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: style === "dark" ? 0.45 : 0.22 }));
+        const film = new THREE.Mesh(disc(), new THREE.ShadowMaterial({ opacity: style === "dark" ? 0.45 : 0.22 }));
         film.position.y = 0.2; film.receiveShadow = true; grp.add(film);
       }
       if (L.pin) {
@@ -146,7 +148,7 @@ export class Exploded {
     const add = (x: number, y: number, z: number) => { v.set(x, y, z).applyMatrix4(inv); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); };
     this.layers.forEach((L, i) => {
       const y = this.y(i), hm = L.prisms.reduce((a, p) => Math.max(a, p.h), 0) * 0.6;
-      for (let k = 0; k < 48; k++) { const a = (k / 48) * 2 * Math.PI, x = Math.cos(a) * this.R, z = Math.sin(a) * this.R; add(x, y, z); if (hm) add(x * 0.7, y + hm, z * 0.7); }
+      for (const [x, z] of rimXZ(this.R, this.sq, 48)) { add(x, y, z); if (hm) add(x * 0.7, y + hm, z * 0.7); }
     });
     if (!isFinite(x0)) return;
     const [bl, bt, br, bb] = this.box, bw = Math.max(50, W - bl - br), bh = Math.max(50, H - bt - bb);

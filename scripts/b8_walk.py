@@ -3,8 +3,10 @@ Same steps on any dev server, so a clean clone (sample pack) and the lab copy (c
 Run: py -3.12 scripts/b8_walk.py <outDir> [--url http://localhost:5178] [--q "le loi"]
 Steps: 01 open · 02 point outside the pack · 03 search by name · 04 site chosen · 05 sheets · 06 index · 07 lightbox ·
 08 Export set dialog (+ zip / png / 3dm / json saved as the browser saves them) · 09 Đề xuất sketch · 10 Chốt khối (+ 3dm
-with the Proposal layer) · 11 Dark + EN. Writes walk.json (timings, sizes, numbers shown, page errors). Exits 1 on any page error."""
-import os, sys, json, time, zipfile
+with the Proposal layer) · 10b Diagram (open, tick a layer, drag to reorder, export SVG: parses, no raster, one group per
+layer) · 11 Dark + EN. Writes walk.json (timings, sizes, numbers shown, page errors). Exits 1 on any page error."""
+import os, sys, json, re, time, zipfile
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -161,6 +163,35 @@ with sync_playwright() as p:
     f = save_dl(pg, lambda: pg.click('.pe-card button[data-a="3dm"]'), "de-xuat")
     rep["tai_de_xuat_3dm"] = {"file": f.name, "MB": round(f.stat().st_size / 1048576, 2)}
 
+    # 10b Diagram tách lớp: open from the sidebar, tick Sun hours, drag the ground plate to the top, export SVG
+    t = time.perf_counter()
+    pg.click('#nav .ni[data-m="dg"]' if pg.query_selector('#nav .ni[data-m="dg"]') else '.ni[data-m="dg"]')
+    pg.wait_for_function("window.__iandm.dv() && window.__iandm.dv().ready > 0", timeout=60000)
+    rep["dg_mo_s"] = round(time.perf_counter() - t, 2)
+    r0 = pg.evaluate("window.__iandm.dv().ready")
+    pg.click('#dg-av [data-add="sun"]')
+    pg.wait_for_function(f"window.__iandm.dv().ready > {r0}", timeout=60000)
+    r0 = pg.evaluate("window.__iandm.dv().ready")
+    pg.drag_and_drop('#dg-act li[data-k="ground"]', '#dg-act li:first-child')
+    pg.wait_for_function(f"window.__iandm.dv().ready > {r0}", timeout=60000)
+    keys = pg.evaluate("window.__iandm.dv().keys.slice()")
+    rep["dg_lop"] = keys
+    if keys[:2] != ["ground", "sun"]: errors.append(f"diagram: tick + drag gave {keys}, want ground, sun on top")
+    pg.mouse.move(1, H - 1)
+    shot(pg, "10b_diagram")
+    pg.click("#dg-x")
+    f = save_dl(pg, lambda: pg.click('#dg-menu button[data-x="svg"]'), "diagram")
+    try:
+        root = ET.parse(f).getroot()
+        ns = "{http://www.w3.org/2000/svg}"
+        imgs = len(root.findall(f".//{ns}image"))
+        groups = [g.get("id") for g in root.findall(f"{ns}g") if re.match(r"L\d\d_", g.get("id") or "")]
+        rep["tai_diagram_svg"] = {"file": f.name, "KB": round(f.stat().st_size / 1024), "image": imgs, "nhom_lop": groups}
+        if imgs: errors.append(f"diagram svg: {imgs} <image>")
+        if len(groups) != len(keys): errors.append(f"diagram svg: {len(groups)} layer groups, want {len(keys)}")
+    except ET.ParseError as e:
+        errors.append(f"diagram svg: not XML ({e})")
+
     # 11 Dark + EN (Hiện trạng)
     tile(pg, "height")  # a sheet in the sidebar leaves Đề xuất
     pg.click("#sw-dark")
@@ -170,5 +201,5 @@ with sync_playwright() as p:
 
 rep["loi_trang"] = errors
 (out / "walk.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
-print(json.dumps({k: rep[k] for k in rep if k in ("mo_trang_s", "tao_tam_s", "site", "so_tam_chi_muc", "tai", "chot_s", "tai_de_xuat_3dm", "loi_trang")}, ensure_ascii=False))
+print(json.dumps({k: rep[k] for k in rep if k in ("mo_trang_s", "tao_tam_s", "site", "so_tam_chi_muc", "tai", "chot_s", "tai_de_xuat_3dm", "tai_diagram_svg", "loi_trang")}, ensure_ascii=False))
 sys.exit(1 if errors else 0)

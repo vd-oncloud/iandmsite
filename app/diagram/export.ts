@@ -3,12 +3,12 @@
 // page pixels), no <image>, no transform left for an importer to get wrong. Prisms are drawn face by face, far to near
 // (painter's order), lit as the 3D view (hemisphere + sun). One top-level <g id> per layer (Illustrator / Rhino see the
 // layer names), then the guides and the labels. The PNG is this SVG drawn at 2×.
-import { DPAL, TILE, type LayerData, type Pt, type Style } from "./layers.ts";
+import { DPAL, TILE, TILE_SQ, type Box, type LayerData, type Pt, type Style } from "./layers.ts";
 
 export type LabelBox = { key: string; num: string; name: string; y: number; ax: number; ay: number; legend: LayerData["legend"]; ramp?: string };
 export type ExportIn = {
   W: number; H: number; ox: number; oy: number; A: number[]; fwd: [number, number, number]; sun: [number, number, number];
-  layers: LayerData[]; gap: number; R: number; style: Style; font: string; mono: string;
+  layers: LayerData[]; gap: number; R: number; sq?: boolean; style: Style; font: string; mono: string;
   title: string; sub: string; labels: LabelBox[] | null; labelX: number; guides: [Pt, Pt][]; groupName: { labels: string; guides: string };
 };
 
@@ -20,10 +20,10 @@ export const groupId = (num: string, name: string) => `L${num}_${fold(name)}`;
 
 type Aff = (u: number, v: number) => Pt;
 /** Affine map of tile pixels on plate height y → page px. */
-function plateMap(A: number[], ox: number, oy: number, R: number, y: number): { T: Aff; s: number } {
-  const k = TILE.r / R;
+function plateMap(A: number[], ox: number, oy: number, R: number, y: number, B: Box): { T: Aff; s: number } {
+  const k = B.r / R;
   const W = (x: number, z: number): Pt => [A[0] * x + A[1] * y + A[2] * z + A[3] + ox, A[4] * x + A[5] * y + A[6] * z + A[7] + oy];
-  const T: Aff = (u, v) => W((u - TILE.cx) / k, (v - TILE.cy) / k); // tile v down = south = +z
+  const T: Aff = (u, v) => W((u - B.cx) / k, (v - B.cy) / k); // tile v down = south = +z
   const o = T(0, 0), a = T(1, 0), b = T(0, 1);
   const s = Math.sqrt(Math.abs((a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])));
   return { T, s };
@@ -50,6 +50,8 @@ function rings(d: string): { pts: Pt[]; closed: boolean }[] {
   }
   return out;
 }
+/** Square (half side r around cx, cy) in tile px → page path (a parallelogram under the affine map). */
+const squareD = (T: Aff, cx: number, cy: number, r: number) => `M${[T(cx + r, cy - r), T(cx - r, cy - r), T(cx - r, cy + r), T(cx + r, cy + r)].map(P).join("L")}Z`;
 /** Circle (cx, cy, r) in tile px → page path: 4 cubic arcs, exact under an affine map. */
 function circleD(T: Aff, cx: number, cy: number, r: number): string {
   const k = 0.5522847498 * r, q: [number, number][] = [[1, 0], [0, 1], [-1, 0], [0, -1]];
@@ -119,10 +121,10 @@ const LAYER = "inkscape:groupmode";
 export function diagramSvg(o: ExportIn): string {
   const pal = DPAL[o.style], L = light(o.style, o.sun);
   const Wp = (x: number, y: number, z: number): Pt => [o.A[0] * x + o.A[1] * y + o.A[2] * z + o.A[3] + o.ox, o.A[4] * x + o.A[5] * y + o.A[6] * z + o.A[7] + o.oy];
-  const defs: string[] = [], body: string[] = [];
+  const defs: string[] = [], body: string[] = [], B = o.sq ? TILE_SQ : TILE;
   o.layers.forEach((Ld, i) => {
-    const y = i * o.gap, { T, s } = plateMap(o.A, o.ox, o.oy, o.R, y), num = String(i + 1).padStart(2, "0");
-    const disc = circleD(T, TILE.cx, TILE.cy, TILE.r);
+    const y = i * o.gap, { T, s } = plateMap(o.A, o.ox, o.oy, o.R, y, B), num = String(i + 1).padStart(2, "0");
+    const disc = (B.sq ? squareD : circleD)(T, B.cx, B.cy, B.r);
     defs.push(Ld.defs, `<clipPath id="clip-${Ld.key}"><path d="${disc}"/></clipPath>`);
     const doc = new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg"><defs>${Ld.defs}</defs><g>${Ld.frag}</g></svg>`, "image/svg+xml");
     const byId = new Map([...doc.querySelectorAll("[id]")].map((e) => [e.id, e] as [string, Element]));
@@ -157,7 +159,7 @@ export function diagramSvg(o: ExportIn): string {
       g.push(`<g data-part="prisms" data-n="${Ld.prisms.length}">${faces.join("")}</g>`);
     }
     if (Ld.pin) {
-      const a = Wp(0, y + 30, 0), b = Wp(0, y, 0), w = 9 * plateMap(o.A, o.ox, o.oy, o.R, y).s * (TILE.r / o.R);
+      const a = Wp(0, y + 30, 0), b = Wp(0, y, 0), w = 9 * plateMap(o.A, o.ox, o.oy, o.R, y, B).s * (B.r / o.R);
       g.push(`<path d="M${f1(a[0] - w)},${f1(a[1])}L${f1(a[0] + w)},${f1(a[1])}L${P(b)}Z" fill="${Ld.pin}" data-part="pin"/>`);
     }
     body.push(`<g id="${groupId(num, Ld.name)}" ${LAYER}="layer" inkscape:label="${xesc(`${num} ${Ld.name}`)}" data-name="${xesc(Ld.name)}" data-layer="${xesc(Ld.key)}">${g.join("")}</g>`);

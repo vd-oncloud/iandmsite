@@ -2,7 +2,8 @@
 // core tile (renderTile → the group clipped by the round frame), same data, same colours as the 2D sheet. Text on the map
 // (street names, floor labels) is left out: it would read slanted on an axonometric plate; names go in the label column.
 // The Buildings layer also stands its buildings up: one prism per building, coloured as that building on its tile.
-// Tile pixels: the map square is 70…930 × 150…1010, centre (500, 580), radius 430 px = the frame radius R metres.
+// Tile pixels: round frame = map square 70…930 × 150…1010, centre (500, 580), radius 430 px = R metres; square frame =
+// the smaller map 100…900 × 200…1000 (core chrome SQ / SQ_TOP), centre (500, 600), half side 400 px = R metres.
 import { renderTile, sheetName, massRing, TILE_INFO, type TileId, type Params } from "../core/index.ts";
 import { massHeight } from "../core/proposal.ts";
 import { polysOf } from "../proposal/scene3d.ts";
@@ -25,7 +26,24 @@ export type LayerData = {
   pin?: string;
   legend: Legend[]; ramp?: string;
 };
-export const TILE = { cx: 500, cy: 580, r: 430, x0: 70, y0: 150, size: 860 };
+/** Map part of a core tile in tile px (core chrome: MAP / MAP_TOP round, SQ / SQ_TOP square); r = half the frame. */
+export type Box = { sq: boolean; cx: number; cy: number; r: number; x0: number; y0: number; size: number };
+export const TILE: Box = { sq: false, cx: 500, cy: 580, r: 430, x0: 70, y0: 150, size: 860 };
+export const TILE_SQ: Box = { sq: true, cx: 500, cy: 600, r: 400, x0: 100, y0: 200, size: 800 };
+export const isSq = (site: any) => site.frame.shape === "square";
+export const boxOf = (site: any): Box => (isSq(site) ? TILE_SQ : TILE);
+/** n points on the frame outline in (east, -north) metres = three.js (x, z): circle, or the square with its 4 corners. */
+export function rimXZ(R: number, sq: boolean, n = 192): Pt[] {
+  if (!sq) return [...Array(n)].map((_, i) => [Math.cos((i / n) * 2 * Math.PI) * R, Math.sin((i / n) * 2 * Math.PI) * R]);
+  const m = Math.max(1, Math.round(n / 4)), C: Pt[] = [[R, R], [-R, R], [-R, -R], [R, -R]], out: Pt[] = [];
+  for (let s = 0; s < 4; s++) { const a = C[s], b = C[(s + 1) % 4]; for (let k = 0; k < m; k++) out.push([a[0] + ((b[0] - a[0]) * k) / m, a[1] + ((b[1] - a[1]) * k) / m]); }
+  return out;
+}
+/** "R 400 m" (round) or "800 × 800 m" (square), as the tile header writes the frame. */
+export const extent = (site: any, en: boolean) => {
+  const R = site.frame.radius_m, f = (v: number) => v.toLocaleString(en ? "en-US" : "vi-VN");
+  return isSq(site) ? `${f(2 * R)} × ${f(2 * R)} m` : `R ${f(R)} m`;
+};
 
 /** Diagram colours that are not a tile's: page, plates, rings, leader lines (mock 5-diagram.html, both themes). */
 export const DPAL = {
@@ -93,11 +111,11 @@ export function layerData(key: string, h: Host, bldMode: "height" | "buildings")
     if (key === "ground") {
       const c = doc.querySelector("#centre");
       return { ...base, plate: pal.ground, frag: c ? prefixIds(str(c), key) : "", pin: acc,
-        legend: [{ fill: acc, pin: true, label: df("lg_site", en, { r: R }) }] };
+        legend: [{ fill: acc, pin: true, label: df(isSq(h.site) ? "lg_site_sq" : "lg_site", en, { r: extent(h.site, en) }) }] };
     }
     const p = h.proposal();
     if (!p) return base;
-    const k = TILE.r / R, P = ([x, y]: Pt) => `${+(TILE.cx + x * k).toFixed(1)},${+(TILE.cy - y * k).toFixed(1)}`;
+    const B = boxOf(h.site), k = B.r / R, P = ([x, y]: Pt) => `${+(B.cx + x * k).toFixed(1)},${+(B.cy - y * k).toFixed(1)}`;
     const b = p.boundary?.coordinates?.[0] as Pt[] | undefined;
     const frag = b ? `<path d="M${b.map(P).join("L")}Z" fill="none" stroke="${acc}" stroke-width="2" stroke-dasharray="7 5"/>` : "";
     const fh = p.floor_height_m ?? 3.3;
@@ -126,7 +144,8 @@ export function layerData(key: string, h: Host, bldMode: "height" | "buildings")
       if (!c || !(b.height_m > 0)) continue;
       const polys = polysOf(b.footprint) as Pt[][][];
       // only buildings wholly inside the frame stand up; one cut by the frame stays flat on the plate (as on the tile)
-      if (!polys.every((pl) => pl[0].every(([x, y]) => x * x + y * y < R * R))) continue;
+      const sq = isSq(h.site);
+      if (!polys.every((pl) => pl[0].every(([x, y]) => (sq ? Math.abs(x) < R && Math.abs(y) < R : x * x + y * y < R * R)))) continue;
       prisms.push({ id: b.id, polys, h: b.height_m, color: c });
     }
     if (bldMode === "height") {
@@ -137,10 +156,11 @@ export function layerData(key: string, h: Host, bldMode: "height" | "buildings")
   return { ...base, frag, defs: d, prisms, legend: legend.slice(0, 6), ramp };
 }
 
-/** Square SVG of one plate (the map square of the tile), for the 3D texture: transparent outside the disc. */
-export function plateSvg(L: LayerData, px: number): string {
-  const { x0, y0, size, cx, cy, r } = TILE;
+/** Square SVG of one plate (the map square of the tile), for the 3D texture: transparent outside the frame. */
+export function plateSvg(L: LayerData, px: number, B: Box = TILE): string {
+  const { x0, y0, size, cx, cy, r } = B;
+  const shape = B.sq ? `<rect x="${cx - r}" y="${cy - r}" width="${2 * r}" height="${2 * r}"` : `<circle cx="${cx}" cy="${cy}" r="${r}"`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="${x0} ${y0} ${size} ${size}">` +
-    `<defs>${L.defs}<clipPath id="pl"><circle cx="${cx}" cy="${cy}" r="${r}"/></clipPath></defs>` +
-    `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${L.plate}"/><g clip-path="url(#pl)">${L.frag}</g></svg>`;
+    `<defs>${L.defs}<clipPath id="pl">${shape}/></clipPath></defs>` +
+    `${shape} fill="${L.plate}"/><g clip-path="url(#pl)">${L.frag}</g></svg>`;
 }

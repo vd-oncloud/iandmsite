@@ -4,11 +4,18 @@ Run: py -3.12 scripts/b8_walk.py <outDir> [--url http://localhost:5178] [--q "le
 Steps: 01 open · 02 point outside the pack · 03 search by name · 04 site chosen · 05 sheets · 06 index · 07 lightbox ·
 08 Export set dialog (+ zip / png / 3dm / json saved as the browser saves them) · 09 Đề xuất sketch · 10 Chốt khối (+ 3dm
 with the Proposal layer) · 10b Diagram (open, tick a layer, drag to reorder, export SVG: parses, no raster, one group per
-layer) · 11 Dark + EN. Writes walk.json (timings, sizes, numbers shown, page errors). Exits 1 on any page error."""
-import os, sys, json, re, time, zipfile
+layer) · 11 Dark + EN (0 Vietnamese left).
+Square frame, a second user (B10 session 8): 12 pick Vuông + Analyse (square sheets) · 13 Đề xuất on the square: sketch →
+Chốt (4 sheets) → "Link" button (&frame=square) · 14 the link opened in a new tab: same frame, masses, 4 sheets and link,
+byte for byte · 15 Diagram on the square (SVG: square plates, one group per layer) · 16 VI → EN half way (diagram, a
+sheet, Đề xuất): 0 Vietnamese left on screen. Step 02 also checks the card "Khu này chưa có dữ liệu".
+Writes walk.json (timings, sizes, numbers shown, page errors). Exits 1 on any page error or failed check."""
+import os, sys, json, re, time, zipfile, hashlib
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+sys.path.insert(0, str(Path(__file__).parent))
+from b10_ui_check import JS as TEXTS, ATTRS, ROOTS, ALLOW, VI  # the EN scan of the interface check: same text nodes, same proper nouns
 
 opt = lambda k, d=None: sys.argv[sys.argv.index(k) + 1] if k in sys.argv else d
 out = Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True)
@@ -27,6 +34,46 @@ def tile(pg, t):
     if not pg.is_visible(f'#idx .ix[data-t="{t}"]'):
         pg.click(f'#idx .ni.grp:has(+ .sub .ix[data-t="{t}"])')
     pg.click(f'#idx .ix[data-t="{t}"]')
+
+def vi_left(pg, where):
+    """Vietnamese letters left on screen in EN (text nodes, placeholder / title / aria-label / tooltip); place names allowed."""
+    items = pg.evaluate(TEXTS, [ROOTS, ALLOW])
+    left = [f"{where}: {it['txt']!r} [{it['where']}]" for it in items if VI.search(it["txt"]) and not it["proper"]]
+    left += [f"{where}: {v!r} [{w} {a}]" for a, v, w in pg.evaluate(ATTRS, ALLOW) if VI.search(v)]
+    return left
+
+def sketch(pg):
+    """Boundary by clicks + one box on the big plan (⇄), as a user sketches; back to the big 3D view."""
+    pg.wait_for_selector(".pe-svg")
+    pg.click("#pe-swap"); pg.wait_for_timeout(300)
+    box = pg.query_selector("#pe-canvas").bounding_box()
+    cx, cy = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    pg.click('#pe-tools button[data-t="ranh"]')
+    pts = [(-70, -50), (70, -55), (75, 50), (-65, 48)]
+    for dx, dy in pts:
+        pg.mouse.click(cx + dx, cy + dy); pg.wait_for_timeout(80)
+    pg.mouse.click(cx + pts[0][0], cy + pts[0][1])
+    pg.click('#pe-tools button[data-t="box"]')
+    pg.mouse.click(cx, cy)
+    pg.wait_for_timeout(300)
+    pg.click("#pe-swap"); pg.wait_for_timeout(300)
+
+def svg_check(f, n_layers, tag):
+    """Exported diagram SVG: parses, no raster, one <g id="Lnn_…"> per layer."""
+    try:
+        root = ET.parse(f).getroot()
+        ns = "{http://www.w3.org/2000/svg}"
+        imgs = len(root.findall(f".//{ns}image"))
+        groups = [g.get("id") for g in root.findall(f"{ns}g") if re.match(r"L\d\d_", g.get("id") or "")]
+        if imgs: errors.append(f"{tag} svg: {imgs} <image>")
+        if len(groups) != n_layers: errors.append(f"{tag} svg: {len(groups)} layer groups, want {n_layers}")
+        return {"file": f.name, "KB": round(f.stat().st_size / 1024), "image": imgs, "nhom_lop": groups}
+    except ET.ParseError as e:
+        errors.append(f"{tag} svg: not XML ({e})")
+        return {"file": f.name, "loi": str(e)}
+
+PRO = ["overview", "height", "sun", "density"]  # the 4 sheets of Chốt khối (app/proposal/view.ts PRO_TILES)
+SHA = "(ids) => Promise.all(ids.map(async (id) => { const b = new TextEncoder().encode(window.__iandm.pv().svgOf(id)); const h = await crypto.subtle.digest('SHA-256', b); return [...new Uint8Array(h)].map((x) => x.toString(16).padStart(2, '0')).join(''); }))"
 
 def save_dl(pg, click, sub=""):
     with pg.expect_download(timeout=180000) as dl:
@@ -55,6 +102,11 @@ with sync_playwright() as p:
     pg.evaluate("window.__iandm.pick(106.7700, 10.8500)")
     pg.wait_for_timeout(300)
     rep["ngoai_goi"] = pg.inner_text("#hint")
+    nd = pg.is_visible("#nd") and pg.inner_text("#nd")
+    rep["the_chua_co"] = {"hien": bool(nd), "tieu_de": nd.split("\n")[0] if nd else None, "lenh": pg.inner_text("#nd-cmd") if nd else None,
+                          "phan_tich_khoa": pg.is_disabled("#go")}
+    if not nd or "Khu này chưa có dữ liệu" not in nd: errors.append(f"point outside the pack: no card 'Khu này chưa có dữ liệu' ({nd!r})")
+    if "--tam 106.770,10.850" not in (rep["the_chua_co"]["lenh"] or ""): errors.append(f"no-data card: command {rep['the_chua_co']['lenh']!r}")
     shot(pg, "02_diem-ngoai-goi")
 
     # 03 search by name, no accents
@@ -135,19 +187,7 @@ with sync_playwright() as p:
     # 09 Đề xuất: boundary by clicks + one box on the big plan (⇄), as a user sketches; back to the big 3D view
     pg.click('button.ni[data-m="dx"]')  # sidebar · Design · Proposed massing
     pg.wait_for_function("window.__iandm.pv() && window.__iandm.pv().s3", timeout=60000)
-    pg.wait_for_selector(".pe-svg")
-    pg.click("#pe-swap"); pg.wait_for_timeout(300)
-    box = pg.query_selector("#pe-canvas").bounding_box()
-    cx, cy = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
-    pg.click('#pe-tools button[data-t="ranh"]')
-    pts = [(-70, -50), (70, -55), (75, 50), (-65, 48)]
-    for dx, dy in pts:
-        pg.mouse.click(cx + dx, cy + dy); pg.wait_for_timeout(80)
-    pg.mouse.click(cx + pts[0][0], cy + pts[0][1])
-    pg.click('#pe-tools button[data-t="box"]')
-    pg.mouse.click(cx, cy)
-    pg.wait_for_timeout(300)
-    pg.click("#pe-swap"); pg.wait_for_timeout(300)
+    sketch(pg)
     rep["phac_so_bo"] = pg.eval_on_selector_all('[data-o="kv"] > div', "els => els.map(e => e.innerText.replace(/\\n/g, ' '))")
     rep["phac_khoi"] = pg.evaluate("window.__iandm.pv().p.masses.length")
     if rep["phac_khoi"] < 1: errors.append("proposal: no mass after the box click")
@@ -181,25 +221,115 @@ with sync_playwright() as p:
     shot(pg, "10b_diagram")
     pg.click("#dg-x")
     f = save_dl(pg, lambda: pg.click('#dg-menu button[data-x="svg"]'), "diagram")
-    try:
-        root = ET.parse(f).getroot()
-        ns = "{http://www.w3.org/2000/svg}"
-        imgs = len(root.findall(f".//{ns}image"))
-        groups = [g.get("id") for g in root.findall(f"{ns}g") if re.match(r"L\d\d_", g.get("id") or "")]
-        rep["tai_diagram_svg"] = {"file": f.name, "KB": round(f.stat().st_size / 1024), "image": imgs, "nhom_lop": groups}
-        if imgs: errors.append(f"diagram svg: {imgs} <image>")
-        if len(groups) != len(keys): errors.append(f"diagram svg: {len(groups)} layer groups, want {len(keys)}")
-    except ET.ParseError as e:
-        errors.append(f"diagram svg: not XML ({e})")
+    rep["tai_diagram_svg"] = svg_check(f, len(keys), "diagram")
 
     # 11 Dark + EN (Hiện trạng)
     tile(pg, "height")  # a sheet in the sidebar leaves Đề xuất
     pg.click("#sw-dark")
     pg.click('#ln [data-k="lang"] button[data-v="en"]')
     shot(pg, "11_dark-en", "#res")
+    rep["en_sot_11"] = vi_left(pg, "11")
+    errors += [f"EN, Vietnamese left: {v}" for v in rep["en_sot_11"]]
+
+    # ---- a second user: Square frame, Proposal + link, Diagram, VI → EN half way ----
+    ctx = br.new_context(viewport=dict(width=W, height=H), accept_downloads=True, device_scale_factor=1, locale="vi-VN", color_scheme="light")
+    ctx.grant_permissions(["clipboard-read", "clipboard-write"], origin=url.rstrip("/"))  # the "Link" button copies to the clipboard
+    pg = ctx.new_page()
+    pg.on("pageerror", lambda e: errors.append("sq pageerror: " + str(e)))
+    pg.on("console", lambda m: m.type == "error" and errors.append("sq console: " + m.text))
+    pg.goto(url, wait_until="networkidle")
+    pg.wait_for_function("window.__iandm !== undefined", timeout=30000)
+    pg.wait_for_timeout(1000)
+    # 12 Vuông on the pick card, search by name, Analyse
+    pg.click("#fr-square")
+    pg.fill("#q", q); pg.click("#find"); pg.wait_for_timeout(300)
+    if pg.is_hidden("#hits"):
+        pg.type("#q", " "); pg.wait_for_timeout(300)
+    pg.click("#hits li >> nth=0") if pg.is_visible("#hits li >> nth=0") else pg.click('#chips button:has-text("Bến Thành")')
+    pg.wait_for_timeout(600)
+    rep["vuong_co"] = pg.inner_text("#rv")
+    t = time.perf_counter()
+    pg.click("#go")
+    pg.wait_for_function("document.body.dataset.st === 'kq' || document.querySelector('#hint').classList.contains('err')", timeout=180000)
+    rep["vuong_tao_tam_s"] = round(time.perf_counter() - t, 2)
+    pg.wait_for_timeout(1000)
+    fr = pg.evaluate("window.__iandm.state.site.frame")
+    rep["vuong_khung"] = fr
+    if fr.get("shape") != "square": errors.append(f"square: site frame {fr}")
+    shot(pg, "12_vuong-tam", "#res")
+    # 13 Đề xuất on the square: sketch, Chốt → 4 sheets, "Link" button
+    pg.click('button.ni[data-m="dx"]')
+    pg.wait_for_function("window.__iandm.pv() && window.__iandm.pv().s3", timeout=60000)
+    sketch(pg)
+    if pg.evaluate("window.__iandm.pv().p.masses.length") < 1: errors.append("square proposal: no mass after the box click")
+    t = time.perf_counter()
+    pg.click('.pe-card button[data-a="lock"]')
+    pg.wait_for_selector(".pe-card .thumbs", timeout=120000)
+    rep["vuong_chot_s"] = round(time.perf_counter() - t, 2)
+    pg.wait_for_function("window.__iandm.pv().res && window.__iandm.pv().res.stats", timeout=60000)
+    n_th = pg.eval_on_selector_all(".pe-card .thumbs .th", "els => els.length")
+    rep["vuong_chot_kv"] = pg.eval_on_selector_all(".pe-card .met > div", "els => els.map(e => e.innerText.replace(/\\n/g, ' '))")
+    if n_th != 4: errors.append(f"square lock: {n_th} sheets, want 4")
+    pg.mouse.move(1, H - 1)
+    shot(pg, "13_vuong-de-xuat-chot")
+    pg.click('.pe-card button[data-a="link"]')
+    pg.wait_for_function("location.search.includes('p=')", timeout=30000)
+    link = pg.evaluate("location.href")
+    clip = pg.evaluate("navigator.clipboard.readText()")
+    if clip != link: errors.append("square link: clipboard differs from the address bar")
+    if "frame=square" not in link: errors.append(f"square link: no frame=square ({link[:80]}…)")
+    want = {"masses": pg.evaluate("JSON.stringify(window.__iandm.pv().p)"), "svg": pg.evaluate(SHA, PRO)}
+    # 14 the link in a new tab: same frame, Proposal, 4 sheets and link, byte for byte
+    p2 = ctx.new_page()
+    p2.on("pageerror", lambda e: errors.append("link pageerror: " + str(e)))
+    p2.on("console", lambda m: m.type == "error" and errors.append("link console: " + m.text))
+    t = time.perf_counter()
+    p2.goto(link, wait_until="networkidle")
+    p2.wait_for_function("window.__iandm && window.__iandm.pv() && window.__iandm.pv().res && window.__iandm.pv().res.stats && document.querySelector('.pe-card .thumbs')", timeout=180000)
+    got = {"masses": p2.evaluate("JSON.stringify(window.__iandm.pv().p)"), "svg": p2.evaluate(SHA, PRO)}
+    link2 = p2.evaluate("window.__iandm.pv().h.link(window.__iandm.pv().doc())")
+    fr2 = p2.evaluate("window.__iandm.state.site.frame")
+    rep["vuong_link"] = {"ky_tu": len(link), "mo_lai_s": round(time.perf_counter() - t, 1), "khung": fr2.get("shape"),
+                         "de_xuat": "khớp" if got["masses"] == want["masses"] else "KHÁC",
+                         "tam": {k: ("khớp" if a == b else "KHÁC") for k, a, b in zip(PRO, want["svg"], got["svg"])},
+                         "sha": dict(zip(PRO, [h[:12] for h in got["svg"]])), "link_lai": "khớp" if link2 == link else "KHÁC"}
+    if fr2 != fr: errors.append(f"square link: frame {fr2} ≠ {fr}")
+    if got != want: errors.append(f"square link: reopened Proposal / sheets differ {rep['vuong_link']}")
+    if link2 != link: errors.append("square link: the reopened page gives another link")
+    p2.mouse.move(1, H - 1)
+    p2.screenshot(path=str(out / "14_vuong-link-mo-lai.png"))
+    p2.close()
+    # 15 Diagram on the square (with the locked Proposal): SVG with square plates
+    pg.click('.ni[data-m="dg"]')
+    pg.wait_for_function("window.__iandm.dv() && window.__iandm.dv().ready > 0", timeout=60000)
+    keys = pg.evaluate("window.__iandm.dv().keys.slice()")
+    rep["vuong_dg_lop"] = keys
+    pg.mouse.move(1, H - 1)
+    shot(pg, "15_vuong-diagram")
+    pg.click("#dg-x")
+    f = save_dl(pg, lambda: pg.click('#dg-menu button[data-x="svg"]'), "diagram-vuong")
+    rep["tai_diagram_vuong_svg"] = svg_check(f, len(keys), "square diagram")
+    if "800 × 800 m" not in f.read_text(encoding="utf-8"): errors.append("square diagram svg: no '800 × 800 m'")
+    pg.keyboard.press("Escape")
+    # 16 VI → EN half way: the diagram repaints, then a sheet, then Đề xuất (locked)
+    pg.click('#ln [data-k="lang"] button[data-v="en"]')
+    pg.wait_for_timeout(800)
+    en = vi_left(pg, "16a diagram")
+    shot(pg, "16a_en-diagram")
+    tile(pg, "sun"); pg.wait_for_timeout(800)
+    en += vi_left(pg, "16b sheet")
+    shot(pg, "16b_en-tam", "#res")
+    pg.click('button.ni[data-m="dx"]')
+    pg.wait_for_selector(".pe-card", timeout=60000); pg.wait_for_timeout(800)
+    pg.mouse.move(1, H - 1)
+    en += vi_left(pg, "16c proposal")
+    shot(pg, "16c_en-de-xuat")
+    rep["en_sot_16"] = en
+    errors += [f"EN half way, Vietnamese left: {v}" for v in en]
+    ctx.close()
     br.close()
 
 rep["loi_trang"] = errors
 (out / "walk.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
-print(json.dumps({k: rep[k] for k in rep if k in ("mo_trang_s", "tao_tam_s", "site", "so_tam_chi_muc", "tai", "chot_s", "tai_de_xuat_3dm", "tai_diagram_svg", "loi_trang")}, ensure_ascii=False))
+print(json.dumps({k: rep[k] for k in rep if k in ("mo_trang_s", "tao_tam_s", "site", "so_tam_chi_muc", "tai", "chot_s", "tai_de_xuat_3dm", "tai_diagram_svg", "the_chua_co", "vuong_chot_s", "vuong_link", "tai_diagram_vuong_svg", "loi_trang")}, ensure_ascii=False))
 sys.exit(1 if errors else 0)

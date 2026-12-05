@@ -532,6 +532,7 @@ function setting(k: "style" | "lang", v: string, remember = true) {
   (state as any)[k] = v;
   if (remember) store.set(k === "style" ? "theme" : "lang", v);
   paintSettings();
+  if (k === "lang") say(""); // a status line is a finished sentence in the old language: drop it rather than leave it untranslated
   if (k === "lang" && state.point) $("s-name").textContent = siteName(state.point.name);
   if (k === "lang" && state.site) drawFacts();
   if (state.site) (DATA.forEach(thumb), drawHero(), drawIndex(), ($<HTMLImageElement>("mini").src = thumbs.get("buildings") ?? ""), !$("lbx").hidden && drawLb());

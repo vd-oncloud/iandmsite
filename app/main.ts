@@ -15,10 +15,10 @@ import { urlSource } from "./cut/http.ts";
 import { CHIPS, hitName, indexGazetteer, insideExtent, ll, pointName, roundPoint, searchGazetteer, siteIdOf } from "./cut/pick.ts";
 import type { Geos } from "./cut/geos.ts";
 import { pyDumps } from "./cut/pyjson.ts";
-import { GROUP, NODATA_HOW, QUESTION, siteFacts, tileNumbers } from "./sheet-info.ts";
+import { GROUP, question, siteFacts } from "./sheet-info.ts";
 import { ProposalView, PRO_TILES } from "./proposal/view.ts";
 import { decodeLink, encodeLink } from "./proposal/link.ts";
-import { GROUPS, UI } from "./ui/chu.ts";
+import { CHIP_EN, GROUPS, UI, tf } from "./ui/chu.ts";
 
 type Style = "paper" | "dark";
 type Lang = "vi" | "en";
@@ -33,7 +33,6 @@ const frame = () => new Promise<void>((r) => requestAnimationFrame(() => setTime
 const ALL = Object.keys(TILES) as TileId[];
 const DATA = ALL.filter((k) => TILE_INFO[k].status !== "no_open_data");
 const NOD = ALL.filter((k) => TILE_INFO[k].status === "no_open_data");
-document.querySelector('#menu [data-dl="zip"] small')!.textContent = `${ALL.length} tấm`;
 // first open follows the machine (prefers-color-scheme, navigator.language); a choice the user makes is remembered.
 // ?theme= / ?lang= override for one visit without being remembered (checks, screenshots).
 const store = {
@@ -60,14 +59,20 @@ function say(msg: string, err = false, ms = 3500) {
   clearTimeout(toastT);
   if (msg && !err) toastT = window.setTimeout(() => (el.hidden = true), ms);
 }
-const hint = $("hint"), HINT0 = hint.textContent!;
-const setHint = (msg?: string, err = false) => ((hint.textContent = msg ?? HINT0), hint.classList.toggle("err", err));
+const en = () => state.lang === "en";
+const W = (k: string) => UI[k][en() ? 1 : 0];
+const F = (k: string, v: Record<string, string | number> = {}) => tf(k, en(), v);
+const hint = $("hint");
+let hintMsg: (() => string) | null = null; // a message is a function so it re-reads in the other language
+const setHint = (msg?: string | (() => string), err = false) => {
+  hintMsg = msg == null ? null : typeof msg === "string" ? () => msg : msg;
+  hint.textContent = hintMsg ? hintMsg() : W("hint0"); hint.classList.toggle("err", err);
+};
 
 // ---------- pack ----------
 const src = await urlSource(PACK);
 const man = src.manifest;
 const [bx0, by0, bx1, by1] = man.extent.bbox_wgs84;
-$("pack").textContent = `Gói ${man.id} ${man.version}`;
 const inside = (lon: number, lat: number) => insideExtent(man, lon, lat);
 
 // ---------- map (OpenFreeMap bright): picker, then the stage under the workbench ----------
@@ -134,7 +139,7 @@ map.on("click", (e) => pick(e.lngLat.lng, e.lngLat.lat));
 
 function pick(lon: number, lat: number, name?: { vi: string; en: string }) {
   if (!inside(lon, lat)) {
-    setHint(`Điểm ${ll(lat, lon)} nằm ngoài gói ${man.version} (khung nét đứt) — chọn trong khung.`, true);
+    setHint(() => F("out_pack", { p: ll(lat, lon), v: man.version }), true);
     if (state.point) marker.setLngLat([state.point.lon, state.point.lat]), drawRing();
     return;
   }
@@ -142,11 +147,16 @@ function pick(lon: number, lat: number, name?: { vi: string; en: string }) {
   marker.setLngLat([state.point.lon, state.point.lat]).addTo(map);
   drawRing();
   $("tag").hidden = false;
-  $("tag-name").textContent = name ? `${name[state.lang]}, ${state.lang === "vi" ? "TP.HCM" : "HCMC"}` : "Điểm đã chọn";
+  paintTag();
   $("tag-ll").textContent = ll(state.point.lat, state.point.lon);
   $<HTMLButtonElement>("go").disabled = false;
   if (!name) document.querySelectorAll("#chips button").forEach((b) => b.classList.remove("on"));
   setHint();
+}
+function paintTag() {
+  if (!state.point) return;
+  const nm = state.point.name;
+  $("tag-name").textContent = nm ? `${nm[state.lang]}, ${W("city")}` : W("picked");
 }
 const rIn = $<HTMLInputElement>("r");
 rIn.addEventListener("input", () => ((state.r = Number(rIn.value)), ($("rv").textContent = `${rIn.value} m`), drawRing()));
@@ -155,12 +165,11 @@ rIn.addEventListener("input", () => ((state.r = Number(rIn.value)), ($("rv").tex
 for (const [name, lat, lon] of CHIPS) {
   const b = document.createElement("button");
   const ok = inside(lon, lat);
-  b.textContent = ok ? name : `${name} · ngoài gói`;
+  b.dataset.name = name;
   b.disabled = !ok;
-  if (!ok) b.title = `Gói ${man.version} chỉ có khu lõi; ${name} sẽ có khi dựng gói toàn TP`;
   b.addEventListener("click", () => {
     document.querySelectorAll("#chips button").forEach((x) => x.classList.toggle("on", x === b));
-    pick(lon, lat, { vi: name, en: name });
+    pick(lon, lat, { vi: name, en: CHIP_EN[name] ?? name });
     map.flyTo({ center: [lon, lat], zoom: 14.5, duration: 600 });
   });
   $("chips").append(b);
@@ -177,7 +186,7 @@ function showHits() {
   hits.forEach((h, i) => {
     const li = document.createElement("li");
     li.setAttribute("aria-selected", String(i === sel));
-    li.innerHTML = `<span>${esc(h.name)}</span><small>${h.kind === "landmark" ? "địa danh" : `đường · cấp ${h.level}`}</small>`;
+    li.innerHTML = `<span>${esc(h.name)}</span><small>${h.kind === "landmark" ? W("hit_landmark") : F("hit_road", { l: h.level })}</small>`;
     li.addEventListener("mousedown", (e) => (e.preventDefault(), choose(h)));
     hitsEl.append(li);
   });
@@ -187,7 +196,7 @@ function choose(h: any) {
   qIn.value = h.name; hits = []; showHits();
   pick(h.lon, h.lat, hitName(h));
   // a road name lands on the road's centre line, not on a plot (otherwise a mass placed "in the middle" sits on the carriageway)
-  if (h.kind === "road" && state.point) setHint(`Chấm đỏ đang nằm trên tim đường ${h.name} — kéo chấm vào đúng lô đất của bạn (hoặc bấm vào lô) rồi mới Tạo tấm.`);
+  if (h.kind === "road" && state.point) setHint(() => F("on_road", { n: h.name }));
   map.flyTo({ center: [h.lon, h.lat], zoom: Math.max(map.getZoom(), 14.5), duration: 600 });
 }
 function search() {
@@ -207,7 +216,7 @@ qIn.addEventListener("blur", () => ((hits = []), showHits()));
 $("find").addEventListener("click", () => {
   search();
   if (hits.length) choose(hits[0]);
-  else setHint(qIn.value.trim() ? `Không tìm thấy "${qIn.value.trim()}" trong gói ${man.version}.` : undefined, !!qIn.value.trim());
+  else { const q = qIn.value.trim(); setHint(q ? () => F("not_found", { q, v: man.version }) : undefined, !!q); }
 });
 
 // ---------- tiles: render cache + thumbnails ----------
@@ -232,8 +241,6 @@ const title = (id: TileId) => (((TXT[state.lang] as any)[`${id}.title`] as strin
   .replace("{d}", DLAB[(pOf(id).date as string) ?? "12-21"] ?? "21/12").replace("{t}", `${String(pOf(id).hour ?? 15).padStart(2, "0")}:00`);
 
 // ---------- result view: sidebar (groups of sheets) + panel ----------
-const en = () => state.lang === "en";
-const W = (k: string) => UI[k][en() ? 1 : 0];
 type Row = (typeof GROUPS)[number][2][number];
 const ROW = new Map<string, { g: (typeof GROUPS)[number]; r: Row }>(GROUPS.flatMap((g) => g[2].map((r) => [r[0], { g, r }] as const)));
 for (const id of DATA) if (!ROW.has(id)) console.warn("[sidebar] tile not in ui/chu.ts GROUPS:", id);
@@ -243,7 +250,7 @@ const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").r
 let openG = ROW.get(state.tile)?.g[1][0] ?? ""; // group open in the sidebar (VI name as key)
 let filt = "";
 function drawFacts() {
-  $("facts").innerHTML = siteFacts(state.site).map((f) => `<div><b>${esc(f.v)}</b><span>${esc(f.k)}</span></div>`).join("");
+  $("facts").innerHTML = siteFacts(state.site, state.lang).map((f) => `<div><b>${esc(f.v)}</b><span>${esc(f.k)}</span></div>`).join("");
 }
 function drawIndex() {
   const cur = mode === "dx" ? "" : state.tile, q = fold(filt.trim());
@@ -286,7 +293,7 @@ const DLAB_EN: Record<string, string> = { "03-21": "21 Mar", "06-21": "21 Jun", 
 /** The tile's description (approved word table); the sun sheet names the date it is drawn for. */
 function descOf(id: TileId) {
   const row = ROW.get(id);
-  let d = row ? row.r[en() ? 4 : 3] : QUESTION[id];
+  let d = row ? row.r[en() ? 4 : 3] : question(id, state.lang);
   if (id === "sun") { const k = (pOf(id).date as string) ?? "12-21"; d = d.replace("21/12", DLAB[k] ?? "21/12").replace("21 Dec", DLAB_EN[k] ?? "21 Dec"); }
   return d;
 }
@@ -296,20 +303,20 @@ function infoHTML(id: TileId) {
   let opts = "";
   if (p.includes("threshold_m")) {
     const v = pOf(id).threshold_m ?? RISE_DEFAULT[id as "highrise" | "lowrise"];
-    opts += `<div class="op"><span>Ngưỡng ${id === "highrise" ? "cao tầng" : "thấp tầng"}</span><input type="range" data-p="threshold_m" min="7" max="100" step="1" value="${v}"><span class="mono" data-out>${flLabel(id, v)}</span></div>`;
+    opts += `<div class="op"><span>${W(id === "highrise" ? "th_high" : "th_low")}</span><input type="range" data-p="threshold_m" min="7" max="100" step="1" value="${v}"><span class="mono" data-out>${flLabel(id, v)}</span></div>`;
   }
   if (p.includes("season")) {
     const cur = pOf(id).season ?? "year";
-    opts += `<div class="op"><span>Mùa</span><span class="seg3">${([["year", "Cả năm"], ["dry", "Mùa khô"], ["wet", "Mùa mưa"]] as const)
+    opts += `<div class="op"><span>${W("season")}</span><span class="seg3">${([["year", W("s_year")], ["dry", W("s_dry")], ["wet", W("s_wet")]] as const)
       .map(([k, l]) => `<button data-season="${k}" class="${k === cur ? "on" : ""}">${l}</button>`).join("")}</span></div>`;
   }
   // layer switches (core Params; absent = the tile's default): on/off → switch, several values → segments, date → chips
   const SW: [keyof Params, string, [any, string][], any][] = [
     ["hatch_c", W("t_hatch"), [[true, ""], [false, ""]], true],
     ["base", W("t_base"), [[true, ""], [false, ""]], false],
-    ["context", "Nhà mờ làm nền", [[true, ""], [false, ""]], true],
-    ["labels", "Nhãn", [["value", "Ghi số"], ["numbered", "Đánh số"]], "value"],
-    ["units", "Đơn vị nhãn", [["m", "Mét"], ["floors", "Tầng"]], "m"],
+    ["context", W("t_context"), [[true, ""], [false, ""]], true],
+    ["labels", W("t_labels"), [["value", W("l_value")], ["numbered", W("l_num")]], "value"],
+    ["units", W("t_units"), [["m", W("u_m")], ["floors", W("u_fl")]], "m"],
   ];
   const jv = (v: any) => JSON.stringify(v).replace(/"/g, "&quot;");
   for (const [k, label, choices, def] of SW) {
@@ -331,7 +338,7 @@ function infoHTML(id: TileId) {
     <div class="act"><button data-a="layer" disabled title="${W("soon")}">${W("add_layer")}</button><button class="p" data-a="mass">${W("test_mass")}</button></div>`;
 }
 // floors on the core convention (FLOOR_M 3.3): ≥ th → smallest n with n × 3.3 ≥ th · < th → largest n with n × 3.3 < th
-const flLabel = (id: TileId, v: number) => (id === "highrise" ? `${v} m · ≥ ${Math.ceil(v / 3.3 - 1e-9)} tầng` : `${v} m · ≤ ${Math.ceil(v / 3.3 - 1e-9) - 1} tầng`);
+const flLabel = (id: TileId, v: number) => (id === "highrise" ? F("fl_hi", { v, n: Math.ceil(v / 3.3 - 1e-9) }) : F("fl_lo", { v, n: Math.ceil(v / 3.3 - 1e-9) - 1 }));
 function wireInfo(root: HTMLElement) {
   const id = state.tile;
   root.querySelectorAll<HTMLButtonElement>("[data-a]").forEach((b) => b.addEventListener("click", () => {
@@ -418,8 +425,20 @@ function paintSettings() {
   $("sw-dark").classList.toggle("sw-on", state.style === "dark");
   document.querySelectorAll<HTMLButtonElement>('[data-k="lang"] button').forEach((x) => x.classList.toggle("on", x.dataset.v === state.lang));
   document.querySelectorAll<HTMLElement>("[data-u]").forEach((el) => { const w = UI[el.dataset.u!]; if (w) el.textContent = w[en() ? 1 : 0]; });
+  document.querySelectorAll<HTMLElement>("[data-u-ph]").forEach((el) => ((el as HTMLInputElement).placeholder = W(el.dataset.uPh!)));
+  document.querySelectorAll<HTMLElement>("[data-u-title]").forEach((el) => (el.title = W(el.dataset.uTitle!)));
+  document.querySelectorAll<HTMLElement>("[data-u-aria]").forEach((el) => el.setAttribute("aria-label", W(el.dataset.uAria!)));
+  $("dl-n").textContent = `${ALL.length} ${W("tiles")}`;
+  $("pack").textContent = `${W("pack")} ${man.id} ${man.version}`;
+  document.querySelectorAll<HTMLButtonElement>("#chips button").forEach((b) => {
+    const nm = en() ? CHIP_EN[b.dataset.name!] ?? b.dataset.name! : b.dataset.name!;
+    b.textContent = b.disabled ? `${nm} · ${W("out_pack")}` : nm;
+    b.title = b.disabled ? F("chip_out", { v: man.version, n: nm }) : "";
+  });
+  hint.textContent = hintMsg ? hintMsg() : W("hint0");
+  paintTag();
+  if (!$("prog").hidden) $("prog").querySelectorAll<HTMLElement>(".stp .sl").forEach((el, k) => (el.textContent = W(`st_${k}`)));
   $("sb-cl").setAttribute("aria-label", W($("sb").classList.contains("mini") ? "expand" : "collapse"));
-  $<HTMLInputElement>("ts").placeholder = W("search");
   $("dl").dataset.tip = W("export_set"); $("sw-dark").dataset.tip = W("dark");
 }
 function setting(k: "style" | "lang", v: string, remember = true) {
@@ -428,6 +447,7 @@ function setting(k: "style" | "lang", v: string, remember = true) {
   if (remember) store.set(k === "style" ? "theme" : "lang", v);
   paintSettings();
   if (k === "lang" && state.point) $("s-name").textContent = siteName(state.point.name);
+  if (k === "lang" && state.site) drawFacts();
   if (state.site) (DATA.forEach(thumb), drawHero(), drawIndex(), ($<HTMLImageElement>("mini").src = thumbs.get("buildings") ?? ""), !$("lbx").hidden && drawLb());
   if (pv) k === "style" ? pv.setStyle() : pv.setLang();
 }
@@ -462,21 +482,20 @@ document.addEventListener("keydown", (e) => {
 
 // ---------- cut: 5 stages, shown in the panel while the workbench fills ----------
 let geos: Geos | null = null;
-const STAGES = ["Nạp bộ tính", "Tải + cắt khu đất", "Tính số tổng quan", "Vẽ tấm", "Thu nhỏ chỉ mục"];
 function prog(i: number, extra = "", t0 = 0) {
-  $("prog").innerHTML = STAGES.map((s, k) =>
-    `<div class="stp ${k < i ? "ok" : k === i ? "now" : ""}"><i>${k < i ? "✓" : k + 1}</i>${s}${k === i && extra ? ` ${extra}` : ""}</div>`).join("") +
+  $("prog").innerHTML = [0, 1, 2, 3, 4].map((k) =>
+    `<div class="stp ${k < i ? "ok" : k === i ? "now" : ""}"><i>${k < i ? "✓" : k + 1}</i><span class="sl">${W(`st_${k}`)}</span>${k === i && extra ? ` ${extra}` : ""}</div>`).join("") +
     (t0 ? `<span class="t">${((performance.now() - t0) / 1000).toFixed(1).replace(".", ",")} s</span>` : "");
 }
 const siteName = (name?: { vi: string; en: string }) =>
-  name ? `${name[state.lang]}, ${en() ? "HCMC" : "TP.HCM"}` : en() ? "Selected point, HCMC" : "Điểm đã chọn, TP.HCM";
+  `${name ? name[state.lang] : W("picked")}, ${W("city")}`;
 $("go").addEventListener("click", async () => {
   if (!state.point) return;
   const goBtn = $<HTMLButtonElement>("go");
   goBtn.disabled = true;
   const t0 = performance.now();
   const { lat, lon, name } = state.point, r = state.r;
-  setHint(`Đang cắt trong vòng R ${r} m quanh ${ll(lat, lon)} · tấm nào xong hiện tấm đó.`);
+  setHint(() => F("cutting", { r, p: ll(lat, lon) }));
   // workbench appears at once: empty sheet in the middle, progress in the panel
   const wasDx = mode === "dx";
   setMode("ht");
@@ -515,7 +534,8 @@ $("go").addEventListener("click", async () => {
     $("prog").hidden = true;
     drawHero(); drawIndex();
     const bytes = Object.values(stats.bytes).reduce((a, b) => a + b, 0);
-    $("foot").textContent = `Khu đất ${id} · gói ${man.id} ${man.version} · tải ${(bytes / 1048576).toFixed(1).replace(".", ",")} MB · cắt ${stats.ms} ms · ${DATA.length} tấm ${tileMs} ms${tg ? ` · nạp GEOS ${tg} ms` : ""}.`;
+    const mb = (bytes / 1048576).toFixed(1);
+    $("foot").textContent = `${F("foot", { id, pk: `${man.id} ${man.version}`, mb: en() ? mb : mb.replace(".", ","), ms: stats.ms, n: DATA.length, tms: tileMs })}${tg ? F("foot_geos", { t: tg }) : ""}.`;
     console.info("[cut]", id, JSON.stringify(stats), `tiles ${tileMs} ms`);
     setSt("kq");
     setHint();
@@ -523,8 +543,8 @@ $("go").addEventListener("click", async () => {
   } catch (e: any) {
     console.error(e);
     setSt(state.site ? "kq" : "chon");
-    setHint(`Lỗi khi cắt: ${e.message ?? e}`, true);
-    if (state.site) say(`Lỗi khi cắt: ${e.message ?? e}`, true), drawHero(), drawIndex();
+    setHint(() => F("err_cut", { e: e.message ?? e }), true);
+    if (state.site) say(F("err_cut", { e: e.message ?? e }), true), drawHero(), drawIndex();
   } finally {
     $("prog").hidden = true;
     goBtn.disabled = false;
@@ -556,13 +576,13 @@ async function savePng(id: TileId) {
     const blob: Blob = await new Promise((r) => cv.toBlob((b) => r(b!), "image/png"));
     save(blob, "image/png", `${fname(id)}.png`);
   } catch (e: any) {
-    say(`Lỗi PNG: ${e.message ?? e}`, true);
+    say(F("err_png", { e: e.message ?? e }), true);
   } finally { URL.revokeObjectURL(u); }
 }
 let rhino: any = null;
 async function make3dm(proposal?: any): Promise<Uint8Array> {
   if (!rhino) {
-    say("Nạp rhino3dm (WebAssembly)…");
+    say(W("load_3dm"));
     const [{ default: init }, { default: wasm }] = await Promise.all([
       import("rhino3dm/rhino3dm.module.js" as any),
       import("rhino3dm/rhino3dm.wasm?url" as any),
@@ -593,12 +613,12 @@ menu.querySelectorAll<HTMLButtonElement>("button").forEach((b) => b.addEventList
       if (withP) for (const id of [...PRO_TILES, "shadow"] as TileId[])
         files.push({ name: `${pv!.p.id}/${state.site.id}__${pv!.p.id}__${id}__${state.style}__${state.lang}.svg`, data: pv!.svgOf(id) });
       const zip = zipStore(files);
-      say(`${files.length} tấm SVG${withP ? ` (gồm ${PRO_TILES.length + 1} tấm Đề xuất)` : mode === "dx" ? " · chỉ Hiện trạng — Chốt khối để kèm tấm Đề xuất" : ""} · ${(zip.length / 1048576).toFixed(1)} MB · ${Math.round(performance.now() - t)} ms`, false, withP || mode !== "dx" ? 3500 : 6000);
+      say(`${F("zip_n", { n: files.length })}${withP ? F("zip_p", { p: PRO_TILES.length + 1 }) : mode === "dx" ? F("zip_ht") : ""} · ${(zip.length / 1048576).toFixed(1)} MB · ${Math.round(performance.now() - t)} ms`, false, withP || mode !== "dx" ? 3500 : 6000);
       save(zip, "application/zip", `${state.site.id}${withP ? `__${pv!.p.id}` : ""}__${state.style}__${state.lang}.zip`);
     }
   } catch (e: any) {
     console.error(e);
-    say(`Lỗi tải ${k}: ${e.message ?? e}`, true);
+    say(F("err_dl", { k: k ?? "", e: e.message ?? e }), true);
   }
 }));
 
@@ -629,7 +649,7 @@ if (params.get("p")) {
     map.jumpTo({ center: [L.lon, L.lat] });
     mode = "dx";
     $("go").click();
-  } catch (e: any) { console.error(e); setHint(`Link Đề xuất hỏng: ${e.message ?? e}`, true); }
+  } catch (e: any) { console.error(e); setHint(() => F("err_link", { e: e.message ?? e }), true); }
 }
 
 // dev hook for automated checks: window.__iandm.pick(lon, lat, r, name?) then click "go"

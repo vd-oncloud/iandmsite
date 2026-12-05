@@ -1,0 +1,190 @@
+"""B10 interface check, every screen: WCAG text contrast + Vietnamese left over in EN.
+py -3.12 scripts/b10_ui_check.py [out]   (dev server running: npm run dev → :5178)  → <out>/tuong_phan.json, exit 1 on any failure.
+
+Contrast (method of _phac/ux-tinh-gian/mock/tuong_phan.py, UX round 5): screenshot twice, the second time with all
+text transparent, to get the REAL background under each line (glass blur + map behind). Text colour = computed colour;
+ratio against the worst background pixel (5th percentile, anti-aliased edges dropped). Threshold 4.5, or 3 for large
+text (≥ 24 px, ≥ 18.66 px bold) and pure symbols (WCAG 1.4.11). Tooltips (::after, solid fill) are read from CSS.
+EN: every visible text node, placeholder, title, aria-label and tooltip is scanned for Vietnamese letters; place names
+(chips, the picked site, search hits) are proper nouns and allowed.
+"""
+import io, json, re, sys
+from pathlib import Path
+from PIL import Image
+from playwright.sync_api import sync_playwright
+
+APP = "http://localhost:5178/"
+LON, LAT, R = 106.70070, 10.77400, 400  # Lê Lợi, same site as the UX sketches
+W, H = 1440, 900
+out = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).parent.parent / "out" / "b10")
+out.mkdir(parents=True, exist_ok=True)
+
+def lin(c):
+    c = c / 255
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+def lum(rgb):
+    return 0.2126 * lin(rgb[0]) + 0.7152 * lin(rgb[1]) + 0.0722 * lin(rgb[2])
+
+def ratio(a, b):
+    la, lb = lum(a), lum(b)
+    return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+
+def parse(c):
+    v = [float(x) for x in re.findall(r"[\d.]+", c)]
+    return v[:3], (v[3] if len(v) > 3 else 1.0)
+
+ROOTS = ".glass, .status, .legal, .hits, .menu, .pro, .lbx .side, .lbx .x"
+ALLOW = "#chips, #s-name, #tag-name, .hits, #q"  # proper nouns (place names)
+JS = r"""([roots, allow]) => {
+  const out = [], seen = new Set();
+  // overlays on top (lightbox, search hits, export menu): text under them is not seen, so it is not measured
+  const over = [...document.querySelectorAll('.lbx:not([hidden]), #hits:not([hidden]), #menu:not([hidden])')].map((o) => [o, o.getBoundingClientRect()]);
+  const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  for (const root of document.querySelectorAll(roots)) {
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let n;
+    while ((n = w.nextNode())) {
+      const txt = n.textContent.trim();
+      const el = n.parentElement;
+      if (!txt || seen.has(el) || el.closest('svg') || el.closest(':disabled')) continue; // inactive controls: exempt (WCAG 1.4.3)
+      seen.add(el);
+      const r = document.createRange(); r.selectNodeContents(n);
+      let b = r.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      if (over.some(([o, ob]) => !o.contains(el) && hit(b, ob))) continue;
+      // clip to scrolling ancestors (a hit scrolled out of the list is not on screen)
+      for (let p = el.parentElement; p; p = p.parentElement) {
+        if (getComputedStyle(p).overflow === 'visible') continue;
+        const r0 = p.getBoundingClientRect(); // content box: border and scrollbar are not text background
+        const q = { left: r0.left + p.clientLeft, top: r0.top + p.clientTop, right: r0.left + p.clientLeft + p.clientWidth, bottom: r0.top + p.clientTop + p.clientHeight };
+        b = { left: Math.max(b.left, q.left), top: Math.max(b.top, q.top), right: Math.min(b.right, q.right), bottom: Math.min(b.bottom, q.bottom) };
+        b.width = b.right - b.left; b.height = b.bottom - b.top;
+      }
+      if (b.width < 2 || b.height < 2 || cs.visibility === 'hidden' || +cs.opacity === 0 || b.right < 0 || b.left > innerWidth || b.bottom < 0 || b.top > innerHeight) continue;
+      out.push({ txt: txt.slice(0, 60), color: cs.color, size: parseFloat(cs.fontSize), weight: parseInt(cs.fontWeight),
+                 box: [b.left, b.top, b.right, b.bottom], where: (el.id ? '#' + el.id : '') + '.' + (el.className || el.tagName).toString().split(' ')[0],
+                 proper: !!el.closest(allow) });
+    }
+  }
+  return out;
+}"""
+ATTRS = r"""(allow) => [...document.querySelectorAll('[placeholder],[title],[aria-label],[data-tip]')]
+  .filter((e) => e.getClientRects().length && !e.closest(allow) && !e.closest('svg'))
+  .flatMap((e) => ['placeholder', 'title', 'aria-label', 'data-tip'].map((a) => [a, e.getAttribute(a), e.id || e.className.toString().split(' ')[0]]))
+  .filter((x) => x[1])"""
+VI = re.compile(r"[ăâđêôơưĂÂĐÊÔƠƯàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]", re.I)
+
+# name → (theme, lang, screen, tile, extra)
+SCREENS = {
+    "chon-toi-vi": ("dark", "vi", "chon", None, None),
+    "chon-sang-vi": ("paper", "vi", "chon", None, None),
+    "chon-toi-en": ("dark", "en", "chon", None, None),
+    "chon-sang-en": ("paper", "en", "chon", None, "search"),
+    "kq-toi-vi": ("dark", "vi", "kq", "height", None),
+    "kq-sang-vi": ("paper", "vi", "kq", "height", None),
+    "kq-toi-en": ("dark", "en", "kq", "height", None),
+    "kq-sang-en": ("paper", "en", "kq", "height", None),
+    "gio-sang-en": ("paper", "en", "kq", "wind", "menu"),
+    "gio-toi-vi": ("dark", "vi", "kq", "wind", "menu"),
+    "nang-toi-en": ("dark", "en", "kq", "sun", None),
+    "cao-sang-en": ("paper", "en", "kq", "highrise", None),
+    "thu-gon-toi-en": ("dark", "en", "kq", "sun", "mini"),
+    "thu-gon-sang-vi": ("paper", "vi", "kq", "height", "mini"),
+    "lon-toi-en": ("dark", "en", "kq", "height", "lightbox"),
+    "doi-sang-en": ("paper", "en", "kq", "wind", "switch"),  # opens Vietnamese, then VI | EN → EN: everything repaints
+    "chon-doi-en": ("dark", "en", "chon", None, "switch"),
+    "de-xuat-toi-vi": ("dark", "vi", "kq", "height", "dx"),  # B6 editor, rebuilt in B10 session 5 (words go to chu.ts then)
+    "de-xuat-sang-vi": ("paper", "vi", "kq", "height", "dx"),
+}
+
+def run(names):
+    res, fails = {}, 0
+    with sync_playwright() as p:
+        br = p.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
+        for name in names:
+            theme, lang, scr, tile, extra = SCREENS[name]
+            # the machine is set to this theme / language: the app opens as the machine is set (no ?theme / ?lang)
+            ctx = br.new_context(viewport=dict(width=W, height=H), locale="vi-VN" if lang == "vi" or extra == "switch" else "en-US",
+                                 color_scheme="dark" if theme == "dark" else "light")
+            pg = ctx.new_page()
+            errs = []
+            pg.on("pageerror", lambda e: errs.append(str(e)))
+            pg.on("console", lambda m: m.type == "error" and errs.append(m.text))
+            pg.goto(APP)
+            pg.wait_for_function("window.__iandm", timeout=60000)
+            pg.evaluate(f"window.__iandm.pick({LON}, {LAT}, {R}, 'Lê Lợi')")
+            if scr == "kq":
+                pg.click("#go")
+                pg.wait_for_function("document.body.dataset.st === 'kq' || document.querySelector('#hint').classList.contains('err')", timeout=180000)
+                pg.evaluate(f"window.__iandm.go('{tile}')")
+                if extra == "mini":
+                    pg.click("#sb-cl")
+            if extra == "switch":
+                pg.evaluate("document.querySelector('[data-k=lang] [data-v=en]').click()")
+            if extra == "dx":
+                pg.evaluate("window.__iandm.setMode('dx')")
+            pg.wait_for_timeout(3500)  # basemap tiles
+            if extra == "search":
+                pg.fill("#q", "pasteur"); pg.wait_for_timeout(400)
+            if extra == "menu":
+                pg.click("#dl"); pg.wait_for_timeout(200)
+            if extra == "lightbox":
+                pg.click("#sheet"); pg.wait_for_timeout(500)
+            pg.mouse.move(W // 2, H - 2)
+            items = pg.evaluate(JS, [ROOTS, ALLOW])
+            attrs = pg.evaluate(ATTRS, ALLOW)
+            tips = []
+            if extra == "mini":  # tooltip of each collapsed item: solid fill → read from CSS
+                for el in pg.query_selector_all(".sb.mini .ni[data-tip]")[:6]:
+                    el.hover(); pg.wait_for_timeout(120)
+                    c = el.evaluate("e => { const s = getComputedStyle(e, '::after'); return [s.color, s.backgroundColor, s.content, parseFloat(s.fontSize)] }")
+                    tips.append(c)
+            pg.mouse.move(W // 2, H - 2)
+            pg.add_style_tag(content="*{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;caret-color:transparent!important}input::placeholder{color:transparent!important}")
+            pg.wait_for_timeout(300)
+            bg = Image.open(io.BytesIO(pg.screenshot())).convert("RGB")
+            rows = []
+            for it in items:
+                rgb, a = parse(it["color"])
+                x0, y0, x1, y1 = [int(round(v)) for v in it["box"]]
+                px = list(bg.crop((max(x0, 0), max(y0, 0), min(x1, W), min(y1, H))).get_flattened_data())
+                if not px:
+                    continue
+                med = sorted(px, key=lum)[len(px) // 2]
+                txt = [rgb[i] * a + med[i] * (1 - a) for i in range(3)]
+                rs = sorted(ratio(txt, q) for q in px)
+                worst = rs[int(len(rs) * 0.05)]
+                large = it["size"] >= 24 or (it["size"] >= 18.66 and it["weight"] >= 700)
+                glyph = not re.search(r"[0-9A-Za-zÀ-ỹ]", it["txt"].replace("&", ""))
+                need = 3.0 if (large or glyph) else 4.5
+                rows.append(dict(txt=it["txt"], where=it["where"], size=it["size"], color=it["color"], bg="#%02x%02x%02x" % tuple(med),
+                                 ratio=round(worst, 2), need=need, ok=worst >= need))
+            for col, bgc, content, size in tips:
+                (c1, _), (c2, _) = parse(col), parse(bgc)
+                rr = ratio(c1, c2)
+                rows.append(dict(txt="tooltip " + content.strip('"')[:40], where="::after", size=size, color=col, bg=bgc, ratio=round(rr, 2), need=4.5, ok=rr >= 4.5))
+            vi_left = []
+            if lang == "en":
+                vi_left += [dict(txt=it["txt"], where=it["where"]) for it in items if VI.search(it["txt"]) and not it["proper"]]
+                vi_left += [dict(txt=v, where=f"{w} [{a}]") for a, v, w in attrs if VI.search(v)]
+                vi_left += [dict(txt=c[2], where="tooltip") for c in tips if VI.search(c[2])]
+            bad = [r for r in rows if not r["ok"]]
+            fails += len(bad) + len(vi_left) + len(errs)
+            res[name] = dict(rows=rows, vi_left=vi_left, page_errors=errs[:5])
+            mn = min(rows, key=lambda r: r["ratio"]) if rows else None
+            print(f"{name}: {len(rows)} dòng · thấp nhất {mn['ratio'] if mn else '—'} ({mn['txt'][:22]!r}) · dưới ngưỡng {len(bad)}"
+                  + (f" · chữ Việt sót {len(vi_left)}" if lang == "en" else "") + (f" · lỗi trang {len(errs)}" if errs else ""))
+            for r in bad[:6]:
+                print(f"   ✗ {r['ratio']:>5} < {r['need']}  {r['txt'][:30]!r} [{r['where']}] {r['color']} / {r['bg']}")
+            for v in vi_left[:8]:
+                print(f"   VI {v['txt'][:50]!r} [{v['where']}]")
+            ctx.close()
+        br.close()
+    (out / "tuong_phan.json").write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf8")
+    print(f"→ {out / 'tuong_phan.json'} · {'0 lỗi' if not fails else f'{fails} lỗi'}")
+    return fails
+
+if __name__ == "__main__":
+    names = [a for a in sys.argv[2:]] or list(SCREENS)
+    sys.exit(1 if run(names) else 0)

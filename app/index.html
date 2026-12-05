@@ -27,13 +27,13 @@
     <h1 data-u="pick_title">Chọn khu đất</h1>
     <p class="mut2" data-u="pick_sub">Bấm lên bản đồ hoặc gõ tên đường, địa danh.</p>
     <div class="q">
-      <span class="ic">⌕</span><input id="q" type="search" autocomplete="off" placeholder="Lê Lợi, Pasteur, chợ Bến Thành" />
-      <button class="kbd" id="find" title="Tìm">Enter</button>
+      <span class="ic">⌕</span><input id="q" type="search" autocomplete="off" placeholder="Lê Lợi, Pasteur, chợ Bến Thành" data-u-ph="q_ph" />
+      <button class="kbd" id="find" title="Tìm" data-u-title="find">Enter</button>
       <ul id="hits" class="hits" hidden></ul>
     </div>
     <div class="chips" id="chips"></div>
     <div class="tag" id="tag" hidden><i></i><span id="tag-name"></span><span class="mono" id="tag-ll"></span></div>
-    <div class="row2"><span data-u="shape">Hình khung</span><span class="seg2"><button class="on" data-u="circle">Tròn</button><button disabled title="Đang dựng" data-u="square">Vuông</button></span></div>
+    <div class="row2"><span data-u="shape">Hình khung</span><span class="seg2"><button class="on" data-u="circle">Tròn</button><button disabled title="Đang dựng" data-u-title="soon" data-u="square">Vuông</button></span></div>
     <div class="row2 nb"><span data-u="radius">Bán kính</span><b class="mono" id="rv">400 m</b></div>
     <input id="r" class="rng" type="range" min="200" max="800" step="50" value="400" />
     <button class="go" id="go" disabled data-u="analyze">Phân tích khu đất</button>
@@ -50,18 +50,18 @@
         <div class="nm"><b>I&amp;M Site</b><small data-u="app_sub">Phân tích khu đất</small></div>
         <button class="cl" id="sb-cl" aria-label="Thu gọn">‹</button>
       </div>
-      <label class="sr"><span class="ic">⌕</span><input id="ts" type="search" autocomplete="off" placeholder="Tìm tấm" /><span class="kbd">Ctrl K</span></label>
+      <label class="sr"><span class="ic">⌕</span><input id="ts" type="search" autocomplete="off" placeholder="Tìm tấm" data-u-ph="search" /><span class="kbd">Ctrl K</span></label>
       <div class="navl" id="idx"></div>
       <div class="sp"></div>
       <div class="ft">
         <div class="dd">
           <button class="ni" id="dl" data-tip="Xuất bộ tấm"><span class="ic">⇩</span><span class="tx" data-u="export_set">Xuất bộ tấm</span></button>
           <div class="menu" id="menu" hidden>
-            <button data-dl="zip">SVG cả bộ (.zip) <small>22 tấm</small></button>
-            <button data-dl="svg">SVG tấm đang xem</button>
-            <button data-dl="png">PNG tấm đang xem</button>
-            <button data-dl="3dm">Model .3dm <small>khối nhà, đường, cây, nước</small></button>
-            <button data-dl="json">Site JSON <small>dữ liệu đã cắt</small></button>
+            <button data-dl="zip"><span data-u="dl_zip">SVG cả bộ (.zip)</span> <small id="dl-n">22 tấm</small></button>
+            <button data-dl="svg" data-u="dl_svg">SVG tấm đang xem</button>
+            <button data-dl="png" data-u="dl_png">PNG tấm đang xem</button>
+            <button data-dl="3dm"><span data-u="dl_3dm">Model .3dm</span> <small data-u="dl_3dm_s">khối nhà, đường, cây, nước</small></button>
+            <button data-dl="json"><span data-u="dl_json">Site JSON</span> <small data-u="dl_json_s">dữ liệu đã cắt</small></button>
           </div>
         </div>
         <button class="ni" id="sw-dark" data-tip="Chế độ tối"><span class="ic">☾</span><span class="tx" data-u="dark">Chế độ tối</span><span class="sw"></span></button>
@@ -74,9 +74,9 @@
       </div>
     </nav>
     <main class="zone">
-      <button class="glass nav" data-go="-1" aria-label="Tấm trước">←</button>
+      <button class="glass nav" data-go="-1" aria-label="Tấm trước" data-u-aria="prev">←</button>
       <div class="sheet" id="sheet"></div>
-      <button class="glass nav" data-go="1" aria-label="Tấm sau">→</button>
+      <button class="glass nav" data-go="1" aria-label="Tấm sau" data-u-aria="next">→</button>
     </main>
     <aside class="glass info" id="panel">
       <div class="prog" id="prog" hidden></div>
@@ -89,8 +89,8 @@
 
   <div class="lbx" id="lbx" hidden>
     <div class="stage"><div class="lb-tile" id="lb-tile"></div>
-      <button class="arr l" data-go="-1" aria-label="Tấm trước">←</button><button class="arr r" data-go="1" aria-label="Tấm sau">→</button>
-      <button class="x" id="lb-x" aria-label="Đóng">✕</button></div>
+      <button class="arr l" data-go="-1" aria-label="Tấm trước" data-u-aria="prev">←</button><button class="arr r" data-go="1" aria-label="Tấm sau" data-u-aria="next">→</button>
+      <button class="x" id="lb-x" aria-label="Đóng" data-u-aria="close">✕</button></div>
     <div class="side" id="lb-side"></div>
     <div class="fs" id="lb-fs"></div>
   </div>

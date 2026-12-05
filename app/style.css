@@ -14,7 +14,7 @@
   /* glass, light */
   --acc: #e4572e; --acc-fill: #cc4720; --acc-ink: #c4431e; --acc-ui: #cc4720;
   --gl: linear-gradient(140deg, rgba(255, 255, 255, .62), rgba(255, 255, 255, .34)); --gl-rim: rgba(255, 255, 255, .85); --gl-edge: rgba(30, 25, 20, .10);
-  --gl-ink: #1c1b19; --gl-mut: #5c564e; --gl-hov: rgba(30, 25, 20, .045); --gl-on: rgba(30, 25, 20, .085); --gl-line: rgba(30, 25, 20, .10);
+  --gl-ink: #1c1b19; --gl-mut: #57514a; --gl-hov: rgba(30, 25, 20, .045); --gl-on: rgba(30, 25, 20, .085); --gl-line: rgba(30, 25, 20, .10);
   --sh: 0 1px 2px rgba(0, 0, 0, .06), 0 12px 32px rgba(40, 30, 20, .14); --gl-in: inset 0 0 0 1px var(--gl-rim), inset 0 1px 0 var(--gl-rim);
   --stage: #d6d2cb; --tip: #2b2b30;
   font: 14px/1.45 var(--sans); color: var(--gl-ink); background: var(--stage);
@@ -23,9 +23,9 @@
   --bg: #111112; --panel: #18181a; --card: #1b1b1d; --ink: #ecebe8; --ink-on: #111112; --muted: #a2a29e; --faint: #6c6c69;
   --rule: #2a2a2c; --rule2: #3a3a3d; --paper: #161617; --line: rgba(255, 255, 255, .14); --seg-on: #2a3140; --seg-bar: #9fb0cc;
   --gl: linear-gradient(140deg, rgba(255, 255, 255, .13), rgba(255, 255, 255, .04)); --gl-rim: rgba(255, 255, 255, .13); --gl-edge: rgba(0, 0, 0, .45);
-  --gl-ink: #f4f2ee; --gl-mut: #bdb6ab; --gl-hov: rgba(255, 255, 255, .055); --gl-on: rgba(255, 255, 255, .11); --gl-line: rgba(255, 255, 255, .10);
+  --gl-ink: #f4f2ee; --gl-mut: #c8c1b6; --gl-hov: rgba(255, 255, 255, .055); --gl-on: rgba(255, 255, 255, .11); --gl-line: rgba(255, 255, 255, .10);
   --sh: 0 1px 2px rgba(0, 0, 0, .3), 0 16px 40px rgba(0, 0, 0, .42); --gl-in: inset 0 0 0 .5px rgba(255, 255, 255, .16), inset 0 1px 0 rgba(255, 255, 255, .22);
-  --acc-ink: #ff8a63; --acc-ui: #e4572e; --stage: #141416; color-scheme: dark;
+  --acc-ink: #ff9470; --acc-ui: #e4572e; --stage: #141416; color-scheme: dark;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -57,8 +57,9 @@ body[data-st="cat"] #map, body[data-st="kq"] #map { pointer-events: none; filter
 :root.dark body[data-st="cat"] #map, :root.dark body[data-st="kq"] #map { filter: brightness(.36) saturate(.25) contrast(1.1) blur(3px); opacity: .5; }
 body:not([data-st="chon"]) .maplibregl-ctrl-bottom-right, body:not([data-st="chon"]) .ck-dot { display: none; }
 .ck-dot { width: 16px; height: 16px; border-radius: 50%; background: var(--acc); border: 3px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .25); cursor: grab; }
-.legal { position: fixed; right: 16px; bottom: 12px; z-index: 2; font-size: 11px; color: var(--gl-mut); }
-:root.dark .legal { color: rgba(255, 255, 255, .55); }
+.legal { position: fixed; right: 16px; bottom: 12px; z-index: 2; font-size: 11px; color: var(--gl-mut); padding: 2px 8px; border-radius: 6px;
+  background: rgba(255, 255, 255, .78); backdrop-filter: blur(6px); } /* pill: legible over any map colour (B10 contrast check) */
+:root.dark .legal { color: rgba(255, 255, 255, .72); background: rgba(16, 16, 18, .62); }
 .legal a { color: inherit; }
 body[data-st="kq"] .legal, body[data-st="cat"] .legal { display: none; }
 

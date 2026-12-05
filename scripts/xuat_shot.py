@@ -6,11 +6,11 @@ import os, sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
-APP = os.environ.get("IANDM_URL", "http://localhost:5178/")
+APP = os.environ.get("IANDM_URL", "http://localhost:5178").rstrip("/") + "/"
 out = Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True)
 errs = []
 with sync_playwright() as p:
-    br = p.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
+    br = p.chromium.launch()  # no SwiftShader flag: screenshots hang at random with it (see b10_ui_check.py)
     for theme, lang in (("paper", "vi"), ("dark", "en")):
         pg = br.new_page(viewport=dict(width=1440, height=900))
         pg.on("pageerror", lambda e: errs.append(str(e)))

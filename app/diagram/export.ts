@@ -114,6 +114,8 @@ function light(style: Style, sun: [number, number, number]) {
   };
 }
 
+/** top-level groups marked as layers the way Inkscape writes them (Inkscape, Affinity and some importers read them as layers) */
+const LAYER = "inkscape:groupmode";
 export function diagramSvg(o: ExportIn): string {
   const pal = DPAL[o.style], L = light(o.style, o.sun);
   const Wp = (x: number, y: number, z: number): Pt => [o.A[0] * x + o.A[1] * y + o.A[2] * z + o.A[3] + o.ox, o.A[4] * x + o.A[5] * y + o.A[6] * z + o.A[7] + o.oy];
@@ -158,10 +160,10 @@ export function diagramSvg(o: ExportIn): string {
       const a = Wp(0, y + 30, 0), b = Wp(0, y, 0), w = 9 * plateMap(o.A, o.ox, o.oy, o.R, y).s * (TILE.r / o.R);
       g.push(`<path d="M${f1(a[0] - w)},${f1(a[1])}L${f1(a[0] + w)},${f1(a[1])}L${P(b)}Z" fill="${Ld.pin}" data-part="pin"/>`);
     }
-    body.push(`<g id="${groupId(num, Ld.name)}" data-name="${xesc(Ld.name)}" data-layer="${xesc(Ld.key)}">${g.join("")}</g>`);
+    body.push(`<g id="${groupId(num, Ld.name)}" ${LAYER}="layer" inkscape:label="${xesc(`${num} ${Ld.name}`)}" data-name="${xesc(Ld.name)}" data-layer="${xesc(Ld.key)}">${g.join("")}</g>`);
   });
   const dash = `stroke="${pal.lead}" stroke-width="1" stroke-dasharray="6 5" fill="none"`;
-  body.push(`<g id="guides" data-name="${xesc(o.groupName.guides)}">${o.guides.map(([a, b]) => `<path d="M${P(a)}L${P(b)}" ${dash}/>`).join("")}</g>`);
+  body.push(`<g id="guides" ${LAYER}="layer" inkscape:label="${xesc(o.groupName.guides)}" data-name="${xesc(o.groupName.guides)}">${o.guides.map(([a, b]) => `<path d="M${P(a)}L${P(b)}" ${dash}/>`).join("")}</g>`);
   const t: string[] = [
     `<text x="40" y="52" font-family="${xesc(o.font)}" font-size="17" font-weight="700" fill="${pal.ink}">${xesc(o.title)}</text>`,
     `<text x="40" y="72" font-family="${xesc(o.font)}" font-size="12.5" fill="${pal.mut}">${xesc(o.sub)}</text>`,
@@ -182,8 +184,8 @@ export function diagramSvg(o: ExportIn): string {
       x += 20 + it.label.length * 6.4 + 14;
     }
   }
-  body.push(`<g id="labels" data-name="${xesc(o.groupName.labels)}">${t.join("")}</g>`);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${o.W}" height="${o.H}" viewBox="0 0 ${o.W} ${o.H}" data-kind="iandm-diagram" data-layers="${o.layers.length}">\n` +
+  body.push(`<g id="labels" ${LAYER}="layer" inkscape:label="${xesc(o.groupName.labels)}" data-name="${xesc(o.groupName.labels)}">${t.join("")}</g>`);
+  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="${o.W}" height="${o.H}" viewBox="0 0 ${o.W} ${o.H}" data-kind="iandm-diagram" data-layers="${o.layers.length}">\n` +
     `<rect id="page" width="${o.W}" height="${o.H}" fill="${pal.bg}"/>\n<defs>${defs.join("")}</defs>\n${body.join("\n")}\n</svg>\n`;
 }
 

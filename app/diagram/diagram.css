@@ -23,6 +23,7 @@ body[data-mode="dg"] .zone, body[data-mode="dg"] .info { display: none; }
 .dg-lbl .lg i { width: 16px; height: 8px; border-radius: 2px; display: inline-block; flex: none; margin-right: -2px; }
 .dg-lbl .lg i.ln { border-radius: 0; }
 .dg-lbl .lg span { margin-right: 6px; }
+.dg-lbl .lg u { text-decoration: none; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .dg-lbl .lg em { font-style: normal; font-size: 11px; }
 .dg-empty { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: 4px; color: var(--a-mut); }
 .dg-empty b { color: var(--a-ink); font-size: 15px; }
@@ -54,7 +55,7 @@ body[data-mode="dg"] .zone, body[data-mode="dg"] .info { display: none; }
 .lys .n { font: 700 11px var(--mono); color: var(--gl-mut); width: 16px; }
 .lys .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dg-pan .sel { flex: none; width: auto; max-width: 112px; margin-left: auto; font-size: 12px; color: var(--gl-mut); text-align: right; }
-.lys .ly.off .sel { font-size: 12px; color: var(--gl-mut); margin-left: auto; }
+.lys .ly.off .sel { white-space: nowrap; font-size: 12px; color: var(--gl-mut); margin-left: auto; }
 .dg-pan .r2 > span:first-child { white-space: nowrap; }
 .dg-pan .r2 { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; font-size: 13px; width: 100%; }
 .dg-pan .gp { display: flex; align-items: center; gap: 8px; }

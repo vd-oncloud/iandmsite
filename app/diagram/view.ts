@@ -131,7 +131,7 @@ export class DiagramView {
     ov.innerHTML = svg;
     this.$("dg-lbl").innerHTML = this.lbl.map((b) => `<div class="lb" style="left:${X}px;top:${b.y}px" data-k="${esc(b.key)}"><b>${b.num}</b>${esc(b.name)}<div class="lg">${
       b.ramp ? b.legend.map((it) => `<i style="background:${it.fill}"></i>`).join("") + `<span>${esc(b.ramp)}</span>`
-      : b.legend.map((it) => (it.pin ? `<em style="color:${it.fill}">▼</em>` : it.line ? `<i class="ln" style="background:${it.fill};height:${Math.max(1, Math.min(4, it.line.w))}px"></i>` : `<i style="background:${it.fill}"></i>`) + `<span>${esc(it.label)}</span>`).join("")}</div></div>`).join("");
+      : b.legend.map((it) => `<u>${it.pin ? `<em style="color:${it.fill}">▼</em>` : it.line ? `<i class="ln" style="background:${it.fill};height:${Math.max(1, Math.min(4, it.line.w))}px"></i>` : `<i style="background:${it.fill}"></i>`}<span>${esc(it.label)}</span></u>`).join("")}</div></div>`).join("");
     void en;
   }
 

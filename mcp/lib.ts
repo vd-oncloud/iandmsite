@@ -15,6 +15,7 @@ import { SUN_DATES } from "../app/core/m7/sun.ts";
 import { cutSite, eastOfLimit, EAST_LIMIT_LON, EAST_LIMIT_MSG, type PackSource } from "../app/cut/cut.ts";
 import { loadGeos, type Geos } from "../app/cut/geos.ts";
 import { pyDumps } from "../app/cut/pyjson.ts";
+import { frameOf, inside } from "../app/core/frame.ts";
 import { CHIPS, fold, hitName, indexGazetteer, insideExtent, pointName, roundPoint, searchGazetteer, siteIdOf, type GazIndexed } from "../app/cut/pick.ts";
 import { NODATA_HOW, QUESTION, tileNumbers } from "../app/sheet-info.ts";
 import { validate } from "../schema/index.ts";
@@ -128,7 +129,7 @@ export class Session {
   }
 
   // ---------------------------------------------------------------- find_site
-  async findSite(a: { query?: string; lat?: number; lon?: number; r?: number; site_file?: string }) {
+  async findSite(a: { query?: string; lat?: number; lon?: number; r?: number; frame?: "circle" | "square"; site_file?: string }) {
     if (a.site_file) return this.loadSite(a.site_file);
     const r = a.r ?? 400;
     if (!Number.isInteger(r) || r < R_MIN || r > R_MAX || r % R_STEP)
@@ -157,13 +158,14 @@ export class Session {
     if (!insideExtent(man, lon, lat))
       throw new ToolError("OUTSIDE_PACK", `Điểm ${lat.toFixed(5)}, ${lon.toFixed(5)} nằm ngoài gói ${man.id} ${man.version} (khung ${JSON.stringify(man.extent.bbox_wgs84)}). Chọn trong khung, hoặc dựng gói vùng đó bằng pipeline. · Outside the pack extent.`, { bbox_wgs84: man.extent.bbox_wgs84 });
     const pt = roundPoint(lat, lon);
-    const id = siteIdOf(pt.lat, pt.lon, r);
+    const frame = a.frame === "square" ? "square" : "circle";
+    const id = siteIdOf(pt.lat, pt.lon, r, frame);
     const nm = name ?? pointName(pt.lat, pt.lon);
     this.geos ??= await loadGeos();
     const t0 = performance.now();
     let site: any, stats: any;
     try {
-      ({ site, stats } = await cutSite(this.pack(), this.geos, { id, lat: pt.lat, lon: pt.lon, r, name: nm }));
+      ({ site, stats } = await cutSite(this.pack(), this.geos, { id, lat: pt.lat, lon: pt.lon, r, name: nm, frame }));
     } catch (e: any) {
       if (e.message === EAST_LIMIT_MSG) throw new ToolError("EAST_LIMIT", EAST_LIMIT_MSG);
       throw e;
@@ -175,7 +177,7 @@ export class Session {
     if (matched?.kind === "road")
       warnings.push(`Tâm khu đất là một điểm trên tim đường ${matched.name} (tìm theo tên đường), không phải lô đất: trước khi đặt khối, hỏi người dùng toạ độ lô (lat/lon) rồi gọi lại find_site. · The centre is a point on the road centre line, not a plot — ask for the plot's coordinates before placing masses.`);
     return {
-      site_id: id, name: nm, matched, alternatives, center: pt, r_m: r,
+      site_id: id, name: nm, matched, alternatives, center: pt, r_m: r, frame,
       pack: `${man.id} ${man.version}`, summary: site.summary,
       layers: { roads: site.roads.length, green: site.green.length, water: site.water.length, landmarks: site.landmarks.length, facilities: site.facilities?.length ?? 0, trees: site.trees?.length ?? 0 },
       cut_ms: Math.round(performance.now() - t0), read_kb: Math.round(Object.values(stats.bytes as Record<string, number>).reduce((x, y) => x + y, 0) / 1024),
@@ -204,7 +206,7 @@ export class Session {
     if (issues.length) throw new ToolError("SITE_INVALID", `File không phải Site context hợp lệ (${issues.length} lỗi). · Not a valid Site context.`, issues.slice(0, 5));
     this.sites.set(site.id, { site, from: "file", name: site.name }); this.last = site.id; this.proposals.delete(site.id);
     return {
-      site_id: site.id, name: site.name, center: site.anchor.center, r_m: site.frame.radius_m, from_file: file,
+      site_id: site.id, name: site.name, center: site.anchor.center, r_m: site.frame.radius_m, frame: site.frame.shape, from_file: file,
       pack: `${site.region_pack.id} ${site.region_pack.version}`, summary: site.summary, warnings: this.warnings(site),
       next: "list_tiles → create_tile · describe_site",
     };
@@ -272,7 +274,7 @@ export class Session {
     };
     const used = [...c.used];
     return {
-      site_id: site.id, name: site.name, center: site.anchor.center, r_m: site.frame.radius_m,
+      site_id: site.id, name: site.name, center: site.anchor.center, r_m: site.frame.radius_m, frame: site.frame.shape,
       mode: P ? "proposal" : "existing", proposal: P ? { id: P.id, author: P.author, state: P.state } : undefined,
       overview: cells.map((x) => ({
         id: x.id, label: x.k, value: x.n, unit: x.unit, text: x.v, sub: x.sub, ...(x.before !== undefined ? { before: x.before } : {}),
@@ -331,9 +333,9 @@ export class Session {
     }
     const issues = validate(doc, "proposal");
     if (issues.length) throw new ToolError("PROPOSAL_INVALID", `Proposal không qua schema (${issues.length} lỗi). · Proposal failed the schema.`, issues.slice(0, 6));
-    const st = proposalStats(doc), R = site.frame.radius_m;
+    const st = proposalStats(doc), R = site.frame.radius_m, fr = frameOf(site);
     const warn: string[] = [];
-    for (const m of st.masses) if (m.ring.some(([x, y]) => Math.hypot(x, y) > R)) warn.push(`Khối ${m.id} ra ngoài vòng R ${R} m.`);
+    for (const m of st.masses) if (m.ring.some(([x, y]) => !inside(fr, x, y))) warn.push(fr.shape === "square" ? `Khối ${m.id} ra ngoài khung vuông ${2 * R} × ${2 * R} m.` : `Khối ${m.id} ra ngoài vòng R ${R} m.`);
     if (!doc.boundary) warn.push("Chưa có ranh: FAR / mật độ xây dựng không tính được (chỉ có tổng sàn).");
     this.proposals.set(site.id, doc);
     const r1 = (x: number | null) => (x == null ? null : Math.round(x * 10) / 10);

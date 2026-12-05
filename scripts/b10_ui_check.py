@@ -94,6 +94,9 @@ SCREENS = {
     "lon-toi-en": ("dark", "en", "kq", "height", "lightbox"),
     "doi-sang-en": ("paper", "en", "kq", "wind", "switch"),  # opens Vietnamese, then VI | EN → EN: everything repaints
     "chon-doi-en": ("dark", "en", "chon", None, "switch"),
+    "chon-vuong-sang-en": ("paper", "en", "chon", None, "square"),  # B10 session 4: frame toggle Tròn / Vuông
+    "chon-vuong-toi-vi": ("dark", "vi", "chon", None, "square"),
+    "kq-vuong-toi-en": ("dark", "en", "kq", "density", "square"),
     "de-xuat-toi-vi": ("dark", "vi", "kq", "height", "dx"),  # Proposal, sketching: boundary + podium + tower (MAKE), tower selected
     "de-xuat-sang-vi": ("paper", "vi", "kq", "height", "dx"),
     "de-xuat-toi-en": ("dark", "en", "kq", "height", "dx"),
@@ -130,6 +133,8 @@ def run(names):
             pg.goto(APP)
             pg.wait_for_function("window.__iandm", timeout=60000)
             pg.evaluate(f"window.__iandm.pick({LON}, {LAT}, {R}, 'Lê Lợi')")
+            if extra == "square":
+                pg.click("#fr-square")
             if scr == "kq":
                 pg.click("#go")
                 pg.wait_for_function("document.body.dataset.st === 'kq' || document.querySelector('#hint').classList.contains('err')", timeout=180000)

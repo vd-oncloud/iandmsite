@@ -29,7 +29,7 @@ export function wind(c: Ctx): string {
   const max = Math.max(...tot);
   const step = [0.02, 0.025, 0.05, 0.1, 0.2].find((st) => max / st <= 5) ?? 0.25;
   const top = Math.ceil(max / step) * step;
-  const Rmax = (MAP / 2) * 0.8, k = Rmax / top;
+  const Rmax = (c.hp) * 0.8, k = Rmax / top;
   const P = (r: number, deg: number) => {
     const a = (deg * Math.PI) / 180;
     return `${n(v.ox + r * Math.sin(a))},${n(v.oy - r * Math.cos(a))}`;
@@ -63,7 +63,7 @@ export function wind(c: Ctx): string {
     text(c, Number(P(max * k + 36, aMax).split(",")[0]), Number(P(max * k + 36, aMax).split(",")[1]) + 4, `${compass16(iMax, nd)} · ${pct(max, 1, lang)}`, { mono: true, size: 12, weight: 600, anchor: "middle" })));
   // compass letters inside the frame edge
   o.push(tag("g", { id: "compass", "font-family": s.font.mono, "font-size": 12, "text-anchor": "middle", fill: col.text_muted },
-    COMPASS.map((l, i) => tag("text", { x: Number(P(MAP / 2 - 22, i * 45).split(",")[0]), y: Number(P(MAP / 2 - 22, i * 45).split(",")[1]) + 4 }, l)).join("")));
+    COMPASS.map((l, i) => tag("text", { x: Number(P(c.hp - 22, i * 45).split(",")[0]), y: Number(P(c.hp - 22, i * 45).split(",")[1]) + 4 }, l)).join("")));
   o.push(close);
   o.push(frameAndHeader(c, t["wind.kicker"], `${t["wind.title"]} · ${seasonLabel}`));
   const dirName = nd === 16 ? (iMax % 2 ? `${t.zone_dir[Math.floor(iMax / 2)]}–${t.zone_dir[Math.ceil(iMax / 2) % 8]}` : t.zone_dir[iMax / 2]) : `${n((iMax * 360) / nd, 0)}°`;

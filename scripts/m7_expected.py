@@ -1,7 +1,7 @@
 """Independent numbers for the 4 M7 tiles (checks A3 / A4), computed with networkx + shapely + Ladybug sun positions,
 not with the core code. Run after a sample change:
     ~/ladybug_tools/python/python.exe scripts/m7_sun_ladybug.py   (sun positions → tests/m7-sun-ladybug.json)
-    py -3.12 scripts/m7_expected.py                               (→ tests/m7-expected.json)
+    py -3.12 scripts/m7_expected.py [--square]                    (→ tests/m7-expected.json, square frame → m7-expected-square.json)
 Same rules as the core, own implementation:
   walking  graph of road vertices (cm keys, motorway excluded), centre snapped to the nearest line (shapely), Dijkstra
            (networkx); band lengths by integrating min(d_a + s, d_b + L - s) every 0.25 m along each edge, inside the disc
@@ -21,11 +21,15 @@ from shapely.geometry import LineString, Point, Polygon, shape
 from shapely.ops import polygonize, unary_union
 
 ROOT = Path(__file__).resolve().parents[1]
-site = json.loads((ROOT / "schema/samples/site-context.ben-thanh.json").read_text(encoding="utf-8"))
+import sys
+SQUARE = "--square" in sys.argv   # B10: square frame sample (site-context.ben-thanh-square.json → *-square.json)
+SAMPLE = "site-context.ben-thanh-square.json" if SQUARE else "site-context.ben-thanh.json"
+site = json.loads((ROOT / "schema/samples" / SAMPLE).read_text(encoding="utf-8"))
 R = site["frame"]["radius_m"]
-disc = Point(0, 0).buffer(R, quad_segs=1024)
+disc = shapely.box(-R, -R, R, R) if SQUARE else Point(0, 0).buffer(R, quad_segs=1024)
+INSIDE = (lambda x, y: (abs(x) <= R) & (abs(y) <= R)) if SQUARE else (lambda x, y: x * x + y * y <= R * R)
 V = 80.0  # m per minute
-out = {"sample": "site-context.ben-thanh.json"}
+out = {"sample": SAMPLE}
 
 
 def lines_of(g):
@@ -66,7 +70,7 @@ for ka, kb, a, b in segs:
     d = np.minimum(da + s * L, db + (1 - s) * L)
     if (ka, kb) == (best[0], best[1]):
         d = np.minimum(d, snap + np.abs(s * L - t))
-    inside = x * x + y * y <= R * R
+    inside = INSIDE(x, y)
     for i in range(k):
         if not inside[i]:
             continue
@@ -80,11 +84,11 @@ out["walking"] = dict(snap_m=round(snap, 2), band_m=[round(x, 1) for x in band_l
                       max_min=round(max_in / V, 3))
 
 # ---------- blocks ----------
-circle = Point(0, 0).buffer(R, quad_segs=90)  # 360-gon like the core
+circle = disc if SQUARE else Point(0, 0).buffer(R, quad_segs=90)  # 360-gon like the core (square: the square)
 streets = [LineString(l) for f in site["roads"] if (f.get("level") or 5) <= 4 for l in lines_of(f["geometry"])]
 # clip to a slightly larger disc so the lines really cross the frame ring (a clipped end lies only ~1e-12 m from it and
 # polygonize would drop it as a dangle); faces outside the ring are dropped
-clipped = unary_union(streets).intersection(Point(0, 0).buffer(R + 2, quad_segs=90))
+clipped = unary_union(streets).intersection(shapely.box(-R - 2, -R - 2, R + 2, R + 2) if SQUARE else Point(0, 0).buffer(R + 2, quad_segs=90))
 faces = [p for p in polygonize(unary_union([clipped, circle.exterior])) if p.representative_point().within(circle)]
 ring = circle.exterior
 blocks = []
@@ -118,7 +122,7 @@ for b in site["buildings"]:
     g = b["footprint"]
     ring0 = g["coordinates"][0] if g["type"] == "Polygon" else g["coordinates"][0][0]
     c = Polygon(ring0).centroid
-    if c.x ** 2 + c.y ** 2 > R * R:
+    if not INSIDE(c.x, c.y):
         continue
     if b["height_m"] is None:
         no_h += 1
@@ -135,7 +139,7 @@ for i, bl in enumerate(blocks):
     far_cls[sum(per_block[i] / bl["area"] >= c for c in (1, 2, 4, 8))] += 1
 inb = [b for b in site["buildings"] if b["in_frame"]]
 built = unary_union([shape(b["footprint"]).buffer(0) for b in inb]).intersection(disc).area
-out["density"] = dict(floor_m2=round(floor, 1), far_gross=floor / (math.pi * R * R), cover=built / (math.pi * R * R),
+out["density"] = dict(floor_m2=round(floor, 1), far_gross=floor / disc.area if SQUARE else floor / (math.pi * R * R), cover=built / disc.area if SQUARE else built / (math.pi * R * R),
                       no_height=no_h, far_classes=far_cls)
 
 # ---------- sun (A4) ----------
@@ -153,7 +157,7 @@ pts = []
 for j in range(3, n, 9):
     for i in range(3, n, 9):
         x, y = x0 + (i + 0.5) * CELL, x0 + (j + 0.5) * CELL
-        if x * x + y * y > R * R:
+        if not INSIDE(x, y):
             continue
         p = Point(x, y)
         if any(allfoot[k].contains(p) for k in anyb.query(p)):
@@ -180,6 +184,6 @@ for md, steps in lb["dates"].items():
         hours.append(lit / 6)
     sun[md] = dict(day_h=len(steps) / 6, points=[[i, j, h] for (i, j, _), h in zip(pts, hours)])
 out["sun"] = dict(cell=CELL, gamma_deg=gamma, n_points=len(pts), dates=sun)
-(ROOT / "tests/m7-expected.json").write_text(json.dumps(out, indent=1), encoding="utf-8")
+(ROOT / ("tests/m7-expected-square.json" if SQUARE else "tests/m7-expected.json")).write_text(json.dumps(out, indent=1), encoding="utf-8")
 print(json.dumps({k: v for k, v in out.items() if k != "sun"}, indent=1))
 print("sun points", len(pts), "gamma", round(gamma, 4), {md: round(sum(h for *_, h in d["points"]) / len(pts), 2) for md, d in sun.items()})

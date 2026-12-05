@@ -42,13 +42,26 @@ ok("find_site site_file", fs1.site_id === "hcm-ben-thanh", fs1.site_id);
 const gold = here("golden");
 let same = 0, diff: string[] = [];
 const t0 = performance.now();
-for (const f of readdirSync(gold).filter((f) => f.endsWith(".svg"))) {
+for (const f of readdirSync(gold).filter((f) => f.endsWith(".svg") && !f.includes("__square"))) {
   const [tile, style, lang] = f.replace(".svg", "").split("__");
   const r = await call("create_tile", { site_id: "hcm-ben-thanh", tile, style, lang });
   if (r.err) { diff.push(`${f}: ${r.err.message}`); continue; }
   if (readFileSync(r.file).equals(readFileSync(join(gold, f)))) same++; else diff.push(f);
 }
 ok("A2 golden byte-identical", !diff.length && same === 88, `${same}/88 giống byte · ${Math.round(performance.now() - t0)} ms${diff.length ? " · khác: " + diff.slice(0, 4).join(", ") : ""}`);
+
+// A2 square: the square sample through MCP = the square golden (B10)
+{
+  const fq = await call("find_site", { site_file: here("../schema/samples/site-context.ben-thanh-square.json") });
+  let n = 0, m = 0;
+  for (const f of readdirSync(gold).filter((f) => f.endsWith("__square.svg"))) {
+    const [tile, style, lang] = f.split("__");
+    const r = await call("create_tile", { site_id: fq.site_id, tile, style, lang });
+    m++; if (!r.err && readFileSync(r.file).equals(readFileSync(join(gold, f)))) n++;
+  }
+  ok("A2 square golden byte-identical", fq.frame === "square" && m === 88 && n === m, `${fq.site_id} · ${fq.frame} · ${n}/${m} giống byte`);
+  await call("find_site", { site_file: sample }); // back to the round sample: the checks below use the last site
+}
 
 // ---------- A2b: describe_site = overview tile numbers
 const dataV = (svg: string) => [...svg.matchAll(/data-cell="([^"]+)" data-v="([^"]*)"/g)].map((m) => `${m[1]}=${m[2].replace(/&amp;/g, "&").replace(/&lt;/g, "<")}`);
@@ -112,10 +125,10 @@ if (existsSync(join(DEFAULT_PACK, "manifest.json"))) {
   const nf = await call("find_site", { query: "zzqqxx" });
   ok("E unknown name", nf.err?.error === "NOT_FOUND", nf.err?.error);
   const geos = await loadGeos(), src = fileSource(DEFAULT_PACK);
-  for (const [q, args] of [["Bến Thành (chip)", { query: "ben thanh" }], ["Nguyễn Huệ (tên)", { query: "Nguyễn Huệ", r: 300 }], ["điểm 10.7801,106.6952", { lat: 10.7801, lon: 106.6952 }]] as const) {
+  for (const [q, args] of [["Bến Thành (chip)", { query: "ben thanh" }], ["Nguyễn Huệ (tên)", { query: "Nguyễn Huệ", r: 300 }], ["điểm 10.7801,106.6952", { lat: 10.7801, lon: 106.6952 }], ["điểm 10.7801,106.6952 vuông", { lat: 10.7801, lon: 106.6952, frame: "square" }], ["Bến Thành vuông 400", { query: "ben thanh", frame: "square" }]] as const) {
     const f = await call("find_site", args);
     if (f.err) { ok(`C3 ${q}`, false, f.err.message); continue; }
-    const { site: s } = await cutSite(src, geos, { id: f.site_id, lat: f.center.lat, lon: f.center.lon, r: f.r_m, name: f.name });
+    const { site: s } = await cutSite(src, geos, { id: f.site_id, lat: f.center.lat, lon: f.center.lon, r: f.r_m, name: f.name, frame: f.frame });
     let n = 0;
     const tl = ["height", "overview", "roads", "sun"] as TileId[];
     for (const tile of tl) for (const style of ["paper", "dark"] as const) {

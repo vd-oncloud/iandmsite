@@ -139,6 +139,16 @@ export function export3dm(site: any, opts: Export3dmOptions): Uint8Array {
     add(disk, lGround, `Ground R ${R} m`, { radius_m: R });
     add(new rh.Circle(site.frame.radius_m).toNurbsCurve(), lFrame, `R ${site.frame.radius_m} m`,
       { radius_m: site.frame.radius_m, buffer_m: site.frame.buffer_m });
+  } else if (site.frame.shape === "square") {
+    // square frame: ground = the square kept (half side R + buffer), frame = the square of half side R
+    const sq = (h: number) => { const pl = new rh.Polyline(5); for (const [x, y] of [[h, -h], [h, h], [-h, h], [-h, -h], [h, -h]]) pl.add(x, y, 0); return pl.toPolylineCurve(); };
+    const R = site.frame.radius_m + site.frame.buffer_m;
+    const ground = rh.Brep.createTrimmedPlane(rh.Plane.worldXY(), sq(R));
+    if (!ground) throw new Error("export3dm: Rhino could not make the ground square");
+    ground.translate([0, 0, Z.ground]);
+    add(ground, lGround, `Ground ${2 * R} × ${2 * R} m`, { half_side_m: R });
+    add(sq(site.frame.radius_m), lFrame, `Square ${2 * site.frame.radius_m} × ${2 * site.frame.radius_m} m`,
+      { half_side_m: site.frame.radius_m, buffer_m: site.frame.buffer_m });
   }
   // green, water: planar surfaces
   for (const [list, layer, z] of [[site.green, lGreen, Z.green], [site.water, lWater, Z.water]] as const)
@@ -177,7 +187,7 @@ export function export3dm(site: any, opts: Export3dmOptions): Uint8Array {
   put("iandmsite.site", `${site.id} · ${site.name.en}`);
   put("iandmsite.units", "metres; local coordinates, origin = site centre, x east, y north");
   put("iandmsite.anchor", `EPSG:${site.anchor.crs.epsg} origin ${site.anchor.crs.origin.join(", ")} · lat ${site.anchor.center.lat}, lon ${site.anchor.center.lon}`);
-  put("iandmsite.frame", `${site.frame.shape} R ${site.frame.radius_m} m · buffer ${site.frame.buffer_m} m`);
+  put("iandmsite.frame", `${site.frame.shape} ${site.frame.shape === "square" ? `${2 * site.frame.radius_m} × ${2 * site.frame.radius_m}` : `R ${site.frame.radius_m}`} m · buffer ${site.frame.buffer_m} m`);
   put("iandmsite.z_levels", `flat surfaces a few cm apart so they do not flicker: ground ${Z.ground} · green/water ${Z.green} · roads ${Z.roads} m; buildings stand on 0`);
   if (site.road_area) put("iandmsite.road_area", `confidence ${site.road_area.confidence} · ${site.road_area.method} · widths (m) ${Object.entries(site.road_area.widths_m).map(([k, v]) => `${k} ${v}`).join(", ")}`);
   put("iandmsite.region_pack", `${site.region_pack.id} ${site.region_pack.version}`);

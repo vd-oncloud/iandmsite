@@ -8,8 +8,9 @@ export const ll = (lat: number, lon: number) => `${lat.toFixed(5)}, ${lon.toFixe
 /** A picked point is kept at 6 decimals (≈ 0,1 m) — the cut runs on these numbers. */
 export const roundPoint = (lat: number, lon: number) => ({ lat: Number(lat.toFixed(6)), lon: Number(lon.toFixed(6)) });
 
-/** Site id of a cut point (also the .3dm / SVG file stem). */
-export const siteIdOf = (lat: number, lon: number, r: number) => `pt-${lat.toFixed(5)}-${lon.toFixed(5)}-r${r}`;
+/** Site id of a cut point (also the .3dm / SVG file stem): -r<R> round frame, -s<R> square frame (R = half side). */
+export const siteIdOf = (lat: number, lon: number, r: number, frame: "circle" | "square" = "circle") =>
+  `pt-${lat.toFixed(5)}-${lon.toFixed(5)}-${frame === "square" ? "s" : "r"}${r}`;
 
 /** Name of a point picked on the map without a gazetteer name. */
 export const pointName = (lat: number, lon: number) => ({ vi: `Điểm ${ll(lat, lon)}`, en: `Point ${ll(lat, lon)}` });

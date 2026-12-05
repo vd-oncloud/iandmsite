@@ -34,12 +34,12 @@ def parse(c):
     v = [float(x) for x in re.findall(r"[\d.]+", c)]
     return v[:3], (v[3] if len(v) > 3 else 1.0)
 
-ROOTS = ".glass, .status, .legal, .hits, .menu, .pro, .lbx .side, .lbx .x"
+ROOTS = ".glass, .status, .legal, .hits, .xd, .pro, .lbx .side, .lbx .x"
 ALLOW = "#chips, #s-name, #tag-name, .hits, #q"  # proper nouns (place names)
 JS = r"""([roots, allow]) => {
   const out = [], seen = new Set();
-  // overlays on top (lightbox, search hits, export menu): text under them is not seen, so it is not measured
-  const over = [...document.querySelectorAll('.lbx:not([hidden]), #hits:not([hidden]), #menu:not([hidden])')].map((o) => [o, o.getBoundingClientRect()]);
+  // overlays on top (lightbox, search hits, export dialog): text under them is not seen, so it is not measured
+  const over = [...document.querySelectorAll('.lbx:not([hidden]), #hits:not([hidden]), #xuat:not([hidden])')].map((o) => [o, o.getBoundingClientRect()]);
   const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
   for (const root of document.querySelectorAll(roots)) {
     const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -128,7 +128,7 @@ def run(names):
             if extra == "search":
                 pg.fill("#q", "pasteur"); pg.wait_for_timeout(400)
             if extra == "menu":
-                pg.click("#dl"); pg.wait_for_timeout(200)
+                pg.click("#dl"); pg.wait_for_selector("#xuat:not([hidden])"); pg.wait_for_timeout(200)
             if extra == "lightbox":
                 pg.click("#sheet"); pg.wait_for_timeout(500)
             pg.mouse.move(W // 2, H - 2)

@@ -2,7 +2,7 @@
 Same steps on any dev server, so a clean clone (sample pack) and the lab copy (core pack) can be put side by side.
 Run: py -3.12 scripts/b8_walk.py <outDir> [--url http://localhost:5178] [--q "le loi"]
 Steps: 01 open · 02 point outside the pack · 03 search by name · 04 site chosen · 05 sheets · 06 index · 07 lightbox ·
-08 download menu (+ 3dm / zip / png / json saved as the browser saves them) · 09 Đề xuất sketch · 10 Chốt khối (+ 3dm
+08 Export set dialog (+ zip / png / 3dm / json saved as the browser saves them) · 09 Đề xuất sketch · 10 Chốt khối (+ 3dm
 with the Proposal layer) · 11 Dark + EN. Writes walk.json (timings, sizes, numbers shown, page errors). Exits 1 on any page error."""
 import os, sys, json, time, zipfile
 from pathlib import Path
@@ -104,20 +104,30 @@ with sync_playwright() as p:
     pg.keyboard.press("Escape")
     tile(pg, "buildings")
 
-    # 08 download menu + every download
+    # 08 Export set dialog (pick sheets + format + model / data) + every kind of download
     pg.evaluate("document.querySelector('#res').scrollIntoView({block:'start'})")
     pg.click("#dl")
-    shot(pg, "08_menu-tai")
-    rep["menu"] = pg.eval_on_selector_all("#menu button", "els => els.map(e => e.innerText.replace(/\\n/g, ' '))")
+    pg.wait_for_selector("#xuat:not([hidden])")
+    shot(pg, "08_hop-xuat")
+    rep["hop_xuat"] = {"tam": pg.eval_on_selector_all("#x-tiles input:checked", "els => els.length"),
+                       "tom_tat": pg.eval_on_selector_all("#x-sum li", "els => els.map(e => e.innerText)"), "nut": pg.inner_text("#x-go")}
+    # case: [sheets: all | cur | none] · format · extras → expected file
+    CASES = {"zip": ("all", "svg", [], ".zip"), "png": ("cur", "png", [], ".png"), "3dm": ("none", "svg", ["3dm"], ".3dm"), "json": ("none", "svg", ["json"], ".json")}
     tai = {}
-    for k in ["3dm", "zip", "png", "json"]:
-        if pg.is_hidden("#menu"): pg.click("#dl")
+    for k, (sheets, fmt, extras, ext) in CASES.items():
+        if pg.is_hidden("#xuat"): pg.click("#dl")
+        pg.click(f'#xuat [data-x="{sheets}"]')
+        pg.click(f'#xuat [data-fmt="{fmt}"]')
+        for e in ("3dm", "json"):
+            if pg.is_checked(f'#xuat [data-xe="{e}"]') != (e in extras): pg.click(f'#xuat [data-xe="{e}"]')
         t = time.perf_counter()
-        f = save_dl(pg, lambda: pg.click(f'#menu button[data-dl="{k}"]'))
+        f = save_dl(pg, lambda: pg.click("#x-go"))
         tai[k] = {"file": f.name, "MB": round(f.stat().st_size / 1048576, 2), "s": round(time.perf_counter() - t, 1)}
+        if not f.name.endswith(ext): errors.append(f"export {k}: {f.name} is not {ext}")
         if k == "zip":
             names = zipfile.ZipFile(f).namelist()
             tai[k]["so_file"] = len(names)
+            if len(names) != 22: errors.append(f"export zip: {len(names)} files, want 22")
     rep["tai"] = tai
 
     # 09 Đề xuất: boundary by clicks + one box, as a user sketches

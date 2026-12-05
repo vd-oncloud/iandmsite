@@ -7,7 +7,7 @@ import { isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { asyncBufferFromFile } from "hyparquet";
-import { renderTile, export3dm, TILES, TILE_INFO, STYLES, applyProposal, proposalStats, hiddenIds, type TileId, type Params } from "../app/core/index.ts";
+import { renderTile, export3dm, TILES, TILE_INFO, STYLES, SHEETS, NODATA_NAMES, applyProposal, proposalStats, hiddenIds, type TileId, type Params } from "../app/core/index.ts";
 import { context } from "../app/core/chrome.ts";
 import { overviewCells } from "../app/core/tiles/overview.ts";
 import { RISE_DEFAULT } from "../app/core/tiles/rise.ts";
@@ -19,6 +19,7 @@ import { CHIPS, fold, hitName, indexGazetteer, insideExtent, pointName, roundPoi
 import { NODATA_HOW, QUESTION, tileNumbers } from "../app/sheet-info.ts";
 import { validate } from "../schema/index.ts";
 
+const bi = (x: [string, string]) => ({ vi: x[0], en: x[1] });
 const REPO = fileURLToPath(new URL("..", import.meta.url));
 /** Full core pack if built on this machine, else the small sample pack shipped in the repo (B8). */
 export const PACK_CANDIDATES = ["v2026.Q4-core", "v2026.Q4-sample"].map((v) => join(REPO, "data", "packs", "vn-hcm", v));
@@ -214,6 +215,7 @@ export class Session {
     return {
       tiles: (Object.keys(TILES) as TileId[]).map((id) => ({
         id, name: TILE_INFO[id].name, status: TILE_INFO[id].status,
+        group: bi((SHEETS[id] ?? NODATA_NAMES[id]).group), description: SHEETS[id] ? bi(SHEETS[id].desc) : undefined,
         question: QUESTION[id] || undefined,
         no_open_data_reason: TILE_INFO[id].status === "no_open_data" ? NODATA_HOW[id] : undefined,
         params: TILE_INFO[id].params ?? [],

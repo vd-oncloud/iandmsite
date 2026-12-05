@@ -37,7 +37,7 @@ export type LegendItem = { id: string; fill: string; under?: string; label: stri
 export function legend(c: Ctx, title: string, items: LegendItem[], notes: string[] = []): string {
   const lx = 330, ly = MAP_BOTTOM + 34, span = W - 70 - lx;
   const cw = Math.min(150, Math.floor(span / Math.max(1, items.length)));
-  const o = [text(c, lx, ly, title, { mono: true, size: 11, ls: 1.5, muted: true })];
+  const o = [text(c, lx, ly, title, { size: 11, muted: true })];
   items.forEach((it, i) => {
     const x = lx + i * cw;
     const sw = it.line

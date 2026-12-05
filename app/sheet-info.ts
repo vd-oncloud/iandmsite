@@ -1,4 +1,4 @@
-// Panel beside each tile (PA2 "Sổ tấm"): the question the tile answers, its group, and three numbers.
+// Panel beside each tile (PA2 "Sổ tấm"): three numbers + the old question (MCP list_tiles; the panel shows the description from core/names.ts).
 // Numbers come from the same Shared core helpers the tile draws with (framed, unionAreaInDisc, lengthInDisc, wind roses),
 // so the panel and the tile never disagree (A3). UI only — nothing here changes a tile.
 import { context } from "./core/chrome.ts";
@@ -15,14 +15,6 @@ import { median } from "./core/tiles/block.ts";
 
 export type Lang = "vi" | "en";
 export type Num = { v: string; sub?: string; k: string };
-export const GROUP: Record<TileId, string> = {
-  buildings: "HÌNH KHỐI", height: "HÌNH KHỐI", highrise: "HÌNH KHỐI", lowrise: "HÌNH KHỐI",
-  green: "HẠ TẦNG & MÔI TRƯỜNG", roads: "HẠ TẦNG & MÔI TRƯỜNG", wind: "HẠ TẦNG & MÔI TRƯỜNG",
-  confidence: "DỮ LIỆU", zoning: "", special: "", cadastral: "", plot: "",
-  use: "SỬ DỤNG ĐẤT", facilities: "SỬ DỤNG ĐẤT", trees: "HẠ TẦNG & MÔI TRƯỜNG", terrain: "HẠ TẦNG & MÔI TRƯỜNG",
-  density: "HÌNH KHỐI", block: "HẠ TẦNG & MÔI TRƯỜNG", walking: "TIẾP CẬN", sun: "KHÍ HẬU",
-  overview: "TỔNG QUAN", shadow: "KHÍ HẬU",
-};
 export const QUESTION: Record<TileId, string> = {
   buildings: "Nhà dày hay thưa, khoảng trống nằm ở đâu?",
   height: "Khu nào cao, khu nào thấp?",
@@ -133,8 +125,8 @@ export function tileNumbers(site: any, tile: TileId, p: Params, lang: Lang = "vi
     case "use": {
       const known = inb.filter((b: any) => b.use);
       const k = (g: string) => known.filter((b: any) => b.use === g).length;
-      return [{ v: pct(known.length, inb.length, lang), k: w("nhà có dữ liệu công năng", "buildings with use data") }, { v: pct(k("commercial"), known.length, lang), k: w("thương mại / nhà biết công năng", "commercial / known use") },
-        { v: pct(k("residential"), known.length, lang), k: w("ở / nhà biết công năng", "residential / known use") }];
+      return [{ v: pct(known.length, inb.length, lang), k: w("nhà có dữ liệu chức năng", "buildings with use data") }, { v: pct(k("commercial"), known.length, lang), k: w("thương mại / nhà biết chức năng", "commercial / known use") },
+        { v: pct(k("residential"), known.length, lang), k: w("ở / nhà biết chức năng", "residential / known use") }];
     }
     case "facilities": {
       const f = (site.facilities ?? []).filter((x: any) => Math.hypot(x.position[0], x.position[1]) <= R);

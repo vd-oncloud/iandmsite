@@ -23,6 +23,7 @@ import { sun } from "./tiles/sun.ts";
 import { overview } from "./tiles/overview.ts";
 import { shadow } from "./tiles/shadow.ts";
 import { applyProposal } from "./proposal.ts";
+import { sheetName } from "./names.ts";
 import { proposalMarks } from "./marks.ts";
 import paper from "./styles/paper.json" with { type: "json" };
 import dark from "./styles/dark.json" with { type: "json" };
@@ -33,29 +34,30 @@ export type TileId = keyof typeof TILES;
 
 /** Library catalogue: status "data" = drawn from open data · "no_open_data" = present with the reason.
  *  `params` lists what the User may change; defaults live in the tile. */
+const N = (id: string): Record<Lang, string> => ({ vi: sheetName(id, "vi"), en: sheetName(id, "en") });
 export const TILE_INFO: Record<TileId, { name: Record<Lang, string>; status: "data" | "conditional" | "no_open_data"; params?: string[] }> = {
-  buildings: { name: { vi: "Nhà", en: "Buildings" }, status: "data", params: ["base"] },
-  height: { name: { vi: "Chiều cao", en: "Height" }, status: "data", params: ["hatch_c", "base"] },
-  highrise: { name: { vi: "Cao tầng", en: "High-rise" }, status: "data", params: ["threshold_m", "labels", "units", "hatch_c", "base"] },
-  lowrise: { name: { vi: "Thấp tầng", en: "Low-rise" }, status: "data", params: ["threshold_m", "hatch_c", "base"] },
-  green: { name: { vi: "Cây xanh & mặt nước", en: "Green & water" }, status: "data", params: ["context"] },
-  roads: { name: { vi: "Đường", en: "Roads" }, status: "data", params: ["context"] },
-  wind: { name: { vi: "Hoa gió", en: "Wind rose" }, status: "data", params: ["season", "context"] },
-  confidence: { name: { vi: "Mức tin dữ liệu", en: "Data confidence" }, status: "data", params: ["base"] },
-  use: { name: { vi: "Công năng tầng trệt", en: "Building use" }, status: "data", params: ["base"] },
-  facilities: { name: { vi: "Công trình công cộng", en: "Public facilities" }, status: "data", params: ["context", "base"] },
-  trees: { name: { vi: "Tán cây", en: "Trees" }, status: "data", params: ["context", "base"] },
-  terrain: { name: { vi: "Địa hình", en: "Terrain" }, status: "conditional", params: ["context"] },
-  density: { name: { vi: "Mật độ", en: "Density" }, status: "data", params: ["context"] },
-  block: { name: { vi: "Ô phố", en: "City block" }, status: "data", params: ["context"] },
-  walking: { name: { vi: "Đi bộ 5/10/15 phút", en: "Walking 5/10/15'" }, status: "data", params: ["context"] },
-  sun: { name: { vi: "Giờ nắng", en: "Sun hours" }, status: "data", params: ["date"] },
-  overview: { name: { vi: "Tổng quan", en: "Site overview" }, status: "data", params: ["date"] },
-  shadow: { name: { vi: "Bóng đổ", en: "Shadows" }, status: "data", params: ["date", "hour", "compare"] },
-  zoning: { name: { vi: "Quy hoạch", en: "Zoning" }, status: "no_open_data" },
-  special: { name: { vi: "Khu đặc biệt", en: "Special districts" }, status: "no_open_data" },
-  cadastral: { name: { vi: "Địa chính", en: "Cadastral" }, status: "no_open_data" },
-  plot: { name: { vi: "Diện tích lô", en: "Plot size" }, status: "no_open_data" },
+  buildings: { name: N("buildings"), status: "data", params: ["base"] },
+  height: { name: N("height"), status: "data", params: ["hatch_c", "base"] },
+  highrise: { name: N("highrise"), status: "data", params: ["threshold_m", "labels", "units", "hatch_c", "base"] },
+  lowrise: { name: N("lowrise"), status: "data", params: ["threshold_m", "hatch_c", "base"] },
+  green: { name: N("green"), status: "data", params: ["context"] },
+  roads: { name: N("roads"), status: "data", params: ["context"] },
+  wind: { name: N("wind"), status: "data", params: ["season", "context"] },
+  confidence: { name: N("confidence"), status: "data", params: ["base"] },
+  use: { name: N("use"), status: "data", params: ["base"] },
+  facilities: { name: N("facilities"), status: "data", params: ["context", "base"] },
+  trees: { name: N("trees"), status: "data", params: ["context", "base"] },
+  terrain: { name: N("terrain"), status: "conditional", params: ["context"] },
+  density: { name: N("density"), status: "data", params: ["context"] },
+  block: { name: N("block"), status: "data", params: ["context"] },
+  walking: { name: N("walking"), status: "data", params: ["context"] },
+  sun: { name: N("sun"), status: "data", params: ["date"] },
+  overview: { name: N("overview"), status: "data", params: ["date"] },
+  shadow: { name: N("shadow"), status: "data", params: ["date", "hour", "compare"] },
+  zoning: { name: N("zoning"), status: "no_open_data" },
+  special: { name: N("special"), status: "no_open_data" },
+  cadastral: { name: N("cadastral"), status: "no_open_data" },
+  plot: { name: N("plot"), status: "no_open_data" },
 };
 /** proposal (B6): a Proposal document → the tile is drawn on the site with the proposal merged (masses = buildings of
  *  confidence U, existing buildings inside the boundary hidden) and carries the proposal marks. */
@@ -93,3 +95,4 @@ export function renderTile(site: unknown, opts: RenderOptions): string {
 export type { Params } from "./chrome.ts";
 export { export3dm, type Export3dmOptions } from "./export3dm.ts";
 export { applyProposal, proposalStats, hiddenIds, massRing, sunAt, shadowDiff, sunAround } from "./proposal.ts";
+export { SHEET_GROUPS, SHEETS, NODATA_NAMES, sheetName, sheetKicker, type Bi, type SheetGroup, type SheetRow } from "./names.ts";

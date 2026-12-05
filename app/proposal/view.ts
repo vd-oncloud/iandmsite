@@ -1,12 +1,14 @@
-// Proposal mode of the app (B6): Phác (sketch on a simple base, no calculation) → Chốt khối (4 reaction tiles + the map
-// with shadows at one clock time) → So sánh (only what differs).
-// The editor (editor.ts) owns the plan; this file owns the steps bar, the right column and the Chốt flow.
+// Proposal mode (B6 flow, B10 session 5 screen): Phác (sketch, no calculation) → Chốt (4 reaction tiles + sun / shadows at
+// one clock time) → So sánh (only what differs). One glass toolbar for every edit; the plan (2D, editor.ts) and the 3D
+// view (scene3d.ts, three.js) show the same document — one full-bleed, the other in the corner, ⇄ swaps them.
+// The glass card on the right holds the steps, the selected mass, the numbers and the results. Words: app/ui/chu.ts (Proposal).
 import proj4 from "proj4";
 import { renderTile, applyProposal, proposalStats, sunAt, shadowDiff, sunAround, TILE_INFO, type TileId, type Params } from "../core/index.ts";
 import { T as TXT } from "../core/i18n.ts";
-import { tileNumbers, QUESTION } from "../sheet-info.ts";
+import { tileNumbers, question } from "../sheet-info.ts";
+import { pw, pf } from "../ui/chu.ts";
 import { Editor, newProposal, type Tool } from "./editor.ts";
-import { Axo } from "./axo.ts";
+import type { Scene3D } from "./scene3d.ts";
 import "./proposal.css";
 
 type Pt = [number, number];
@@ -15,9 +17,11 @@ type Lang = "vi" | "en";
 export const PRO_TILES: TileId[] = ["overview", "height", "sun", "density"];
 const DATES: [string, string][] = [["03-21", "21/3"], ["06-21", "21/6"], ["09-23", "23/9"], ["12-21", "21/12"]];
 const esc = (s: string) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-const f0 = (x: number) => Math.round(x).toLocaleString("vi-VN");
-const f1 = (x: number, d = 1) => x.toLocaleString("vi-VN", { minimumFractionDigits: d, maximumFractionDigits: d });
 const frame = () => new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+// toolbar: tool, icon, label key, tooltip key, shortcut
+const TOOLS: [Tool, string, string, string][] = [["sel", "↖", "t_sel", "V"], ["ranh", "⬠", "t_ranh", "R"], ["box", "▭", "t_box", "B"], ["poly", "⬡", "t_poly", "P"], ["h", "↕", "t_h", "H"], ["del", "✕", "t_del", "X"]];
+const TIP: Record<Tool, string> = { sel: "tip_sel", ranh: "tip_ranh", box: "tip_box", poly: "tip_poly", h: "tip_h", del: "tip_del" };
+const HINT: Partial<Record<Tool, string>> = { ranh: "h_ranh", poly: "h_poly", box: "h_box", h: "h_h", del: "h_del" };
 
 export type ProHost = {
   site: any; style: () => Style; lang: () => Lang;
@@ -29,136 +33,135 @@ export type ProHost = {
 };
 
 export class ProposalView {
-  ed: Editor; axo: Axo; p: any;
+  ed: Editor; s3: Scene3D | null = null; p: any;
   step: "phac" | "chot" = "phac"; cmp = false; date = "12-21"; hour = 15; cur: TileId = "overview";
+  /** which view is full-bleed: the 3D model (default, as the approved layout 2c) or the plan */
+  big: "3d" | "2d" = "3d";
   /** results of the last Chốt (cleared on any edit) */
   res: null | { key: string; ms: Record<string, number>; total: number; sa: { before: number; after: number } | null; stats: any; applied: any } = null;
+  numsMs = 0;
   private svgs = new Map<string, string>(); private thumbs = new Map<string, string>();
-  private diffT = 0; private diff: null | { added_m2: number; lost_m2: number; ms: number } = null;
-  constructor(private root: HTMLElement, private h: ProHost, p?: any) {
-    this.p = p ?? newProposal(h.site);
+  private diffT = 0; diff: null | { added_m2: number; lost_m2: number; ms: number } = null;
+  private hist: string[] = []; private histT = 0;
+  constructor(private root: HTMLElement, public h: ProHost, p?: any) {
+    this.p = p ?? newProposal(h.site, this.w("name"));
     root.innerHTML = `
-      <div class="pe-steps"><div class="wrap" id="pe-steps"></div></div>
-      <div class="wrap pe-body">
-        <div class="pe-map" id="pe-map">
-          <div class="pe-canvas" id="pe-canvas"></div>
-          <div class="pe-tools" id="pe-tools">
-            <button data-t="sel" title="Chọn, kéo, co giãn (ô vuông), xoay (nút tròn) · kéo nền để dời bản đồ">Chọn</button>
-            <button data-t="ranh" title="Bấm từng đỉnh; bấm lại đỉnh đầu, nhấp đúp hoặc Enter để khép">Ranh</button>
-            <button data-t="box" title="Bấm để đặt hộp 30 × 20 m, hoặc kéo để vẽ">Hộp</button>
-            <button data-t="poly" title="Bấm từng đỉnh; bấm lại đỉnh đầu, nhấp đúp hoặc Enter để khép">Đa<br>giác</button>
-            <button data-t="del" title="Bấm vào khối / ranh để xoá">Xoá</button>
-            <hr><button data-a="geojson" class="sm" title="Ranh từ GeoJSON (WGS84, Polygon đầu tiên)">Nạp<br>GeoJSON</button>
-            <hr><button data-a="zin" title="Phóng to">+</button><button data-a="zout" title="Thu nhỏ">−</button><button data-a="fit" title="Vừa khung">⤢</button>
-          </div>
-          <span class="pe-badge" id="pe-badge"></span>
-          <div class="pe-pip" id="pe-pip"><span class="t">3D · KÉO ĐỂ XOAY</span></div>
-          <div class="pe-leg" id="pe-leg" hidden></div>
-          <div class="pe-help" id="pe-help"></div>
-          <input type="file" id="pe-file" accept=".geojson,.json,application/geo+json,application/json" hidden>
-        </div>
-        <div class="pe-col" id="pe-col"></div>
-      </div>`;
-    this.ed = new Editor(this.$("pe-canvas"), h.site, this.p, { style: h.style(), onChange: (w) => this.onEd(w) });
-    this.axo = new Axo(this.$("pe-pip"), h.site, () => this.p, () => this.h.style() === "dark");
-    this.$("pe-tools").querySelectorAll<HTMLButtonElement>("button").forEach((b) => b.addEventListener("click", () => {
-      if (b.dataset.t) return this.ed.setTool(b.dataset.t as Tool);
-      const a = b.dataset.a;
-      if (a === "zin") this.ed.zoom(1.4);
-      if (a === "zout") this.ed.zoom(1 / 1.4);
-      if (a === "fit") this.ed.fit();
-      if (a === "geojson") this.$<HTMLInputElement>("pe-file").click();
-    }));
+      <div class="pe-v" id="pe-3"><span class="pe-vt" data-k="v3d"></span></div>
+      <div class="pe-v" id="pe-2"><div class="pe-canvas" id="pe-canvas"></div><span class="pe-vt" data-k="plan"></span></div>
+      <button class="glass pe-swap" id="pe-swap">⇄</button>
+      <div class="glass pe-tb" id="pe-tools" role="toolbar"></div>
+      <div class="pe-hint" id="pe-hint" hidden></div>
+      <div class="glass pe-sun" id="pe-sun" hidden></div>
+      <div class="glass pe-card" id="pe-col"></div>
+      <input type="file" id="pe-file" accept=".geojson,.json,application/geo+json,application/json" hidden>
+      <input type="file" id="pe-json" accept=".json,application/json" hidden>`;
+    this.ed = new Editor(this.$("pe-canvas"), h.site, this.p, {
+      style: h.style(), onChange: (w) => this.onEd(w),
+      words: () => ({ fl: this.en ? "F" : "T", mass: this.w("mass") }),
+      pad: () => this.pad2d(),
+    });
     this.$<HTMLInputElement>("pe-file").addEventListener("change", (e) => this.loadGeoJSON((e.target as HTMLInputElement).files?.[0]));
+    this.$<HTMLInputElement>("pe-json").addEventListener("change", (e) => this.loadJSON((e.target as HTMLInputElement).files?.[0]));
+    this.$("pe-swap").addEventListener("click", () => this.swap());
+    this.layout();
     this.drawAll();
+    this.snap();
+    // three.js only loads when the Proposal mode opens (its own chunk)
+    import("./scene3d.ts").then(({ Scene3D }) => {
+      if (!this.root.isConnected) return;
+      this.s3 = new Scene3D(this.$("pe-3"), h.site, this.ed, h.style() === "dark", () => (this.big === "3d" ? this.zonePad() : [0, 28, 0, 0]));
+      this.s3.update();
+      if (this.step === "chot") this.applySun();
+    }).catch((e) => { console.error(e); this.h.say(String(e?.message ?? e), true); });
   }
   private $<E extends HTMLElement = HTMLElement>(id: string) { return this.root.querySelector(`#${id}`) as E; }
+  private get en() { return this.h.lang() === "en"; }
+  private w(k: string) { return pw(k, this.en); }
+  private f(k: string, v: Record<string, string | number> = {}) { return pf(k, this.en, v); }
+  private n0 = (x: number) => Math.round(x).toLocaleString(this.en ? "en-US" : "vi-VN");
+  private n1 = (x: number, d = 1) => x.toLocaleString(this.en ? "en-US" : "vi-VN", { minimumFractionDigits: d, maximumFractionDigits: d });
+  dispose() { this.s3?.dispose(); this.s3 = null; clearTimeout(this.diffT); }
+
+  // ---------- views: one full-bleed, one in the corner ----------
+  /** Free area of the full-bleed plan: sidebar on the left, card on the right, toolbar on top. */
+  private pad2d(): [number, number, number, number] {
+    return this.big === "3d" ? [8, 36, 8, 8] : this.zonePad();
+  }
+  private zonePad(): [number, number, number, number] {
+    const cs = getComputedStyle(document.documentElement), m = parseFloat(cs.getPropertyValue("--m")) || 24, sb = parseFloat(cs.getPropertyValue("--sbw")) || 272;
+    return [2 * m + sb, m + 56, m + 320 + m, m + (this.step === "chot" ? 64 : 0)];
+  }
+  private layout() {
+    this.$("pe-3").className = `pe-v ${this.big === "3d" ? "big" : "pip"}`;
+    this.$("pe-2").className = `pe-v ${this.big === "2d" ? "big" : "pip"}`;
+    this.root.dataset.big = this.big;
+  }
+  swap() { this.big = this.big === "3d" ? "2d" : "3d"; this.layout(); requestAnimationFrame(() => { this.ed.fit(); this.s3?.relayout(); this.s3?.fit(); }); }
 
   // ---------- editor events ----------
-  private onEd(w: "geom" | "sel" | "tool" | "view") {
+  private onEd(w: "geom" | "sel" | "tool" | "view" | "draft") {
     if (w === "geom") {
       if (this.step !== "phac") return;
-      if (this.res) { this.res = null; } // any edit drops the old results (spec: back to Phác, hide results)
-      this.updateNums(); this.axo.draw();
+      if (this.res) this.res = null; // any edit drops the old results (spec: back to Phác, hide results)
+      this.updateNums(); this.s3?.update(); this.snapSoon();
       return;
     }
+    if (w === "draft" || w === "sel") this.s3?.update();
     if (w === "tool") this.drawTools();
     if (w === "sel" || w === "tool") this.drawCol();
   }
-  drawAll() { this.drawSteps(); this.drawTools(); this.drawMapChrome(); this.drawCol(); this.axo.draw(); }
-  setStyle() { this.ed.setStyle(this.h.style()); this.axo.draw(); if (this.step === "chot") this.drawCol(); }
-  setLang() { if (this.step === "chot") this.drawCol(); }
-
-  // ---------- steps bar (+ date / hour / compare once locked) ----------
-  private drawSteps() {
-    const n = this.step === "phac" ? 1 : this.cmp ? 3 : 2;
-    const L = ["Phác khối", "Chốt khối → 4 tấm", "So sánh"];
-    let o = L.map((t, i) => `<button class="pe-stp ${i + 1 === n ? "on" : i + 1 < n ? "ok" : ""}" data-s="${i + 1}" ${i > 0 && this.step === "phac" ? "disabled" : ""}><i>${i + 1 < n ? "✓" : i + 1}</i>${t}</button>`).join('<span class="arrow">—</span>');
-    if (this.step === "phac") o += `<div class="sp"></div><span class="note">Đang phác: nền đơn giản, chưa tính — kéo / sửa khối phản hồi tức thì</span>`;
-    else {
-      o += `<div class="sp"></div><div class="pe-time"><span class="mut">Ngày</span><span class="sg" id="pe-date">${DATES.map(([k, l]) => `<button data-d="${k}" class="${k === this.date ? "on" : ""}">${l}</button>`).join("")}</span>
-        <span class="mut">Giờ</span><span class="pe-track"><input type="range" id="pe-hour" min="7" max="17" step="1" value="${this.hour}"><span class="tk">${[7, 9, 11, 13, 15, 17].map((x) => `<em style="left:${((x - 7) / 10) * 100}%">${x}</em>`).join("")}</span></span><b class="mono" id="pe-hv">${String(this.hour).padStart(2, "0")}:00</b></div>
-        <span class="sg" id="pe-cmp"><button data-c="0" class="${this.cmp ? "" : "on"}">Chồng lên</button><button data-c="1" class="${this.cmp ? "on" : ""}">So sánh</button></span>`;
-    }
-    const el = this.$("pe-steps");
-    el.innerHTML = o;
-    el.querySelectorAll<HTMLButtonElement>(".pe-stp").forEach((b) => b.addEventListener("click", () => {
-      const s = Number(b.dataset.s);
-      if (s === 1) this.back();
-      if (s === 2 && this.step === "chot") this.setCmp(false);
-      if (s === 3 && this.step === "chot") this.setCmp(true);
-    }));
-    el.querySelectorAll<HTMLButtonElement>("[data-d]").forEach((b) => b.addEventListener("click", () => this.setDate(b.dataset.d!)));
-    el.querySelectorAll<HTMLButtonElement>("[data-c]").forEach((b) => b.addEventListener("click", () => this.setCmp(b.dataset.c === "1")));
-    const hr = el.querySelector<HTMLInputElement>("#pe-hour");
-    if (hr) {
-      hr.addEventListener("input", () => { this.hour = Number(hr.value); this.$("pe-hv").textContent = `${String(this.hour).padStart(2, "0")}:00`; this.applySun(); });
-      hr.addEventListener("change", () => this.diffSoon());
-    }
+  drawAll() { this.drawTools(); this.drawSun(); this.drawCol(); this.paintWords(); }
+  setStyle() { this.ed.setStyle(this.h.style()); this.s3?.setDark(this.h.style() === "dark"); if (this.step === "chot") this.drawCol(); }
+  setLang() { this.drawAll(); this.ed.req(); }
+  private paintWords() {
+    this.root.querySelectorAll<HTMLElement>(".pe-vt").forEach((e) => (e.textContent = this.w(e.dataset.k!)));
+    const sw = this.$("pe-swap"); sw.title = ""; sw.dataset.tip = `${this.w("tip_swap")} · 2 / 3`; sw.setAttribute("aria-label", this.w("tip_swap"));
   }
+
+  // ---------- toolbar (one set for both views) ----------
   private drawTools() {
-    const tl = this.$("pe-tools");
-    tl.hidden = this.step !== "phac";
-    tl.querySelectorAll<HTMLButtonElement>("[data-t]").forEach((b) => b.classList.toggle("on", b.dataset.t === this.ed.tool));
-    const HELP: Record<Tool, string> = {
-      sel: "Bấm khối để chọn · kéo để dời · ô vuông ở góc co giãn · nút tròn xoay (Shift: bước 15°) · Delete xoá · kéo nền để dời bản đồ, lăn chuột để phóng",
-      ranh: "Bấm từng đỉnh ranh · bấm lại đỉnh đầu, nhấp đúp hoặc Enter để khép · Backspace bỏ đỉnh vừa đặt · Esc huỷ",
-      box: "Bấm để đặt hộp 30 × 20 m (theo hướng cạnh dài của ranh) · hoặc kéo để vẽ hộp",
-      poly: "Bấm từng đỉnh khối · bấm lại đỉnh đầu, nhấp đúp hoặc Enter để khép · Esc huỷ",
-      del: "Bấm vào khối hoặc ranh để xoá",
-    };
-    const help = this.$("pe-help");
-    help.hidden = this.step !== "phac";
-    help.textContent = HELP[this.ed.tool];
+    const tl = this.$("pe-tools"), on = this.step === "phac" ? this.ed.tool : "";
+    const b = (a: string, ic: string, tip: string, label = "", cls = "") => `<button class="${cls}" ${a} data-tip="${esc(tip)}" aria-label="${esc(tip)}"><b>${ic}</b>${label ? `<span>${esc(label)}</span>` : ""}</button>`;
+    tl.innerHTML = TOOLS.map(([t, ic, k, key]) => b(`data-t="${t}"`, ic, `${this.w(TIP[t])} · ${key}`, this.w(k), t === on ? "on" : "")).join("")
+      + `<i></i>` + b('data-a="undo"', "↶", `${this.w("tip_undo")} · Ctrl Z`) + b('data-a="geojson"', "⇪", this.w("tip_geo"))
+      + `<i></i>` + b('data-a="fit"', "⤢", `${this.w("tip_fit")} · F`) + b('data-a="home"', "⌂", `${this.w("tip_home")} · 0`);
+    tl.querySelectorAll<HTMLButtonElement>("button").forEach((x) => x.addEventListener("click", () => {
+      if (x.dataset.t) return this.useTool(x.dataset.t as Tool);
+      this.act(x.dataset.a!);
+    }));
+    const hint = this.$("pe-hint"), hk = this.step === "phac" ? HINT[this.ed.tool] : undefined;
+    hint.hidden = !hk; hint.textContent = hk ? this.w(hk) : "";
   }
-  private drawMapChrome() {
-    const badge = this.$("pe-badge"), leg = this.$("pe-leg");
-    this.$("pe-pip").hidden = this.step !== "phac";
-    if (this.step === "phac") { badge.textContent = "PHÁC · CHƯA TÍNH"; badge.className = "pe-badge"; leg.hidden = true; return; }
-    const s = sunAt(this.h.site, this.date, this.hour * 60), dl = DATES.find((d) => d[0] === this.date)![1];
-    badge.className = "pe-badge l";
-    badge.textContent = this.cmp ? `SO SÁNH · CHỈ HIỆN PHẦN KHÁC · ${dl} · ${String(this.hour).padStart(2, "0")}:00`
-      : s.alt > 0 ? `${dl} · ${String(this.hour).padStart(2, "0")}:00 · mặt trời ${Math.round(s.alt)}° cao, hướng ${Math.round(s.az)}°` : `${dl} · ${String(this.hour).padStart(2, "0")}:00 · mặt trời đã lặn`;
-    leg.hidden = false;
-    const nh = this.res?.applied?.proposal.hidden.length ?? 0;
-    leg.innerHTML = this.cmp
-      ? `<span><i style="background:var(--accent);opacity:.85"></i>Bóng mới thêm${this.diff ? ` · ${f0(this.diff.added_m2)} m²` : ""}</span><span><i style="background:var(--lost);opacity:.8"></i>Bóng mất đi (chỗ được nắng thêm)${this.diff ? ` · ${f0(this.diff.lost_m2)} m²` : ""}</span><span><i style="border:1.5px dashed var(--muted)"></i>Nhà hiện trạng bị thay · ${nh}</span><span><i style="border:2px solid var(--accent)"></i>Khối</span>`
-      : `<span><i style="background:var(--accent)"></i>Khối đề xuất (mức tin U)</span><span><i class="hatch"></i>Bóng mới của khối (cả trên mái thấp hơn)</span><span><i style="background:#8b857a;opacity:.45"></i>Bóng hiện trạng</span><span><i style="border:1.5px dashed var(--accent)"></i>Ranh</span>`;
+  /** Picking a tool while locked = editing: back to Phác first (results hidden). */
+  useTool(t: Tool) { if (this.step !== "phac") this.back(); this.ed.setTool(t); }
+
+  // ---------- sun bar (locked only) ----------
+  private drawSun() {
+    const el = this.$("pe-sun");
+    el.hidden = this.step !== "chot";
+    if (el.hidden) return;
+    el.innerHTML = `<span class="seg4" id="pe-date" role="group" aria-label="${this.w("date")}">${DATES.map(([k, l]) => `<button data-d="${k}" class="${k === this.date ? "on" : ""}">${l}</button>`).join("")}</span>
+      <input type="range" id="pe-hour" min="7" max="17" step="1" value="${this.hour}" aria-label="${this.w("hour")}"><b class="mono" id="pe-hv">${String(this.hour).padStart(2, "0")}:00</b>`;
+    el.querySelectorAll<HTMLButtonElement>("[data-d]").forEach((b) => b.addEventListener("click", () => this.setDate(b.dataset.d!)));
+    const hr = el.querySelector<HTMLInputElement>("#pe-hour")!;
+    hr.addEventListener("input", () => { this.hour = Number(hr.value); this.$("pe-hv").textContent = `${String(this.hour).padStart(2, "0")}:00`; this.applySun(); });
+    hr.addEventListener("change", () => this.diffSoon());
   }
 
-  // ---------- right column ----------
+  // ---------- card ----------
+  private steps() {
+    const n = this.step === "phac" ? 1 : this.cmp ? 3 : 2;
+    return `<div class="pe-steps" role="tablist">${["s_phac", "s_chot", "s_so"].map((k, i) => `<button class="pe-stp ${i + 1 === n ? "on" : ""}" data-s="${i + 1}" ${i > 0 && this.step === "phac" ? "disabled" : ""}><i>${i + 1 < n ? "✓" : i + 1}</i>${this.w(k)}</button>`).join("")}</div>`;
+  }
   private drawCol() {
     const col = this.$("pe-col");
-    if (this.step === "phac") col.innerHTML = this.colPhac();
-    else if (this.cmp) col.innerHTML = this.colSo();
-    else col.innerHTML = this.colChot();
+    col.innerHTML = this.steps() + (this.step === "phac" ? this.colPhac() : this.cmp ? this.colSo() : this.colChot());
     this.wireCol(col);
   }
   private massRow(m: any) {
-    const fh = this.p.floor_height_m, h = m.height_m ?? m.floors * fh;
-    const dims = m.shape === "box" ? `hộp ${f1(m.length_m)} × ${f1(m.width_m)} m` : `đa giác ${m.footprint.coordinates[0].length - 1} đỉnh`;
-    const fl = m.floors != null ? `${m.floors} tầng` : `${f1(h)} m`;
-    return `<button class="mrow ${m.id === this.ed.sel ? "on" : ""}" data-sel="${m.id}"><span class="sw" style="opacity:${m.id === this.ed.sel ? 1 : 0.55}"></span><b>${esc(m.label ?? m.id)}</b><span class="mut">${dims} · ${fl}</span><span class="sp"></span><span class="mono mut">${f1(h)} m</span></button>`;
+    const fh = this.p.floor_height_m, h = m.height_m ?? m.floors * fh, on = m.id === this.ed.sel;
+    const dims = m.shape === "box" ? this.f("dims_box", { l: this.n1(m.length_m), w: this.n1(m.width_m) }) : this.f("dims_poly", { n: m.footprint.coordinates[0].length - 1 });
+    return `<button class="mrow ${on ? "on" : ""}" data-sel="${m.id}" title="${esc(dims)}"><span class="sw2" style="opacity:${on ? 1 : 0.55}"></span><span class="nm">${esc(m.label ?? m.id)}</span><span class="mono mut">${this.n1(h)} m</span></button>`;
   }
   private colPhac() {
     const p = this.p, m = this.ed.mass, fh = p.floor_height_m;
@@ -166,75 +169,74 @@ export class ProposalView {
     if (m) {
       const isBox = m.shape === "box", h = m.height_m ?? m.floors * fh, byFl = m.floors != null;
       prm = `<div class="prm">
-        <div class="w2"><small>Tên</small><input data-f="label" value="${esc(m.label ?? "")}" maxlength="60"></div>
-        <div class="w2"><small>Hình</small><span class="sg"><button data-shape="box" class="${isBox ? "on" : ""}">Hộp</button><button data-shape="polygon" class="${isBox ? "" : "on"}">Đa giác</button></span></div>
-        ${isBox ? `<div><small>Dài (m)</small><input data-f="length_m" type="number" min="2" max="1000" step="0.5" value="${m.length_m}"></div><div><small>Rộng (m)</small><input data-f="width_m" type="number" min="2" max="1000" step="0.5" value="${m.width_m}"></div>`
-          : `<div class="w2"><small>Đỉnh</small><span class="mut">${m.footprint.coordinates[0].length - 1} đỉnh · kéo ô vuông trên mặt bằng</span></div>`}
-        <div><small>Xoay (°)</small><input data-f="rotation_deg" type="number" min="-180" max="180" step="1" value="${Math.round(m.rotation_deg * 10) / 10}"></div>
-        <div><small>Diện tích</small><b class="mono" data-o="area">—</b></div>
-        <div class="w4"><small>Chiều cao</small><span class="sg"><button data-hu="fl" class="${byFl ? "on" : ""}">Tầng</button><button data-hu="m" class="${byFl ? "" : "on"}">m</button></span>
-          <input data-f="${byFl ? "floors" : "height_m"}" type="number" min="1" max="${byFl ? 200 : 700}" step="${byFl ? 1 : 0.1}" value="${byFl ? m.floors : h}" class="hin">
-          <span class="mut mono" data-o="hconv">${byFl ? `= ${f1(h)} m · ${f1(fh)} m/tầng` : `≈ ${Math.max(1, Math.round(h / fh))} tầng · ${f1(fh)} m/tầng`}</span></div>
-        <div class="w4 mut">Vị trí: kéo trên mặt bằng; ô vuông ở góc để co giãn, nút tròn để xoay. <button class="lnk2" data-a="del-m">Xoá khối</button></div></div>`;
+        <label class="w2"><small>${this.w("f_label")}</small><input data-f="label" value="${esc(m.label ?? "")}" maxlength="60"></label>
+        <div class="w2"><small>${this.w("f_shape")}</small><span class="sg"><button data-shape="box" class="${isBox ? "on" : ""}">${this.w("box")}</button><button data-shape="polygon" class="${isBox ? "" : "on"}">${this.w("poly")}</button></span></div>
+        ${isBox ? `<label><small>${this.w("f_len")}</small><input data-f="length_m" type="number" min="2" max="1000" step="0.5" value="${m.length_m}"></label><label><small>${this.w("f_wid")}</small><input data-f="width_m" type="number" min="2" max="1000" step="0.5" value="${m.width_m}"></label>`
+          : `<div class="w2"><small>${this.w("f_vtx")}</small><b class="mono">${m.footprint.coordinates[0].length - 1}</b></div>`}
+        <label><small>${this.w("f_rot")}</small><input data-f="rotation_deg" type="number" min="-180" max="180" step="1" value="${Math.round(m.rotation_deg * 10) / 10}"></label>
+        <label><small><span class="sg sm"><button data-hu="fl" class="${byFl ? "on" : ""}">${this.w("u_fl")}</button><button data-hu="m" class="${byFl ? "" : "on"}">${this.w("u_m")}</button></span></small><input data-f="${byFl ? "floors" : "height_m"}" type="number" min="1" max="${byFl ? 200 : 700}" step="${byFl ? 1 : 0.1}" value="${byFl ? m.floors : h}"></label>
+        <div class="w2 mut" data-o="hconv">${byFl ? this.f("conv_fl", { h: this.n1(h), f: this.n1(fh) }) : this.f("conv_m", { n: Math.max(1, Math.round(h / fh)), f: this.n1(fh) })}</div>
+        <div class="w2 mut"><span data-o="area">—</span> · <button class="lnk2" data-a="del-m">${this.w("del_m")}</button></div></div>`;
     } else if (this.ed.sel === "@ranh" && p.boundary) {
-      prm = `<div class="prm"><div class="w4"><small>Ranh</small>${p.boundary.coordinates[0].length - 1} đỉnh · kéo ô vuông để sửa, chấm giữa cạnh để thêm đỉnh, kéo nền ranh để dời. <button class="lnk2" data-a="del-r">Xoá ranh</button></div></div>`;
+      prm = `<p class="note">${this.f("ranh_info", { n: p.boundary.coordinates[0].length - 1 })} <button class="lnk2" data-a="del-r">${this.w("del_r")}</button></p>`;
     }
-    const nh = this.hiddenCount();
-    return `<h3>Chế độ Đề xuất · bước 1</h3><h2>Phác khối</h2><p class="q">Vẽ ranh, đặt khối, kéo vị trí. Chưa tính bóng hay nắng.</p>
-      <div class="box"><div class="ml">${p.masses.map((x: any) => this.massRow(x)).join("") || `<p class="mut" style="margin:2px 0 6px">Chưa có khối. ${p.boundary ? "" : "Vẽ ranh trước (công cụ Ranh) rồi "}đặt hộp hoặc đa giác.</p>`}
-        <div class="row"><button class="btn line" data-a="box">+ Hộp</button><button class="btn line" data-a="poly">+ Đa giác</button><button class="btn line" data-a="ranh">${p.boundary ? "Vẽ lại ranh" : "Vẽ ranh"}</button></div></div>${prm}</div>
-      <div class="box"><label class="opt"><span>Ẩn nhà hiện trạng trong ranh · <b data-o="nh">${nh} nhà</b> <span class="mut">(vẽ viền chấm)</span></span><input type="checkbox" class="tg" data-a="hide" ${p.hide_existing_inside ? "checked" : ""}></label></div>
-      <div class="box"><h3>Sơ bộ · chỉ hình học</h3><div class="kv" data-o="kv"></div><p class="note" data-o="note"></p></div>
-      <button class="btn acc go" data-a="lock" ${this.canLock() ? "" : "disabled"}>Chốt khối → tính 4 tấm (Tổng quan · Chiều cao · Giờ nắng · Mật độ)</button>
+    const title = m ? esc(m.label ?? m.id) : this.w("sketch");
+    return `<div class="lab">${this.w("option")} · ${esc(p.name ?? "")}</div><h2>${title}</h2>${m ? "" : `<p class="q">${this.w("sketch_q")}</p>`}
+      <div class="ml">${p.masses.map((x: any) => this.massRow(x)).join("") || `<p class="note">${this.w("none")} ${p.boundary ? this.w("none_m") : this.w("none_ranh")}</p>`}
+        ${p.boundary ? `<button class="mrow ${this.ed.sel === "@ranh" ? "on" : ""}" data-sel="@ranh"><span class="sw2 rb"></span><span class="nm">${this.w("ranh")}</span><span class="mono mut" data-o="ra">—</span></button>` : ""}</div>${prm}
+      <label class="op"><span>${this.w("hide")} · <b data-o="nh"></b></span><input type="checkbox" class="tg" data-a="hide" ${p.hide_existing_inside ? "checked" : ""}></label>
+      <div class="met" data-o="kv"></div><p class="note" data-o="note"></p>
+      <button class="go" data-a="lock" ${this.canLock() ? "" : "disabled"}>${this.w("lock")}</button>
       <p class="note" data-o="why"></p>
-      <div class="row" style="margin-top:10px"><button class="btn line" data-a="save-json">Lưu Proposal (.json)</button><button class="btn line" data-a="load-json">Nạp Proposal</button><button class="btn line" data-a="link">🔗 Chép link</button></div>
-      <input type="file" data-a="json-file" accept=".json,application/json" hidden>`;
+      <div class="act3"><button data-a="save-json">${this.w("save")}</button><button data-a="load-json">${this.w("load")}</button><button data-a="link">${this.w("link")}</button></div>`;
   }
-  private hiddenCount() { return this.ed ? (this.p.boundary && this.p.hide_existing_inside ? applyProposal(this.h.site, { ...this.p, masses: [] }).proposal.hidden.length : 0) : 0; }
+  private hiddenCount() { return this.p.boundary && this.p.hide_existing_inside ? applyProposal(this.h.site, { ...this.p, masses: [] }).proposal.hidden.length : 0; }
   private canLock() { return !!this.p.boundary && this.p.masses.length > 0; }
   /** Live numbers while sketching (geometry only). */
   private updateNums() {
     const col = this.$("pe-col");
     if (this.step !== "phac") return;
-    const t0 = performance.now();
-    const st = proposalStats(this.p);
-    const kv = col.querySelector('[data-o="kv"]');
-    if (kv) kv.innerHTML = `<div><b>${st.boundary_m2 != null ? f0(st.boundary_m2) : "—"}</b><span>m² ranh</span></div><div><b>${f0(st.gfa_m2)}</b><span>m² sàn (trừ chồng)</span></div><div><b>${st.far != null ? f1(st.far, 2) : "—"}</b><span>hệ số SDĐ</span></div>`;
-    const note = col.querySelector('[data-o="note"]');
-    if (note) note.textContent = Math.round(st.gfa_sum_m2) !== Math.round(st.gfa_m2)
-      ? `Cộng thẳng ra ${f0(st.gfa_sum_m2)} m²; phần khối chồng nhau chỉ tính một lần mỗi tầng. Mật độ XD ${st.coverage != null ? f1(st.coverage * 100) + " %" : "—"}.`
-      : `Mật độ XD ${st.coverage != null ? f1(st.coverage * 100) + " %" : "—"} · cao nhất ${f1(st.max_h)} m.`;
-    const nh = col.querySelector('[data-o="nh"]');
-    if (nh) nh.textContent = `${this.hiddenCount()} nhà`;
+    const t0 = performance.now(), q = (k: string) => col.querySelector<HTMLElement>(`[data-o="${k}"]`);
+    const st = proposalStats(this.p), cov = st.coverage != null ? `${this.n1(st.coverage * 100)} %` : "—";
+    const kv = q("kv");
+    if (kv) kv.innerHTML = `<div><b>${cov}</b><small>${this.w("k_cov")}</small></div><div><b>${st.far != null ? this.n1(st.far, 2) : "—"}</b><small>${this.w("k_far")}</small></div>
+      <div><b>${this.n1(st.max_h)} m</b><small>${this.w("k_max")}</small></div><div><b>${this.n0(st.gfa_m2)}</b><small>${this.w("k_gfa")}</small></div>`;
+    const note = q("note");
+    if (note) note.textContent = Math.round(st.gfa_sum_m2) !== Math.round(st.gfa_m2) ? this.f("sum_note", { s: this.n0(st.gfa_sum_m2) }) : "";
+    const nh = q("nh"); if (nh) nh.textContent = this.f("hid_n", { n: this.hiddenCount() });
+    const ra = q("ra"); if (ra) ra.textContent = st.boundary_m2 != null ? `${this.n0(st.boundary_m2)} m²` : "—";
     const m = this.ed.mass;
     if (m) {
-      const info = st.masses.find((x) => x.id === m.id);
-      const ar = col.querySelector('[data-o="area"]');
-      if (ar && info) ar.textContent = `${f0(info.area_m2)} m²`;
+      const info = st.masses.find((x) => x.id === m.id), ar = q("area");
+      if (ar && info) ar.textContent = `${this.n0(info.area_m2)} m²`;
       col.querySelectorAll<HTMLInputElement>("input[data-f]").forEach((i) => { if (document.activeElement !== i && i.dataset.f !== "label") i.value = String(i.dataset.f === "rotation_deg" ? Math.round(m.rotation_deg * 10) / 10 : m[i.dataset.f!]); });
-      const fh = this.p.floor_height_m, h = m.height_m ?? m.floors * fh, hc = col.querySelector('[data-o="hconv"]');
-      if (hc) hc.textContent = m.floors != null ? `= ${f1(h)} m · ${f1(fh)} m/tầng` : `≈ ${Math.max(1, Math.round(h / fh))} tầng · ${f1(fh)} m/tầng`;
+      const fh = this.p.floor_height_m, h = m.height_m ?? m.floors * fh, hc = q("hconv");
+      if (hc) hc.textContent = m.floors != null ? this.f("conv_fl", { h: this.n1(h), f: this.n1(fh) }) : this.f("conv_m", { n: Math.max(1, Math.round(h / fh)), f: this.n1(fh) });
     }
-    const ml = col.querySelector(".ml");
-    if (ml) ml.querySelectorAll<HTMLElement>("[data-sel]").forEach((r) => { const x = this.p.masses.find((q: any) => q.id === r.dataset.sel); if (x) r.outerHTML = this.massRow(x); });
-    ml?.querySelectorAll<HTMLElement>("[data-sel]").forEach((r) => (r.onclick = () => this.ed.select(r.dataset.sel!)));
+    col.querySelectorAll<HTMLElement>(".ml [data-sel]").forEach((r) => { const x = this.p.masses.find((z: any) => z.id === r.dataset.sel); if (x) { r.outerHTML = this.massRow(x); } });
+    col.querySelectorAll<HTMLElement>(".ml [data-sel]").forEach((r) => (r.onclick = () => this.ed.select(r.dataset.sel!)));
     const lock = col.querySelector<HTMLButtonElement>('[data-a="lock"]');
     if (lock) lock.disabled = !this.canLock();
-    const why = col.querySelector('[data-o="why"]');
-    if (why) why.textContent = this.canLock() ? "" : !this.p.boundary ? "Cần ranh để tính hệ số SDĐ, mật độ và giờ nắng quanh ranh." : "Đặt ít nhất một khối.";
+    const why = q("why");
+    if (why) why.textContent = this.canLock() ? "" : !this.p.boundary ? this.w("why_ranh") : this.w("why_m");
     this.numsMs = performance.now() - t0;
   }
-  numsMs = 0;
   private wireCol(col: HTMLElement) {
+    col.querySelectorAll<HTMLButtonElement>(".pe-stp").forEach((b) => b.addEventListener("click", () => {
+      const s = Number(b.dataset.s);
+      if (s === 1) this.back();
+      if (s === 2 && this.step === "chot") this.setCmp(false);
+      if (s === 3 && this.step === "chot") this.setCmp(true);
+    }));
     col.querySelectorAll<HTMLElement>("[data-sel]").forEach((r) => (r.onclick = () => this.ed.select(r.dataset.sel!)));
     col.querySelectorAll<HTMLButtonElement>("button[data-a], input[data-a]").forEach((b) => {
       const a = b.dataset.a!;
       if (a === "hide") return b.addEventListener("change", () => { this.p.hide_existing_inside = (b as HTMLInputElement).checked; this.ed.changed(); });
-      if (a === "json-file") return b.addEventListener("change", (e) => this.loadJSON((e.target as HTMLInputElement).files?.[0]));
       b.addEventListener("click", () => this.act(a));
     });
     col.querySelectorAll<HTMLButtonElement>("[data-shape]").forEach((b) => b.addEventListener("click", () => { const m = this.ed.mass; if (m) { this.ed.convert(m, b.dataset.shape as any); this.drawCol(); } }));
-    col.querySelectorAll<HTMLButtonElement>("[data-hu]").forEach((b) => b.addEventListener("click", () => {
+    col.querySelectorAll<HTMLButtonElement>("[data-hu]").forEach((b) => b.addEventListener("click", (e) => {
+      e.preventDefault();
       const m = this.ed.mass, fh = this.p.floor_height_m;
       if (!m) return;
       if (b.dataset.hu === "m" && m.floors != null) { m.height_m = Math.round(m.floors * fh * 10) / 10; delete m.floors; }
@@ -257,25 +259,26 @@ export class ProposalView {
   }
   private async act(a: string) {
     const p = this.p;
-    if (a === "box") this.ed.setTool("box");
-    if (a === "poly") this.ed.setTool("poly");
-    if (a === "ranh") this.ed.setTool("ranh");
     if (a === "del-m") this.ed.remove();
     if (a === "del-r") this.ed.remove("@ranh");
     if (a === "lock") await this.lock();
     if (a === "edit") this.back();
+    if (a === "undo") this.undo();
+    if (a === "geojson") this.$<HTMLInputElement>("pe-file").click();
+    if (a === "fit") { if (this.big === "3d") this.s3?.fit(); else this.ed.fit(); }
+    if (a === "home") { this.s3?.home(); this.ed.fit(); }
     if (a === "save-json") this.h.save(JSON.stringify(this.doc(), null, 1), "application/json", `${this.h.site.id}__${p.id}.proposal.json`);
-    if (a === "load-json") this.root.querySelector<HTMLInputElement>('input[data-a="json-file"]')!.click();
+    if (a === "load-json") this.$<HTMLInputElement>("pe-json").click();
     if (a === "link") {
-      try { const u = await this.h.link(this.doc()); await navigator.clipboard.writeText(u); this.h.say(`Đã chép link (${u.length} ký tự) — mở lại ra đúng khu đất + khối.`); history.replaceState(null, "", u); }
-      catch (e: any) { this.h.say(`Không chép được link: ${e.message ?? e}`, true); }
+      try { const u = await this.h.link(this.doc()); await navigator.clipboard.writeText(u); this.h.say(this.f("link_ok", { n: u.length })); history.replaceState(null, "", u); }
+      catch (e: any) { this.h.say(this.f("link_err", { e: e.message ?? e }), true); }
     }
     if (a === "svg") this.h.save(this.svgOf(this.cur), "image/svg+xml", `${this.h.site.id}__${p.id}__${this.cur}__${this.h.style()}__${this.h.lang()}.svg`);
     if (a === "shadow-svg") this.h.save(this.svgOf("shadow"), "image/svg+xml", `${this.h.site.id}__${p.id}__shadow-${this.date}-${this.hour}h${this.cmp ? "-so-sanh" : ""}__${this.h.style()}__${this.h.lang()}.svg`);
-    if (a === "big") this.h.big(this.svgOf(this.cur), `<div class="info"><div class="no">ĐỀ XUẤT · MỨC TIN U</div><h2>${esc(this.title(this.cur))}</h2><p class="q">${esc(QUESTION[this.cur] ?? "")}</p></div>`);
+    if (a === "big") this.h.big(this.svgOf(this.cur), `<div class="info"><div class="no">${this.w("big_no")}</div><h2>${esc(this.title(this.cur))}</h2><p class="q">${esc(question(this.cur, this.h.lang()) ?? "")}</p></div>`);
     if (a === "3dm") {
       try { const b = await this.h.make3dm(this.doc()); this.h.save(b, "application/octet-stream", `${this.h.site.id}__${p.id}.3dm`); }
-      catch (e: any) { console.error(e); this.h.say(`Lỗi .3dm: ${e.message ?? e}`, true); }
+      catch (e: any) { console.error(e); this.h.say(this.f("err_3dm", { e: e.message ?? e }), true); }
     }
   }
   /** The Proposal as saved / sent to the core (state follows the step). */
@@ -285,22 +288,39 @@ export class ProposalView {
     return s.replace("{d}", DATES.find((d) => d[0] === this.date)![1]).replace("{t}", `${String(this.hour).padStart(2, "0")}:00`);
   }
 
+  // ---------- undo: snapshots of boundary + masses after each edit settles ----------
+  private state() { return JSON.stringify({ b: this.p.boundary, m: this.p.masses, h: this.p.hide_existing_inside }); }
+  private snap() { const s = this.state(); if (this.hist[this.hist.length - 1] !== s) this.hist.push(s); if (this.hist.length > 60) this.hist.shift(); }
+  private snapSoon() { clearTimeout(this.histT); this.histT = window.setTimeout(() => this.snap(), 350); }
+  undo() {
+    clearTimeout(this.histT); this.snap();
+    if (this.hist.length < 2) return;
+    this.hist.pop();
+    const o = JSON.parse(this.hist[this.hist.length - 1]);
+    if (this.step !== "phac") this.back();
+    this.p.boundary = o.b; this.p.masses = o.m; this.p.hide_existing_inside = o.h;
+    if (this.ed.sel && this.ed.sel !== "@ranh" && !this.ed.mass) this.ed.sel = null;
+    this.ed.changed(); this.drawCol(); clearTimeout(this.histT);
+  }
+
   // ---------- load ----------
   private async loadJSON(f?: File) {
     if (!f) return;
     try {
       const d = JSON.parse(await f.text());
-      if (d.kind !== "proposal") throw new Error("không phải file Proposal (kind ≠ proposal)");
+      if (d.kind !== "proposal") throw new Error(this.f("not_p"));
       const a = d.anchor?.center, b = this.h.site.anchor.center;
-      if (a && (Math.abs(a.lat - b.lat) > 1e-4 || Math.abs(a.lon - b.lon) > 1e-4)) this.h.say(`Proposal vẽ cho tâm ${a.lat}, ${a.lon} — khác khu đất đang mở; toạ độ giữ nguyên theo mét.`, true);
+      if (a && (Math.abs(a.lat - b.lat) > 1e-4 || Math.abs(a.lon - b.lon) > 1e-4)) this.h.say(this.f("other_site", { a: `${a.lat}, ${a.lon}` }), true);
       this.load(d);
-      this.h.say(`Đã nạp ${d.masses?.length ?? 0} khối${d.boundary ? " + ranh" : ""}.`);
-    } catch (e: any) { this.h.say(`Lỗi nạp Proposal: ${e.message ?? e}`, true); }
+      this.h.say(this.f("loaded", { n: d.masses?.length ?? 0, r: d.boundary ? this.f("loaded_r") : "" }));
+    } catch (e: any) { this.h.say(this.f("err_load", { e: e.message ?? e }), true); }
+    finally { this.$<HTMLInputElement>("pe-json").value = ""; }
   }
   load(d: any) {
-    this.p = { ...newProposal(this.h.site), ...d, anchor: this.h.site.anchor, site_context: this.h.site.id, state: "sketch" };
+    this.p = { ...newProposal(this.h.site, this.w("name")), ...d, anchor: this.h.site.anchor, site_context: this.h.site.id, state: "sketch" };
     this.ed.p = this.p; this.res = null; this.step = "phac"; this.cmp = false;
-    this.ed.setView("phac"); this.ed.select(null); this.ed.fit(); this.drawAll();
+    this.ed.setView("phac"); this.ed.select(null); this.ed.fit(); this.s3?.setSun(null); this.s3?.update(); this.s3?.home();
+    this.hist = []; this.snap(); this.drawAll();
     if (d.state === "locked" && this.canLock()) void this.lock();
   }
   private async loadGeoJSON(f?: File) {
@@ -309,7 +329,7 @@ export class ProposalView {
       const g = JSON.parse(await f.text());
       const geoms: any[] = g.type === "FeatureCollection" ? g.features.map((x: any) => x.geometry) : g.type === "Feature" ? [g.geometry] : [g];
       const poly = geoms.find((x) => x?.type === "Polygon" || x?.type === "MultiPolygon");
-      if (!poly) throw new Error("không có Polygon");
+      if (!poly) throw new Error(this.f("no_poly"));
       let ring: Pt[] = poly.type === "Polygon" ? poly.coordinates[0] : poly.coordinates[0][0];
       const { epsg, origin } = this.h.site.anchor.crs;
       const wgs = ring.every(([x, y]) => Math.abs(x) <= 180 && Math.abs(y) <= 90);
@@ -319,16 +339,24 @@ export class ProposalView {
         ring = ring.map((q) => { const [x, y] = tf.forward([q[0], q[1]]); return [x - origin[0], y - origin[1]] as Pt; });
       } else if (Math.abs(ring[0][0]) > 1e4) ring = ring.map((q) => [q[0] - origin[0], q[1] - origin[1]] as Pt); // projected in the site's UTM zone
       const R = this.h.site.frame.radius_m;
-      if (!ring.some(([x, y]) => Math.hypot(x, y) < R * 1.5)) throw new Error("ranh nằm ngoài khu đất đang mở");
+      if (!ring.some(([x, y]) => Math.hypot(x, y) < R * 1.5)) throw new Error(this.f("out_site"));
       const pts = ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1] ? ring.slice(0, -1) : ring;
-      this.ed.setBoundary(pts); this.ed.fit();
-      this.h.say(`Đã nạp ranh ${pts.length} đỉnh từ ${f.name}${wgs ? " (WGS84 → UTM)" : ""}.`);
-    } catch (e: any) { this.h.say(`Lỗi nạp GeoJSON: ${e.message ?? e}`, true); }
+      if (this.step !== "phac") this.back();
+      this.ed.setBoundary(pts); this.ed.fit(); this.s3?.fit();
+      this.h.say(this.f("geo_ok", { n: pts.length, f: f.name, w: wgs ? " (WGS84 → UTM)" : "" }));
+    } catch (e: any) { this.h.say(this.f("err_geo", { e: e.message ?? e }), true); }
     finally { this.$<HTMLInputElement>("pe-file").value = ""; }
   }
 
-  /** Keys while sketching: Delete removes the selection, Esc cancels a draft / clears the selection, Enter closes a draft. */
+  /** Keys: tool shortcuts (V R B P H X), F fit, 0 default view, 2 / 3 big view, Ctrl Z undo; while sketching Delete removes
+   *  the selection, Esc cancels a draft / clears the selection, Enter closes a draft. */
   onKey(e: KeyboardEvent) {
+    if (e.ctrlKey || e.metaKey) { if (e.key.toLowerCase() === "z") { e.preventDefault(); this.undo(); } return; }
+    const k = e.key.toLowerCase(), t = TOOLS.find((x) => x[3].toLowerCase() === k);
+    if (t) return this.useTool(t[0]);
+    if (k === "f") return void this.act("fit");
+    if (k === "0") return void this.act("home");
+    if ((k === "2" && this.big === "3d") || (k === "3" && this.big === "2d")) return this.swap();
     if (this.step !== "phac") return;
     if (e.key === "Escape") { if (!this.ed.cancelDraft()) this.ed.select(null); }
     else if (e.key === "Enter") this.ed.finishDraft();
@@ -368,16 +396,17 @@ export class ProposalView {
   async lock() {
     if (!this.canLock()) return;
     const col = this.$("pe-col"), t0 = performance.now();
+    this.ed.cancelDraft();
     this.step = "chot"; this.cmp = false; this.cur = "overview";
     this.res = { key: JSON.stringify(this.p), ms: {}, total: 0, sa: null, stats: null, applied: null };
-    col.innerHTML = `<h3>Đang tính</h3><h2>Chốt khối…</h2><div class="pe-prog" id="pe-prog"></div>`;
-    this.ed.setView("chot"); this.applySun(); this.drawSteps(); this.drawTools(); this.drawMapChrome();
+    col.innerHTML = `${this.steps()}<div class="lab">${this.w("computing")}</div><h2>${this.w("locking")}</h2><div class="pe-prog" id="pe-prog"></div>`;
+    this.ed.setView("chot"); this.applySun(); this.drawTools(); this.drawSun();
     try {
       const applied = applyProposal(this.h.site, this.doc());
       this.res.applied = applied; this.res.stats = applied.proposal.stats;
       for (let i = 0; i < PRO_TILES.length; i++) {
         const prog = this.$("pe-prog");
-        if (prog) prog.innerHTML = PRO_TILES.map((id, k) => `<div class="${k < i ? "ok" : k === i ? "now" : ""}">${k < i ? "✓" : k + 1} · ${esc(this.title(id))}${this.res!.ms[id] != null ? ` <span class="mono mut">${f1(this.res!.ms[id] / 1000)} s</span>` : ""}</div>`).join("");
+        if (prog) prog.innerHTML = PRO_TILES.map((id, k) => `<div class="${k < i ? "ok" : k === i ? "now" : ""}">${k < i ? "✓" : k + 1} · ${esc(this.title(id))}${this.res!.ms[id] != null ? ` <span class="mono mut">${this.n1(this.res!.ms[id] / 1000)} s</span>` : ""}</div>`).join("");
         await frame();
         if (!this.res) return; // edited meanwhile
         this.svgOf(PRO_TILES[i]);
@@ -388,32 +417,38 @@ export class ProposalView {
       this.res.total = Math.round(performance.now() - t0);
       console.info("[chot]", JSON.stringify(this.res.ms), `total ${this.res.total} ms`);
       PRO_TILES.forEach((id) => this.thumb(id));
-      this.drawCol(); this.drawMapChrome();
+      this.drawCol();
     } catch (e: any) {
       console.error(e);
-      this.h.say(`Lỗi khi chốt khối: ${e.message ?? e}`, true);
+      this.h.say(this.f("err_lock", { e: e.message ?? e }), true);
       this.back();
     }
   }
   back() {
     if (this.step === "phac") return;
     this.step = "phac"; this.cmp = false; this.res = null; this.diff = null;
-    this.ed.setView("phac"); this.drawAll();
+    this.ed.setView("phac"); this.s3?.setSun(null); this.drawAll(); this.ed.req();
   }
   private applySun() {
     const s = sunAt(this.h.site, this.date, this.hour * 60);
     this.ed.setSun(s.vec, s.alt > 0);
-    this.drawMapChrome();
+    this.s3?.setSun(s.alt > 0 ? s.vec : null);
+    const b = this.root.querySelector('[data-o="sunline"]');
+    if (b) b.textContent = this.sunLine();
     if (this.cmp) this.diffSoon();
   }
+  private sunLine() {
+    const s = sunAt(this.h.site, this.date, this.hour * 60), dl = DATES.find((d) => d[0] === this.date)![1], hh = `${String(this.hour).padStart(2, "0")}:00`;
+    return `${dl} · ${hh} · ${s.alt > 0 ? this.w("sun_up").replace("{a}", String(Math.round(s.alt))).replace("{z}", String(Math.round(s.az))) : this.w("sun_down")}`;
+  }
   private setDate(d: string) {
-    this.date = d; this.drawSteps(); this.applySun();
+    this.date = d; this.drawSun(); this.applySun();
     if (this.res) { const t = performance.now(); this.res.sa = sunAround(this.h.site, this.res.applied, d); this.res.ms.sunAround = Math.round(performance.now() - t); }
     this.drawCol();
   }
   private setCmp(on: boolean) {
     this.cmp = on; this.diff = null;
-    this.ed.setView(on ? "so" : "chot"); this.drawSteps(); this.drawMapChrome(); this.drawCol();
+    this.ed.setView(on ? "so" : "chot"); this.drawCol();
     if (on) this.diffSoon(0);
   }
   /** m² of shadow added / lost on the ground (core shadowDiff, 1 m cells) — after the hour stops moving. */
@@ -424,42 +459,47 @@ export class ProposalView {
       const s = sunAt(this.h.site, this.date, this.hour * 60), t = performance.now();
       const d = s.alt > 0 ? shadowDiff(this.h.site, this.res!.applied, s.vec) : { added_m2: 0, lost_m2: 0 };
       this.diff = { added_m2: d.added_m2, lost_m2: d.lost_m2, ms: Math.round(performance.now() - t) };
-      this.drawMapChrome(); this.drawCol();
+      this.drawCol();
     }, ms);
+  }
+  private legend() {
+    const nh = this.res?.applied?.proposal.hidden.length ?? 0, d = this.diff;
+    const it = (sw: string, k: string, x = "") => `<span><i style="${sw}"></i>${this.w(k)}${x}</span>`;
+    return `<div class="pe-leg">${this.cmp
+      ? it("background:var(--acc);opacity:.85", "lg_add", d ? ` · ${this.n0(d.added_m2)} m²` : "") + it("background:var(--lost);opacity:.8", "lg_lost", d ? ` · ${this.n0(d.lost_m2)} m²` : "") + it("border:1.5px dashed var(--gl-mut)", "lg_hid", ` · ${nh}`)
+      : it("background:var(--acc)", "lg_mass") + `<span><i class="hatch"></i>${this.w("lg_new")}</span>` + it("background:#8b857a;opacity:.45", "lg_old") + it("border:1.5px dashed var(--acc)", "lg_ranh")}</div>`;
   }
   private colChot() {
     const r = this.res!;
-    if (!r?.stats) return `<h3>Đang tính</h3><h2>Chốt khối…</h2>`;
-    const st = r.stats, i = PRO_TILES.indexOf(this.cur), dl = DATES.find((d) => d[0] === this.date)![1];
+    if (!r?.stats) return `<div class="lab">${this.w("computing")}</div><h2>${this.w("locking")}</h2>`;
+    const st = r.stats, i = PRO_TILES.indexOf(this.cur), dl = DATES.find((d) => d[0] === this.date)![1], L = this.h.lang();
     let kv = "";
     if (this.cur === "overview") {
-      kv = `<div><b>${st.boundary_m2 != null ? f0(st.boundary_m2) : "—"}</b><span>m² diện tích ranh</span></div><div><b>${f0(st.gfa_m2)}</b><span>m² sàn (trừ chồng)</span></div><div><b>${st.far != null ? f1(st.far, 2) : "—"}</b><span>hệ số sử dụng đất</span></div>
-        <div><b>${st.coverage != null ? f1(st.coverage * 100) + " %" : "—"}</b><span>mật độ xây dựng</span></div><div><b>${f1(st.max_h)} m</b><span>cao nhất · ${Math.max(...st.masses.map((m: any) => m.floors))} tầng</span></div>
-        <div><b>${r.sa ? f1(r.sa.after) + " h" : "—"}</b><span>giờ nắng TB ${dl}, vành 60 m${r.sa ? `<br>(hiện trạng ${f1(r.sa.before)} h)` : ""}</span></div>`;
-    } else {
-      const nums = tileNumbers(r.applied, this.cur, this.params(this.cur), this.h.lang());
-      kv = nums.map((x) => `<div><b>${esc(x.v)}${x.sub ? `<small>${esc(x.sub)}</small>` : ""}</b><span>${esc(x.k)}</span></div>`).join("");
-    }
-    const Q: Partial<Record<TileId, string>> = { overview: "Khối đề xuất lớn cỡ nào so với khu đất?" };
-    const th = PRO_TILES.map((id, k) => `<button class="th ${id === this.cur ? "on" : ""}" data-tile="${id}"><img src="${this.thumb(id)}" alt=""><span class="u">U</span><span class="c">${String(k + 1).padStart(2, "0")} ${esc(TILE_INFO[id].name[this.h.lang()])}${id === "overview" ? ' <span class="mut">· mới</span>' : ""}</span></button>`).join("");
+      kv = `<div><b>${st.coverage != null ? this.n1(st.coverage * 100) + " %" : "—"}</b><small>${this.w("k_cov")}</small></div><div><b>${st.far != null ? this.n1(st.far, 2) : "—"}</b><small>${this.w("k_far")}</small></div>
+        <div><b>${this.n1(st.max_h)} m</b><small>${this.f("tallest_fl", { n: Math.max(...st.masses.map((m: any) => m.floors)) })}</small></div>
+        <div><b>${r.sa ? this.n1(r.sa.after) + " h" : "—"}</b><small>${this.w("k_sun")} · ${dl}</small>${r.sa ? `<em class="d">${this.f("sun_was", { v: this.n1(r.sa.before) })}</em>` : ""}</div>`;
+    } else kv = tileNumbers(r.applied, this.cur, this.params(this.cur), L).slice(0, 4).map((x) => `<div><b>${esc(x.v)}${x.sub ? ` <em>${esc(x.sub)}</em>` : ""}</b><small>${esc(x.k)}</small></div>`).join("");
+    const th = PRO_TILES.map((id, k) => `<button class="th ${id === this.cur ? "on" : ""}" data-tile="${id}" title="${esc(TILE_INFO[id].name[L])}"><img src="${this.thumb(id)}" alt=""><span class="c">${String(k + 1).padStart(2, "0")} ${esc(TILE_INFO[id].name[L])}</span></button>`).join("");
     const tiles = PRO_TILES.map((id) => r.ms[id]).filter((x) => x != null) as number[];
-    return `<h3>Tấm ${String(i + 1).padStart(2, "0")} / 04 · phản ứng với khối</h3><h2>${esc(this.title(this.cur))}</h2><p class="q">${esc(Q[this.cur] ?? QUESTION[this.cur] ?? "")} <span class="u">U</span></p>
-      <div class="kv k6">${kv}</div>
+    const q = this.cur === "overview" ? this.w("q_over") : question(this.cur, L) ?? "";
+    return `<div class="lab">${this.w("t_of").replace("{i}", String(i + 1).padStart(2, "0"))}</div><h2>${esc(this.title(this.cur))}</h2><p class="q">${esc(q)} <span class="u">U</span></p>
       <div class="thumbs">${th}</div>
-      <div class="row" style="margin:14px 0 10px"><button class="btn ink" data-a="svg">Tải tấm này · SVG</button><button class="btn line" data-a="big">⤢ Xem lớn</button><button class="btn line" data-a="3dm">.3dm có layer Đề xuất</button><button class="btn line" data-a="shadow-svg">Tấm Bóng đổ · SVG</button></div>
-      <div class="row" style="margin:0 0 12px"><button class="btn line" data-a="save-json">Lưu Proposal (.json)</button><button class="btn line" data-a="link">🔗 Chép link</button><button class="btn line" data-a="edit">✎ Sửa khối</button></div>
-      <p class="note">Tính 4 tấm: ${f1(r.total / 1000)} s (${PRO_TILES.map((id) => `${esc(TILE_INFO[id].name[this.h.lang()])} ${f1((r.ms[id] ?? 0) / 1000)} s`).join(" · ")}; tấm chậm nhất ${f1(Math.max(...tiles) / 1000)} s). Sửa khối → quay về <b>Phác</b>, kết quả cũ ẩn đi.<br>Khối mang nhãn <b>U</b> (do người dùng nhập) trên mọi tấm; ${r.applied.proposal.hidden.length} nhà hiện trạng trong ranh bị ẩn, ghi ở chân tấm.</p>`;
+      <div class="met">${kv}</div>
+      <div class="act3"><button class="p" data-a="svg">${this.w("dl_svg")}</button><button data-a="big">${this.w("big")}</button><button data-a="3dm">${this.w("dl_3dm")}</button></div>
+      <div class="act3"><button data-a="shadow-svg">${this.w("dl_shadow")}</button><button data-a="link">${this.w("link")}</button><button data-a="edit">${this.w("edit")}</button></div>
+      <p class="note mono" data-o="sunline">${esc(this.sunLine())}</p>${this.legend()}
+      <p class="note">${this.f("timing", { t: this.n1(r.total / 1000), each: PRO_TILES.map((id) => `${TILE_INFO[id].name[L]} ${this.n1((r.ms[id] ?? 0) / 1000)} s`).join(" · "), m: this.n1(Math.max(...tiles) / 1000) })} ${this.f("hid_note", { n: r.applied.proposal.hidden.length })}</p>`;
   }
   private colSo() {
     const r = this.res!, d = this.diff, st = r.stats, dl = DATES.find((x) => x[0] === this.date)![1], hh = `${String(this.hour).padStart(2, "0")}:00`;
-    const base = r.applied.__base, hid = r.applied.proposal.hidden_buildings ?? [];
+    const hid = r.applied.proposal.hidden_buildings ?? [];
     const oldMax = hid.reduce((a: number, b: any) => Math.max(a, b.height_m ?? 0), 0);
-    void base;
     const up = sunAt(this.h.site, this.date, this.hour * 60).alt > 0;
-    return `<h3>So sánh với hiện trạng</h3><h2>Khối đổi bóng ra sao?</h2><p class="q">Chỉ vẽ phần khác giữa hiện trạng và đề xuất, mặt đất, cùng giờ (${dl} · ${hh}).</p>
-      <div class="big"><div class="add"><b>${!up ? "—" : d ? "+" + f0(d.added_m2) : "…"}</b><span>m² bóng mới thêm lúc ${hh}</span></div><div class="lost"><b>${!up ? "—" : d ? "−" + f0(d.lost_m2) : "…"}</b><span>m² bóng mất đi (do ẩn ${hid.length} nhà cũ)</span></div></div>
-      <div class="kv"><div><b>${r.sa ? `${f1(r.sa.before)} → ${f1(r.sa.after)}` : "—"}</b><span>giờ nắng TB ${dl}, vành 60 m quanh ranh</span></div><div><b>${f1(st.max_h)} m</b><span>cao nhất trong ranh (hiện trạng: ${f1(oldMax)} m)</span></div><div><b>${hid.length} → ${st.masses.length}</b><span>nhà / khối trong ranh</span></div></div>
-      <div class="row" style="margin:14px 0 10px"><button class="btn ink" data-a="shadow-svg">Tấm Bóng đổ (so sánh) · SVG</button><button class="btn line" data-a="edit">✎ Sửa khối</button></div>
-      <p class="note">Kéo thanh giờ để xem bóng đổi theo giờ (chỉ chiếu lăng trụ, không tính lưới${d ? `; m² tính lại ${f1(d.ms / 1000)} s` : ""}).<br>Số m² chỉ đếm mặt đất trong khung R ${this.h.site.frame.radius_m} m; bóng trên mái vẽ ở chế độ Chồng lên.</p>`;
+    return `<div class="lab">${this.w("s_so")}</div><h2>${this.w("so_t")}</h2><p class="q">${this.f("so_q", { d: dl, h: hh })}</p>
+      <div class="big2"><div class="add"><b>${!up ? "—" : d ? "+" + this.n0(d.added_m2) : "…"}</b><small>${this.w("so_add")} ${this.f("so_at", { h: hh })}</small></div><div class="lost"><b>${!up ? "—" : d ? "−" + this.n0(d.lost_m2) : "…"}</b><small>${this.w("so_lost")} (${this.f("so_hid", { n: hid.length })})</small></div></div>
+      <div class="met"><div><b>${r.sa ? `${this.n1(r.sa.before)} → ${this.n1(r.sa.after)}` : "—"}</b><small>${this.w("so_sun")}</small></div><div><b>${this.n1(st.max_h)} m</b><small>${this.w("so_max")} · ${this.f("so_was", { v: this.n1(oldMax) })}</small></div><div><b>${hid.length} → ${st.masses.length}</b><small>${this.w("so_n")}</small></div></div>
+      <div class="act3"><button class="p" data-a="shadow-svg">${this.w("dl_shadow")}</button><button data-a="edit">${this.w("edit")}</button></div>
+      <p class="note mono" data-o="sunline">${esc(this.sunLine())}</p>${this.legend()}
+      <p class="note">${this.f("so_note", { t: d ? this.f("so_t", { s: this.n1(d.ms / 1000) }) : "", r: this.h.site.frame.radius_m })}</p>`;
   }
 }

@@ -29,6 +29,7 @@
     "pmtiles": "4.5.0",
     "proj4": "2.23.0",
     "rhino3dm": "8.35.0",
+    "three": "0.170.0",
     "zod": "4.6.7"
   },
   "devDependencies": {

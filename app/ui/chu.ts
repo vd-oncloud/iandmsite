@@ -128,3 +128,90 @@ export const CHIP_EN: Record<string, string> = { "Quận 3 cũ": "Old District 3
 export const t = (k: string, en: boolean) => UI[k][en ? 1 : 0];
 export const tf = (k: string, en: boolean, v: Record<string, string | number> = {}) =>
   MSG[k][en ? 1 : 0].replace(/\{(\w+)\}/g, (_, x) => String(v[x] ?? `{${x}}`));
+
+// Proposal
+// Words of the proposed-massing screen (B10 session 5). Kept as one block at the end of the file (session 3 edits the sheet
+// names above). PRO: labels [VI, EN]; {name} is filled in by pf().
+export const PRO: Record<string, [string, string]> = {
+  name: ["Đề xuất 1", "Proposal 1"], mass: ["Khối", "Mass"], option: ["Khối đề xuất", "Proposed massing"],
+  // steps
+  s_phac: ["Phác", "Sketch"], s_chot: ["Chốt", "Locked"], s_so: ["So sánh", "Compare"],
+  // toolbar: [label, tooltip]
+  t_sel: ["Chọn", "Select"], t_ranh: ["Ranh", "Boundary"], t_box: ["Hộp", "Box"], t_poly: ["Đa giác", "Polygon"], t_h: ["Cao độ", "Height"], t_del: ["Xoá", "Delete"],
+  tip_sel: ["Chọn khối, kéo để dời · ô vuông co góc · nút tròn xoay (Shift: bước 15°)", "Select a mass, drag to move · squares resize · round knob rotates (Shift: 15° steps)"],
+  tip_ranh: ["Bấm từng đỉnh ranh · bấm lại đỉnh đầu, nhấp đúp hoặc Enter để khép", "Click each boundary corner · click the first again, double-click or Enter to close"],
+  tip_box: ["Bấm để đặt hộp 30 × 20 m theo cạnh dài của ranh · kéo để vẽ", "Click to place a 30 × 20 m box along the boundary · drag to draw"],
+  tip_poly: ["Bấm từng đỉnh khối · bấm lại đỉnh đầu, nhấp đúp hoặc Enter để khép", "Click each corner · click the first again, double-click or Enter to close"],
+  tip_h: ["Kéo khối lên / xuống để đổi số tầng", "Drag a mass up or down to change its floors"],
+  tip_del: ["Bấm vào khối hoặc ranh để xoá", "Click a mass or the boundary to delete it"],
+  tip_geo: ["Nạp ranh từ GeoJSON", "Boundary from GeoJSON"], tip_undo: ["Hoàn tác", "Undo"],
+  tip_fit: ["Vừa khung", "Fit view"], tip_home: ["Về hướng nhìn mặc định", "Default view"], tip_swap: ["Đổi mặt bằng ⇄ 3D", "Swap plan ⇄ 3D"],
+  plan: ["Mặt bằng · vẽ và sửa", "Plan · draw and edit"], v3d: ["3D · kéo để xoay, chuột phải để lia", "3D · drag to orbit, right-drag to pan"],
+  // hints while a tool is on
+  h_ranh: ["Bấm từng đỉnh ranh · Enter để khép · Backspace bỏ đỉnh vừa đặt · Esc huỷ", "Click each boundary corner · Enter to close · Backspace removes the last · Esc cancels"],
+  h_poly: ["Bấm từng đỉnh khối · Enter để khép · Esc huỷ", "Click each corner · Enter to close · Esc cancels"],
+  h_box: ["Bấm để đặt hộp, hoặc kéo để vẽ", "Click to place a box, or drag to draw"],
+  h_h: ["Kéo khối lên / xuống: mỗi 8 px một tầng", "Drag a mass up or down: one floor per 8 px"],
+  h_del: ["Bấm vào khối hoặc ranh để xoá", "Click a mass or the boundary to delete it"],
+  // card, sketch
+  sketch: ["Phác khối", "Sketch massing"], sketch_q: ["Vẽ ranh, đặt khối, kéo vị trí. Chưa tính bóng hay nắng.", "Draw the boundary, place masses, move them. No shadow or sun yet."],
+  none: ["Chưa có khối.", "No mass yet."], none_ranh: ["Vẽ ranh trước (Ranh) rồi đặt Hộp hoặc Đa giác.", "Draw the boundary first (Boundary), then place a Box or Polygon."],
+  none_m: ["Đặt Hộp hoặc Đa giác trong ranh.", "Place a Box or Polygon inside the boundary."],
+  f_label: ["Tên", "Name"], f_shape: ["Hình", "Shape"], box: ["Hộp", "Box"], poly: ["Đa giác", "Polygon"],
+  f_len: ["Dài (m)", "Length (m)"], f_wid: ["Rộng (m)", "Width (m)"], f_rot: ["Xoay (°)", "Rotation (°)"],
+  f_fl: ["Số tầng", "Floors"], f_hm: ["Cao (m)", "Height (m)"], f_area: ["Diện tích", "Area"], f_vtx: ["Đỉnh", "Corners"],
+  u_fl: ["Tầng", "Floors"], u_m: ["m", "m"],
+  del_m: ["Xoá khối", "Delete mass"], del_r: ["Xoá ranh", "Delete boundary"], ranh: ["Ranh", "Boundary"],
+  hide: ["Ẩn nhà hiện trạng trong ranh", "Hide existing buildings inside"],
+  k_cov: ["mật độ xây dựng", "site coverage"], k_far: ["hệ số SDĐ", "FAR"], k_max: ["cao nhất", "tallest"], k_gfa: ["m² sàn (trừ chồng)", "m² floor area (overlap once)"],
+  k_site: ["m² ranh", "m² boundary"], k_sun: ["giờ nắng TB, vành 60 m", "mean sun hours, 60 m ring"],
+  lock: ["Chốt khối → 4 tấm", "Lock massing → 4 sheets"],
+  why_ranh: ["Cần ranh để tính hệ số SDĐ, mật độ và giờ nắng quanh ranh.", "A boundary is needed for FAR, coverage and sun hours around it."],
+  why_m: ["Đặt ít nhất một khối.", "Place at least one mass."],
+  save: ["Lưu .json", "Save .json"], load: ["Nạp .json", "Load .json"], link: ["Chép link", "Copy link"],
+  // card, locked
+  computing: ["Đang tính", "Computing"], locking: ["Chốt khối…", "Locking massing…"],
+  t_of: ["Tấm {i} / 04 · phản ứng với khối", "Sheet {i} / 04 · reacting to the massing"], new_t: ["mới", "new"],
+  q_over: ["Khối đề xuất lớn cỡ nào so với khu đất?", "How big is the proposed massing against the site?"],
+  dl_svg: ["Tải SVG", "Download SVG"], big: ["Xem lớn", "View large"], dl_3dm: [".3dm có khối", ".3dm with massing"],
+  dl_shadow: ["Bóng đổ SVG", "Shadows SVG"], edit: ["Sửa khối", "Edit massing"],
+  date: ["Ngày", "Date"], hour: ["Giờ", "Hour"],
+  big_no: ["Đề xuất · mức tin U", "Proposal · confidence U"],
+  // legend
+  lg_mass: ["Khối đề xuất (mức tin U)", "Proposed mass (confidence U)"], lg_new: ["Bóng mới của khối", "New shadow of the massing"],
+  lg_old: ["Bóng hiện trạng", "Existing shadow"], lg_ranh: ["Ranh", "Boundary"],
+  lg_add: ["Bóng mới thêm", "Shadow added"], lg_lost: ["Bóng mất đi", "Shadow removed"], lg_hid: ["Nhà hiện trạng bị thay", "Existing buildings replaced"],
+  // compare
+  so_t: ["Khối đổi bóng ra sao?", "How does the massing change the shadows?"],
+  so_add: ["m² bóng mới thêm", "m² of new shadow"], so_lost: ["m² bóng mất đi", "m² of shadow removed"],
+  so_sun: ["giờ nắng TB, vành 60 m quanh ranh", "mean sun hours, 60 m ring around the boundary"],
+  so_max: ["cao nhất trong ranh", "tallest inside the boundary"], so_n: ["nhà → khối trong ranh", "buildings → masses inside"],
+  sun_up: ["mặt trời {a}° cao, hướng {z}°", "sun {a}° high, bearing {z}°"], sun_down: ["mặt trời đã lặn", "sun has set"],
+};
+export const PMSG: Record<string, [string, string]> = {
+  dims_box: ["hộp {l} × {w} m", "box {l} × {w} m"], dims_poly: ["đa giác {n} đỉnh", "polygon, {n} corners"],
+  fl: ["{n} tầng", "{n} floors"], conv_fl: ["= {h} m · {f} m/tầng", "= {h} m · {f} m/floor"], conv_m: ["≈ {n} tầng · {f} m/tầng", "≈ {n} floors · {f} m/floor"],
+  hid_n: ["{n} nhà", "{n} buildings"],
+  ranh_info: ["{n} đỉnh · kéo ô vuông để sửa, chấm giữa cạnh để thêm đỉnh, kéo nền ranh để dời.", "{n} corners · drag the squares to edit, an edge dot adds a corner, drag inside to move."],
+  sum_note: ["Cộng thẳng ra {s} m²; phần khối chồng nhau chỉ tính một lần mỗi tầng.", "Plain sum {s} m²; overlapping masses count once per floor."],
+  link_ok: ["Đã chép link ({n} ký tự) — mở lại ra đúng khu đất + khối.", "Link copied ({n} characters): opens the same site and massing."],
+  link_err: ["Không chép được link: {e}", "Could not copy the link: {e}"],
+  err_3dm: ["Lỗi .3dm: {e}", ".3dm failed: {e}"], err_lock: ["Lỗi khi chốt khối: {e}", "Locking failed: {e}"],
+  not_p: ["không phải file Proposal (kind ≠ proposal)", "not a Proposal file (kind ≠ proposal)"],
+  other_site: ["Proposal vẽ cho tâm {a} — khác khu đất đang mở; toạ độ giữ nguyên theo mét.", "This Proposal was drawn for centre {a}, not the open site; coordinates kept in metres."],
+  loaded: ["Đã nạp {n} khối{r}.", "Loaded {n} masses{r}."], loaded_r: [" + ranh", " + boundary"],
+  err_load: ["Lỗi nạp Proposal: {e}", "Could not load the Proposal: {e}"],
+  no_poly: ["không có Polygon", "no Polygon"], out_site: ["ranh nằm ngoài khu đất đang mở", "the boundary is outside the open site"],
+  geo_ok: ["Đã nạp ranh {n} đỉnh từ {f}{w}.", "Boundary with {n} corners loaded from {f}{w}."],
+  err_geo: ["Lỗi nạp GeoJSON: {e}", "Could not load GeoJSON: {e}"],
+  timing: ["Tính 4 tấm: {t} s ({each}; chậm nhất {m} s). Sửa khối → quay về Phác, kết quả cũ ẩn đi.", "4 sheets in {t} s ({each}; slowest {m} s). Editing goes back to Sketch and hides these results."],
+  hid_note: ["Khối mang nhãn U (người dùng nhập) trên mọi tấm; {n} nhà hiện trạng trong ranh bị ẩn, ghi ở chân tấm.", "Masses carry the label U (user input) on every sheet; {n} existing buildings inside are hidden, noted in the footer."],
+  sun_was: ["hiện trạng {v} h", "existing {v} h"], tallest_fl: ["cao nhất · {n} tầng", "tallest · {n} floors"],
+  so_q: ["Chỉ vẽ phần khác giữa hiện trạng và đề xuất, mặt đất, cùng giờ ({d} · {h}).", "Only what differs between existing and proposed, on the ground, same time ({d} · {h})."],
+  so_at: ["lúc {h}", "at {h}"], so_hid: ["do ẩn {n} nhà cũ", "from {n} hidden buildings"], so_was: ["hiện trạng {v} m", "existing {v} m"],
+  so_note: ["Kéo thanh giờ để xem bóng đổi theo giờ{t}. Số m² chỉ đếm mặt đất trong khung R {r} m.", "Drag the hour to see the shadows move{t}. The m² count only ground inside R {r} m."],
+  so_t: ["; m² tính lại {s} s", "; m² recomputed in {s} s"],
+};
+export const pw = (k: string, en: boolean) => PRO[k][en ? 1 : 0];
+export const pf = (k: string, en: boolean, v: Record<string, string | number> = {}) =>
+  PMSG[k][en ? 1 : 0].replace(/\{(\w+)\}/g, (_, x) => String(v[x] ?? `{${x}}`));

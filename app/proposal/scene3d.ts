@@ -9,19 +9,19 @@ import { hiddenIds, massRing } from "../core/proposal.ts";
 import type { Editor } from "./editor.ts";
 
 type Pt = [number, number];
-const polysOf = (g: any): Pt[][][] => (g?.type === "Polygon" ? [g.coordinates] : g?.type === "MultiPolygon" ? g.coordinates : []);
-const open = (r: Pt[]) => (r.length > 1 && r[0][0] === r[r.length - 1][0] && r[0][1] === r[r.length - 1][1] ? r.slice(0, -1) : r);
+export const polysOf = (g: any): Pt[][][] => (g?.type === "Polygon" ? [g.coordinates] : g?.type === "MultiPolygon" ? g.coordinates : []);
+export const open = (r: Pt[]) => (r.length > 1 && r[0][0] === r[r.length - 1][0] && r[0][1] === r[r.length - 1][1] ? r.slice(0, -1) : r);
 const area2 = (r: Pt[]) => { let s = 0; for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length]; s += a[0] * b[1] - b[0] * a[1]; } return s; };
 const rad = Math.PI / 180;
 
-const PAL = {
+export const PAL = {
   paper: { bg: "#d6d2cb", ground: "#f1eee8", road: "#ffffff", green: "#cfe0bf", water: "#bcd5e6", bld: "#d9d4ca", hid: "#8d877c", ring: "#a8a196", acc: "#e4572e", edge: "#8f2f12", sel: "#1c1b19", hemi: 0xb9b2a4, hemiI: 1.5, sunI: 2.2 },
   dark: { bg: "#141416", ground: "#232427", road: "#34353a", green: "#2c3d32", water: "#24364a", bld: "#6b6c70", hid: "#9a978f", ring: "#55565a", acc: "#e4572e", edge: "#ffb79c", sel: "#f4f2ee", hemi: 0x30302c, hemiI: 1.0, sunI: 1.6 },
 };
 type Pal = typeof PAL.paper;
 
 /** Prism (walls + roof) appended to flat arrays: positions, normals, indices. */
-function prism(rings: Pt[][], h: number, base: number, P: number[], N: number[], I: number[]) {
+export function prism(rings: Pt[][], h: number, base: number, P: number[], N: number[], I: number[]) {
   if (h <= 0 || !rings.length) return;
   for (const r0 of rings) {
     const r = open(r0), ccw = area2(r) > 0;
@@ -46,7 +46,7 @@ function prism(rings: Pt[][], h: number, base: number, P: number[], N: number[],
     if (s > 0) I.push(v0 + a, v0 + b, v0 + c); else I.push(v0 + a, v0 + c, v0 + b);
   }
 }
-function geomOf(P: number[], N: number[], I: number[]) {
+export function geomOf(P: number[], N: number[], I: number[]) {
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3));
   g.setAttribute("normal", new THREE.Float32BufferAttribute(N, 3));

@@ -18,7 +18,8 @@ import { pyDumps } from "./cut/pyjson.ts";
 import { question, siteFacts } from "./sheet-info.ts";
 import { ProposalView, PRO_TILES } from "./proposal/view.ts";
 import { decodeLink, encodeLink } from "./proposal/link.ts";
-import { CHIP_EN, GROUPS, UI, tf } from "./ui/chu.ts";
+import { CHIP_EN, GROUPS, UI, tf, dw, df } from "./ui/chu.ts";
+import type { DiagramView } from "./diagram/view.ts";
 
 type Style = "paper" | "dark";
 type Lang = "vi" | "en";
@@ -253,7 +254,7 @@ function drawFacts() {
   $("facts").innerHTML = siteFacts(state.site, state.lang).map((f) => `<div><b>${esc(f.v)}</b><span>${esc(f.k)}</span></div>`).join("");
 }
 function drawIndex() {
-  const cur = mode === "dx" ? "" : state.tile, q = fold(filt.trim());
+  const cur = mode !== "ht" ? "" : state.tile, q = fold(filt.trim());
   let h = `<div class="lab sec">${W("sec_an")}</div>`;
   for (const [ic, nm, rows] of GROUPS) {
     const tiles = rows.filter((r) => DATA.includes(r[0] as TileId) && (!q || fold(`${r[1]} ${r[2]} ${nm[0]} ${nm[1]}`).includes(q)));
@@ -270,24 +271,25 @@ function drawIndex() {
       `<div class="sub"${open ? "" : " hidden"}>${tiles.map((r) => `<button class="ix ${r[0] === cur ? "on" : ""}" data-t="${r[0]}">${esc(r[en() ? 2 : 1])}</button>`).join("")}</div>`;
   }
   h += `<div class="lab sec">${W("sec_de")}</div><div id="mode">` +
-    `<button class="ni" disabled title="${W("soon")}" data-tip="${W("diagram")}"><span class="ic">⧉</span><span class="tx">${W("diagram")}</span><span class="new">${W("new")}</span></button>` +
+    `<button class="ni ${mode === "dg" ? "on" : ""}" data-m="dg" data-tip="${W("diagram")}"><span class="ic">⧉</span><span class="tx">${W("diagram")}</span>${mode === "dg" ? "" : `<span class="new">${W("new")}</span>`}</button>` +
     `<button class="ni ${mode === "dx" ? "on" : ""}" data-m="dx" data-tip="${W("massing")}"><span class="ic">▲</span><span class="tx">${W("massing")}</span></button></div>`;
   const nav = $("idx");
   nav.innerHTML = h;
   nav.querySelectorAll<HTMLButtonElement>("[data-t]").forEach((b) => b.addEventListener("click", () => {
-    if (mode === "dx") setMode("ht");
+    if (mode !== "ht") setMode("ht");
     go(b.dataset.t as TileId);
   }));
   nav.querySelectorAll<HTMLButtonElement>("[data-g]").forEach((b) => b.addEventListener("click", () => {
     const g = b.dataset.g!;
     if ($("sb").classList.contains("mini")) { // collapsed: the group icon opens its first sheet
-      if (mode === "dx") setMode("ht");
+      if (mode !== "ht") setMode("ht");
       return go(GROUPS.find((x) => x[1][0] === g)![2][0][0] as TileId);
     }
     openG = openG === g ? "" : g;
     drawIndex();
   }));
   nav.querySelector<HTMLButtonElement>('[data-m="dx"]')!.addEventListener("click", () => state.site && setMode(mode === "dx" ? "ht" : "dx"));
+  nav.querySelector<HTMLButtonElement>('[data-m="dg"]')!.addEventListener("click", () => state.site && setMode(mode === "dg" ? "ht" : "dg"));
 }
 const DLAB_EN: Record<string, string> = { "03-21": "21 Mar", "06-21": "21 Jun", "09-23": "23 Sep", "12-21": "21 Dec" };
 /** The tile's description (approved word table); the sun sheet names the date it is drawn for. */
@@ -335,7 +337,7 @@ function infoHTML(id: TileId) {
   return `<div class="lab">${esc(row ? row.g[1][en() ? 1 : 0] : "")} · ${i + 1}/${DATA.length}</div>
     <h2>${esc(descOf(id))}</h2>${date}
     ${opts ? `<div class="lab">${W("on_sheet")}</div>${opts}` : ""}
-    <div class="act"><button data-a="layer" disabled title="${W("soon")}">${W("add_layer")}</button><button class="p" data-a="mass">${W("test_mass")}</button></div>`;
+    <div class="act"><button data-a="layer"${dv?.has(id) ? ` class="in" title="${dw("in_dg", en())}"` : ""}>${dv?.has(id) ? "✓ " : ""}${W("add_layer")}</button><button class="p" data-a="mass">${W("test_mass")}</button></div>`;
 }
 // floors on the core convention (FLOOR_M 3.3): ≥ th → smallest n with n × 3.3 ≥ th · < th → largest n with n × 3.3 < th
 const flLabel = (id: TileId, v: number) => (id === "highrise" ? F("fl_hi", { v, n: Math.ceil(v / 3.3 - 1e-9) }) : F("fl_lo", { v, n: Math.ceil(v / 3.3 - 1e-9) - 1 }));
@@ -348,6 +350,7 @@ function wireInfo(root: HTMLElement) {
     if (a === "big") openLb();
     if (a === "prev" || a === "next") step(a === "next" ? 1 : -1);
     if (a === "mass") setMode("dx");
+    if (a === "layer") addLayer(id);
   }));
   const rng = root.querySelector<HTMLInputElement>("input[data-p]");
   if (rng) {
@@ -414,6 +417,7 @@ document.addEventListener("keydown", (e) => {
   if (!$("lbx").hidden && e.key === "Escape") return closeLb();
   if (typing || !state.site || document.body.dataset.st !== "kq") return;
   if (mode === "dx") return pv?.onKey(e);
+  if (mode === "dg") return;
   if (e.key === "ArrowRight") step(1);
   if (e.key === "ArrowLeft") step(-1);
 });
@@ -450,6 +454,7 @@ function setting(k: "style" | "lang", v: string, remember = true) {
   if (k === "lang" && state.site) drawFacts();
   if (state.site) (DATA.forEach(thumb), drawHero(), drawIndex(), ($<HTMLImageElement>("mini").src = thumbs.get("buildings") ?? ""), !$("lbx").hidden && drawLb());
   if (pv) k === "style" ? pv.setStyle() : pv.setLang();
+  if (dv) k === "style" ? dv.setStyle() : dv.setLang();
 }
 $("sw-dark").addEventListener("click", () => setting("style", state.style === "dark" ? "paper" : "dark"));
 document.querySelectorAll<HTMLButtonElement>('[data-k="lang"] button').forEach((b) => b.addEventListener("click", () => setting("lang", b.dataset.v!)));
@@ -497,7 +502,7 @@ $("go").addEventListener("click", async () => {
   const { lat, lon, name } = state.point, r = state.r;
   setHint(() => F("cutting", { r, p: ll(lat, lon) }));
   // workbench appears at once: empty sheet in the middle, progress in the panel
-  const wasDx = mode === "dx";
+  const wasDx = mode === "dx", wasDg = mode === "dg";
   setMode("ht");
   setSt("cat");
   $("sheet").className = "sheet ske"; $("sheet").innerHTML = "";
@@ -518,6 +523,7 @@ $("go").addEventListener("click", async () => {
     const { site, stats } = await cutSite(src, geos, { id, lat, lon, r, name: name ?? pointName(lat, lon) });
     state.site = site; state.params = {}; cache.clear();
     pv?.dispose(); pv = null; $("pro").innerHTML = "";
+    dv?.dispose(); dv = null; xExtra.delete("diagram");
     prog(2, "", t0); await frame();
     drawFacts();
     $("s-ll").title = `${lat.toFixed(4)} N · ${lon.toFixed(4)} E`;
@@ -540,6 +546,7 @@ $("go").addEventListener("click", async () => {
     setSt("kq");
     setHint();
     if (wasDx) setMode("dx");
+    if (wasDg) setMode("dg");
   } catch (e: any) {
     console.error(e);
     setSt(state.site ? "kq" : "chon");
@@ -610,6 +617,7 @@ function xFiles(): string[] {
   const n = xSel.size, f = xFmt.toUpperCase(), out: string[] = [];
   if (n) out.push(F("x_n", { n, f, s: W(state.style === "dark" ? "x_dark" : "x_paper"), l: state.lang.toUpperCase() }));
   if (n && withProposal()) out.push(F("x_pro", { n: PRO_TILES.length + 1 }));
+  if (xExtra.has("diagram") && dv) out.push(df("x_dg", en(), { n: dv.keys.length, f: xFmt.toUpperCase() }));
   if (xExtra.has("3dm")) out.push(`${state.site?.id ?? "site"}.3dm`);
   if (xExtra.has("json")) out.push(`${state.site?.id ?? "site"}.site-context.json`);
   return out;
@@ -668,6 +676,7 @@ $("x-go").addEventListener("click", async () => {
       const svg = pv!.svgOf(id);
       files.push({ name: `${pv!.p.id}/${state.site.id}__${pv!.p.id}__${id}__${state.style}__${state.lang}.${xFmt}`, data: xFmt === "svg" ? svg : await pngOf(svg) });
     }
+    if (xExtra.has("diagram") && dv?.s3) files.push({ name: dv.fname(xFmt), data: xFmt === "svg" ? dv.svg() : await dv.png() });
     const P = mode === "dx" && pv?.p.masses.length ? pv.doc() : undefined;
     if (xExtra.has("3dm")) files.push({ name: `${state.site.id}${P ? `__${pv!.p.id}` : ""}.3dm`, data: await make3dm(P) });
     if (xExtra.has("json")) files.push({ name: `${state.site.id}.site-context.json`, data: pyDumps(state.site) });
@@ -692,12 +701,15 @@ $("x-go").addEventListener("click", async () => {
 });
 
 // ---------- Proposal mode (B6; sidebar "Khối đề xuất"): Hiện trạng / Đề xuất ----------
-let mode: "ht" | "dx" = "ht";
+let mode: "ht" | "dx" | "dg" = "ht";
 let pv: ProposalView | null = null;
-function setMode(m: "ht" | "dx") {
+let dv: DiagramView | null = null;
+function setMode(m: "ht" | "dx" | "dg") {
   mode = m;
   document.body.dataset.mode = m;
   $("pro").hidden = m !== "dx";
+  $("dg").hidden = m !== "dg";
+  if (m === "dg" && state.site) openDiagram().then((v) => v.proposalChanged());
   if (state.site) drawIndex();
   if (m === "dx" && state.site && !pv) {
     pv = new ProposalView($("pro"), {
@@ -706,6 +718,27 @@ function setMode(m: "ht" | "dx") {
     });
     if (pendingP) { pv.load(pendingP); pendingP = null; }
   }
+}
+// ---------- Exploded diagram (B10 session 6; sidebar "Diagram tách lớp"; "Thêm lớp" on a sheet) ----------
+const lockedP = () => (pv && pv.step === "chot" && pv.p.masses.length ? pv.doc() : null);
+async function openDiagram(): Promise<DiagramView> {
+  if (dv) return dv;
+  const { DiagramView } = await import("./diagram/view.ts");
+  dv ??= new DiagramView($("dg"), {
+    site: state.site, style: () => state.style, lang: () => state.lang, params: (id) => pOf(id), proposal: lockedP,
+    siteName: () => siteName(state.point?.name), save, say,
+    inSet: () => xExtra.has("diagram"),
+    toggleSet: () => { const on = !xExtra.has("diagram"); on ? xExtra.add("diagram") : xExtra.delete("diagram"); say(on ? df("set_on", en(), { f: xFmt.toUpperCase() }) : df("set_off", en())); },
+  });
+  return dv;
+}
+/** "Thêm lớp" on a sheet: the sheet joins the diagram (on top); a second click opens the diagram. */
+async function addLayer(id: TileId) {
+  if (dv?.has(id)) return setMode("dg");
+  const v = await openDiagram();
+  const n = v.add(id);
+  say(df("added", en(), { n: TILE_INFO[id].name[state.lang], k: n }));
+  drawHero();
 }
 // a shared link (?p=…) opens the same site + Proposal: pick, cut, then Proposal mode
 let pendingP: any = null;
@@ -723,7 +756,7 @@ if (params.get("p")) {
 
 // dev hook for automated checks: window.__iandm.pick(lon, lat, r, name?) then click "go"
 (window as any).__iandm = {
-  make3dm, json: () => pyDumps(state.site), state, go, svgOf, pv: () => pv, setMode, dataTiles: DATA,
+  make3dm, json: () => pyDumps(state.site), state, go, svgOf, pv: () => pv, dv: () => dv, setMode, dataTiles: DATA,
   pick: (lon: number, lat: number, r?: number, name?: string) => {
     if (r) (rIn.value = String(r)), (state.r = r), ($("rv").textContent = `${r} m`);
     pick(lon, lat, name ? { vi: name, en: name } : undefined);

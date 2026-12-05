@@ -215,24 +215,9 @@ body.sb-mini { --sbw: 64px; }
 .prog .t { font: 12px var(--mono); color: var(--gl-mut); }
 body[data-st="cat"] #prog + #info h2 { margin-bottom: 16px; }
 
-/* ---------- Proposal mode (B6 editor, restyled in phase 5): solid workspace beside the sidebar ---------- */
-.pro { position: fixed; z-index: 6; left: calc(2 * var(--m) + var(--sbw)); right: var(--m); top: var(--m); bottom: var(--m); overflow: auto;
-  background: var(--bg); color: var(--ink); border-radius: var(--r1); box-shadow: var(--sh); --wrap: calc(100% - 48px); font-family: "IBM Plex Sans", var(--sans); }
-.pro .wrap { width: var(--wrap); margin: 0 auto; }
+/* ---------- Proposal mode (B10 session 5): full-bleed 3D / plan under glass controls (app/proposal/proposal.css) ---------- */
+.pro { position: fixed; inset: 0; z-index: 1; color: var(--gl-ink); }
 body[data-mode="dx"] .zone, body[data-mode="dx"] .info { display: none; }
-.pro .sg { display: inline-flex; border: 1px solid var(--rule2); border-radius: 6px; overflow: hidden; background: var(--card); flex: none; }
-.pro .sg button { padding: 5px 11px; font-size: 13px; color: var(--muted); white-space: nowrap; }
-.pro .sg button.on { background: var(--ink); color: var(--ink-on); }
-.pro .btn { border-radius: 6px; padding: 8px 14px; font-weight: 600; white-space: nowrap; display: inline-flex; gap: 6px; align-items: center; font-size: 13px; }
-.pro .btn.ink { background: var(--ink); color: var(--ink-on); }
-.pro .btn.line { border: 1px solid var(--rule2); background: var(--card); }
-.pro .btn:disabled { opacity: .5; }
-.pro .mut { color: var(--muted); }
-.pro .kv { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-.pro .kv div { padding: 14px 0; min-width: 0; }
-.pro .kv div + div { padding-left: 16px; border-left: 1px solid var(--line); }
-.pro .kv b { display: block; font: 500 22px var(--mono); letter-spacing: -.02em; white-space: nowrap; }
-.pro .kv span { font-size: 12px; color: var(--muted); }
 
 /* ---------- lightbox ---------- */
 .lbx { position: fixed; inset: 0; background: rgb(11, 11, 12); z-index: 50; display: grid; grid-template-columns: minmax(0, 1fr) 400px; grid-template-rows: minmax(0, 1fr) 84px; color: #e8e8e6;
@@ -259,5 +244,3 @@ body[data-mode="dx"] .zone, body[data-mode="dx"] .info { display: none; }
 }
 .sb.mini .ni.has { background: var(--gl-on); }
 .sb.mini .ni.has .ic { color: var(--acc-ink); }
-.pro .pe-body { grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; padding: 18px 0 24px; }
-.pro .pe-map { height: calc(100vh - 2 * var(--m) - 54px - 42px); min-height: 520px; }

@@ -1,4 +1,4 @@
-// M10 Proposal editor (B6, Q28–Q29) — 2D plan in SVG, no map library. The Proposal document is the only state; the editor
+// M10 Proposal editor (B6, Q28–Q29; B10 one toolset shared with the 3D view) — 2D plan in SVG, no map library. The Proposal document is the only state; the editor
 // draws it over a simple base (existing buildings one grey, roads white, green / water light) and edits it in place.
 // Geometry lives in one group in site metres (transform = pan / zoom, non-scaling strokes); handles and text are drawn in
 // screen pixels on top. "phac" = sketch (no calculation) · "chot" = locked map with shadows at one clock time
@@ -6,7 +6,7 @@
 import { hiddenIds, massRing, prismsOf, roofShadows, shadowPolys, type Prism } from "../core/proposal.ts";
 
 type Pt = [number, number];
-export type Tool = "sel" | "ranh" | "box" | "poly" | "del";
+export type Tool = "sel" | "ranh" | "box" | "poly" | "h" | "del";
 export type View = "phac" | "chot" | "so";
 export type Pal = Record<"bg" | "bld" | "bld2" | "road" | "green" | "water" | "ink" | "mut" | "acc" | "shadow" | "edge" | "lost" | "hbg", string>;
 export const PAL: Record<"paper" | "dark", Pal> = {
@@ -33,9 +33,9 @@ export function ringCentroid(r: Pt[]): Pt {
 const close = (pts: Pt[]): Pt[] => [...pts, [pts[0][0], pts[0][1]]];
 
 /** New, empty Proposal on a site (state sketch, 3,3 m per floor — the app's floor convention). */
-export function newProposal(site: any): any {
+export function newProposal(site: any, name = "Đề xuất 1"): any {
   return {
-    kind: "proposal", schema_version: "1.0.0", id: "de-xuat-1", name: "Đề xuất 1", site_context: site.id, anchor: site.anchor,
+    kind: "proposal", schema_version: "1.0.0", id: "de-xuat-1", name, site_context: site.id, anchor: site.anchor,
     state: "sketch", confidence: "U", author: { kind: "user" }, boundary: null, hide_existing_inside: true, floor_height_m: 3.3, masses: [],
   };
 }
@@ -49,9 +49,18 @@ type Drag =
   | { k: "vtx"; id: string; i: number }
   | { k: "bvtx"; i: number }
   | { k: "boxDraw"; a: Pt; b: Pt; sx: number; sy: number }
-  | { k: "click"; sx: number; sy: number; moved: boolean; cx: number; cy: number };
+  | { k: "click"; sx: number; sy: number; moved: boolean; cx: number; cy: number }
+  | { k: "height"; id: string; sy: number; f0: number; h0: number };
 
-export type EditorOpts = { style: "paper" | "dark"; onChange: (what: "geom" | "sel" | "tool" | "view") => void };
+export type EditorOpts = {
+  style: "paper" | "dark"; onChange: (what: "geom" | "sel" | "tool" | "view" | "draft") => void;
+  /** floors suffix on the plan ("T" / "F") and the label of a new mass ("Khối" / "Mass") */
+  words: () => { fl: string; mass: string };
+  /** room kept free by floating panels, px [left, top, right, bottom]: fit centres in the rest, scale bar sits inside */
+  pad: () => [number, number, number, number];
+  /** the plan sits in the small corner view: frame the boundary + masses tight (as sketch 2c), no 250 m floor */
+  tight?: () => boolean;
+};
 
 export class Editor {
   p: any; site: any; tool: Tool = "sel"; sel: string | null = null; view: View = "phac";
@@ -86,19 +95,23 @@ export class Editor {
   }
 
   // ---------- coordinates ----------
-  toM(sx: number, sy: number): Pt { return [this.cx + (sx - this.W / 2) / this.k, this.cy - (sy - this.H / 2) / this.k]; }
-  toS(p: Pt): Pt { return [this.W / 2 + (p[0] - this.cx) * this.k, this.H / 2 - (p[1] - this.cy) * this.k]; }
+  // the view centre is the middle of the free area (outside the floating panels)
+  private get ox() { const [l, , r] = this.o.pad(); return l + (this.W - l - r) / 2; }
+  private get oy() { const [, t, , b] = this.o.pad(); return t + (this.H - t - b) / 2; }
+  toM(sx: number, sy: number): Pt { return [this.cx + (sx - this.ox) / this.k, this.cy - (sy - this.oy) / this.k]; }
+  toS(p: Pt): Pt { return [this.ox + (p[0] - this.cx) * this.k, this.oy - (p[1] - this.cy) * this.k]; }
   private ev(e: PointerEvent | WheelEvent | MouseEvent): [number, number] { const b = this.svg.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; }
   private resize() { const b = this.host.getBoundingClientRect(); if (b.width && b.height) { this.W = b.width; this.H = b.height; this.req(); } }
   /** Frame the boundary + masses (or 250 m around the site centre). */
   fit() {
     const pts: Pt[] = [...(this.p.boundary?.coordinates[0] ?? []), ...this.p.masses.flatMap((m: any) => massRing(m))];
-    if (pts.length < 2) { this.cx = 0; this.cy = 0; this.k = Math.min(this.W, this.H) / 250; this.req(); return; }
+    const [l, t, r, b] = this.o.pad(), w = Math.max(80, this.W - l - r), h = Math.max(80, this.H - t - b);
+    if (pts.length < 2) { this.cx = 0; this.cy = 0; this.k = Math.min(w, h) / 250; this.req(); return; }
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (const [x, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
     this.cx = (x0 + x1) / 2; this.cy = (y0 + y1) / 2;
-    const span = Math.max(x1 - x0, y1 - y0, 60) * 2.6;
-    this.k = Math.min(this.W, this.H) / Math.max(span, 250);
+    const tight = this.o.tight?.() ?? false, span = Math.max(x1 - x0, y1 - y0, 60) * (tight ? 1.7 : 2.6);
+    this.k = Math.min(w, h) / Math.max(span, tight ? 100 : 250);
     this.req();
   }
 
@@ -156,7 +169,7 @@ export class Editor {
   addBox(at?: Pt, len = 30, wid = 20, rotDeg?: number) {
     const c = at ?? (this.p.boundary ? ringCentroid(this.p.boundary.coordinates[0]) : [this.cx, this.cy] as Pt);
     const id = this.nextId();
-    this.p.masses.push({ id, label: `Khối ${id.slice(1)}`, shape: "box", position: [r1(c[0]), r1(c[1])], rotation_deg: rotDeg ?? this.plotAngle(), length_m: r1(len), width_m: r1(wid), floors: DEFAULT_FLOORS });
+    this.p.masses.push({ id, label: `${this.o.words().mass} ${id.slice(1)}`, shape: "box", position: [r1(c[0]), r1(c[1])], rotation_deg: rotDeg ?? this.plotAngle(), length_m: r1(len), width_m: r1(wid), floors: DEFAULT_FLOORS });
     this.tool = "sel"; this.svg.dataset.tool = "sel"; this.sel = id;
     this.changed(); this.o.onChange("sel"); this.o.onChange("tool");
   }
@@ -165,7 +178,7 @@ export class Editor {
     const id = this.nextId(), pos: Pt = [r1(c[0]), r1(c[1])];
     let loc = ring.map(([x, y]) => [r2(x - pos[0]), r2(y - pos[1])] as Pt);
     if (signed(loc) < 0) loc = loc.reverse();
-    this.p.masses.push({ id, label: `Khối ${id.slice(1)}`, shape: "polygon", position: pos, rotation_deg: 0, footprint: { type: "Polygon", coordinates: [loc] }, floors: DEFAULT_FLOORS });
+    this.p.masses.push({ id, label: `${this.o.words().mass} ${id.slice(1)}`, shape: "polygon", position: pos, rotation_deg: 0, footprint: { type: "Polygon", coordinates: [loc] }, floors: DEFAULT_FLOORS });
     this.tool = "sel"; this.svg.dataset.tool = "sel"; this.sel = id;
     this.changed(); this.o.onChange("sel"); this.o.onChange("tool");
   }
@@ -243,6 +256,10 @@ export class Editor {
       return;
     }
     if (this.tool === "del") { if (mEl) this.remove(mEl.dataset.m!); else if (bEl) this.remove("@ranh"); return; }
+    if (this.tool === "h") {
+      if (mEl) { this.heightDrag(mEl.dataset.m!, sy); return; }
+      this.drag = { k: "pan", sx, sy, cx: this.cx, cy: this.cy, moved: false }; return;
+    }
     if (this.tool === "box") { this.drag = { k: "boxDraw", a: at, b: at, sx, sy }; return; }
     // ranh / poly: a click adds a point, a drag pans
     this.drag = { k: "click", sx, sy, moved: false, cx: this.cx, cy: this.cy };
@@ -295,6 +312,7 @@ export class Editor {
         break;
       }
       case "boxDraw": d.b = at; this.req(); return;
+      case "height": this.heightTo(d, sy); break;
     }
     this.changed();
     this.lastDragT0 = t0;
@@ -319,6 +337,52 @@ export class Editor {
     if (d.k === "bvtx" || d.k === "vtx") this.cleanRings();
     if (d.k !== "pan" && d.k !== "click") this.o.onChange("geom");
   }
+  // ---------- height tool (2D and 3D): drag up / down, one floor per 8 px ----------
+  private heightDrag(id: string, sy: number) {
+    if (this.sel !== id) this.select(id);
+    const m = this.mass, fh = this.p.floor_height_m;
+    this.drag = { k: "height", id, sy, f0: m.floors ?? 0, h0: m.height_m ?? m.floors * fh };
+  }
+  private heightTo(d: { id: string; sy: number; f0: number; h0: number }, sy: number) {
+    const m = this.p.masses.find((x: any) => x.id === d.id), n = Math.round((d.sy - sy) / 8);
+    if (m.floors != null) m.floors = Math.min(200, Math.max(1, d.f0 + n));
+    else m.height_m = Math.min(700, Math.max(0.5, r1(d.h0 + n * this.p.floor_height_m)));
+  }
+  // ---------- the same tools from the 3D view (ground point in site metres, mass under the pointer) ----------
+  get draftLen() { return this.draft.length; }
+  /** Draft polyline incl. the point under the pointer (3D draws it too). */
+  draftPts(): Pt[] { return this.draft.length ? [...this.draft, ...(this.hover ? [this.hover] : [])] : []; }
+  extHover(at: Pt | null) { this.hover = at; this.req(); }
+  /** Pointer down in 3D. True = the editor takes this drag (the view must not orbit). */
+  extDown(at: Pt | null, id: string | null, sy: number): boolean {
+    this.maxDragMs = 0;
+    if (this.view !== "phac") return false;
+    if (this.tool === "sel" && id && at) { if (this.sel !== id) this.select(id); this.drag = { k: "move", id, at, p0: [...this.mass.position] as Pt }; return true; }
+    if (this.tool === "h" && id) { this.heightDrag(id, sy); return true; }
+    return false;
+  }
+  extMove(at: Pt | null, sy: number, _shift: boolean) {
+    const d = this.drag;
+    if (!d) return;
+    const t0 = performance.now();
+    if (d.k === "move" && at) { const m = this.p.masses.find((x: any) => x.id === d.id); m.position = [r1(d.p0[0] + at[0] - d.at[0]), r1(d.p0[1] + at[1] - d.at[1])]; }
+    else if (d.k === "height") this.heightTo(d, sy);
+    else return;
+    this.changed(); this.lastDragT0 = t0;
+  }
+  /** Pointer up in 3D: a click (not a drag) runs the tool at that ground point / mass. */
+  extUp(at: Pt | null, id: string | null, moved: boolean, took: boolean) {
+    if (took) { this.drag = null; this.o.onChange("geom"); return; }
+    if (moved || this.view !== "phac") return;
+    if (this.tool === "sel") { this.select(id); return; }
+    if (this.tool === "del") { if (id) this.remove(id); return; }
+    if (this.tool === "h") return;
+    if (!at) return;
+    if (this.tool === "box") { this.addBox(at); return; }
+    // ranh / poly: add a point, or close on the first one (within 2 % of the view in metres)
+    if (this.draft.length >= 3) { const f = this.draft[0]; if (Math.hypot(f[0] - at[0], f[1] - at[1]) < 4) return this.finishDraft(); }
+    this.draft.push([r1(at[0]), r1(at[1])]); this.hover = at; this.req();
+  }
   /** Drop repeated vertices after a vertex drag (a vertex dropped on its neighbour removes it). */
   private cleanRings() {
     const clean = (r: Pt[]) => { const o: Pt[] = []; for (const p of r.slice(0, -1)) if (!o.length || Math.hypot(p[0] - o[o.length - 1][0], p[1] - o[o.length - 1][1]) > 0.3) o.push(p); if (o.length > 2 && Math.hypot(o[0][0] - o[o.length - 1][0], o[0][1] - o[o.length - 1][1]) <= 0.3) o.pop(); return o.length >= 3 ? close(o) : null; };
@@ -338,7 +402,7 @@ export class Editor {
     e.preventDefault();
     const [sx, sy] = this.ev(e), at = this.toM(sx, sy);
     const k = Math.min(25, Math.max(0.4, this.k * Math.exp(-e.deltaY * 0.0015)));
-    this.k = k; this.cx = at[0] - (sx - this.W / 2) / k; this.cy = at[1] + (sy - this.H / 2) / k;
+    this.k = k; this.cx = at[0] - (sx - this.ox) / k; this.cy = at[1] + (sy - this.oy) / k;
     this.req();
   }
   zoom(f: number) { this.k = Math.min(25, Math.max(0.4, this.k * f)); this.req(); }
@@ -347,7 +411,7 @@ export class Editor {
   req() { if (!this.raf) this.raf = requestAnimationFrame(() => { this.raf = 0; this.draw(); }); }
   private draw() {
     const t0 = performance.now(), P = this.pal, k = this.k;
-    this.gm.setAttribute("transform", `matrix(${k},0,0,${-k},${this.W / 2 - this.cx * k},${this.H / 2 + this.cy * k})`);
+    this.gm.setAttribute("transform", `matrix(${k},0,0,${-k},${this.ox - this.cx * k},${this.oy + this.cy * k})`);
     const pat = this.svg.querySelector("#pe-hatch")!, w = 5 / k;
     pat.setAttribute("width", String(w)); pat.setAttribute("height", String(w)); pat.setAttribute("patternTransform", "rotate(45)");
     const pr = pat.querySelector("rect")!, pl = pat.querySelector("line")!;
@@ -385,9 +449,13 @@ export class Editor {
     // screen layer: handles, dimensions, labels, draft
     this.gs.innerHTML = this.screenLayer(ms);
     this.lastMs = performance.now() - t0;
-    if (this.drag && this.drag.k !== "pan") this.maxDragMs = Math.max(this.maxDragMs, performance.now() - (this.lastDragT0 || t0));
     if (this.emitGeom) { this.emitGeom = false; this.o.onChange("geom"); }
+    const dk = `${this.draft.length}|${this.hover}`;
+    if (dk !== this.draftKey) { this.draftKey = dk; this.o.onChange("draft"); }
+    // C1: from the pointer move to plan + numbers + 3D drawn
+    if (this.drag && this.drag.k !== "pan" && this.drag.k !== "click") this.maxDragMs = Math.max(this.maxDragMs, performance.now() - (this.lastDragT0 || t0));
   }
+  private draftKey = "";
   private hOf = (m: any) => m.height_m ?? (m.floors ?? 1) * this.p.floor_height_m;
   private massOnMass = "";
   /** Shadows in the locked views: ground + lower roofs (chot), or only the difference (so). Prisms near the view only. */
@@ -447,8 +515,8 @@ export class Editor {
     for (const { m, ring } of ms) {
       const c = S(ringCentroid(ring));
       const fl = m.floors ?? Math.max(1, Math.round(m.height_m / this.p.floor_height_m));
-      if (this.view === "chot") o += `<text x="${n(c[0])}" y="${n(c[1] + 4)}" text-anchor="middle" font-size="12" font-weight="600" fill="#fff" font-family="IBM Plex Sans,Segoe UI,sans-serif" style="paint-order:stroke" stroke="${P.acc}" stroke-width="3" pointer-events="none">${fl}T</text>`;
-      else if (this.view === "phac" && m.id !== this.sel && this.k > 1.2) o += `<text x="${n(c[0])}" y="${n(c[1] + 4)}" text-anchor="middle" font-size="10.5" fill="${P.ink}" ${font} pointer-events="none" opacity=".75">${fl}T</text>`;
+      if (this.view === "chot") o += `<text x="${n(c[0])}" y="${n(c[1] + 4)}" text-anchor="middle" font-size="12" font-weight="600" fill="#fff" font-family="IBM Plex Sans,Segoe UI,sans-serif" style="paint-order:stroke" stroke="${P.acc}" stroke-width="3" pointer-events="none">${fl}${this.o.words().fl}</text>`;
+      else if (this.view === "phac" && m.id !== this.sel && this.k > 1.2) o += `<text x="${n(c[0])}" y="${n(c[1] + 4)}" text-anchor="middle" font-size="10.5" fill="${P.ink}" ${font} pointer-events="none" opacity=".75">${fl}${this.o.words().fl}</text>`;
     }
     if (edit && this.tool === "sel") {
       const m = this.mass;
@@ -486,10 +554,11 @@ export class Editor {
       this.draft.forEach((p, i) => { const [x, y] = S(p); o += `<circle cx="${n(x)}" cy="${n(y)}" r="${i === 0 ? 6 : 3.5}" fill="${i === 0 ? P.bg : P.acc}" stroke="${P.acc}" stroke-width="1.5"/>`; });
     }
     // scale bar + north (grid north = up)
-    const m50 = 50 * this.k, sb = m50 > 160 ? 10 : m50 < 40 ? 100 : 50, L = sb * this.k;
-    o += `<g transform="translate(${n(this.W - 64 - 2 * L)},22)" pointer-events="none"><rect width="${n(L)}" height="5" fill="${P.ink}"/><rect x="${n(L)}" width="${n(L)}" height="5" fill="none" stroke="${P.ink}"/>
+    const [pl, , pr, pb] = this.o.pad(), bx = this.W - pr - 16, by = this.H - pb - 16, room = (this.W - pl - pr) * 0.36;
+    const sb = [200, 100, 50, 20, 10].find((x) => 2 * x * this.k <= room) ?? 10, L = sb * this.k;
+    o += `<g transform="translate(${n(bx - 48 - 2 * L)},${n(by - 18)})" pointer-events="none"><rect width="${n(L)}" height="5" fill="${P.ink}"/><rect x="${n(L)}" width="${n(L)}" height="5" fill="none" stroke="${P.ink}"/>
       <text y="19" font-size="11" fill="${P.mut}" ${font}>0</text><text x="${n(L - 6)}" y="19" font-size="11" fill="${P.mut}" ${font}>${sb}</text><text x="${n(2 * L - 14)}" y="19" font-size="11" fill="${P.mut}" ${font}>${2 * sb} m</text></g>`;
-    o += `<g transform="translate(${n(this.W - 30)},34)" pointer-events="none"><path d="M0,-14 L7,8 L0,3 L-7,8Z" fill="${P.ink}"/><text y="24" font-size="10" text-anchor="middle" fill="${P.mut}" ${font}>N</text></g>`;
+    o += `<g transform="translate(${n(bx - 14)},${n(by - 22)})" pointer-events="none"><path d="M0,-14 L7,8 L0,3 L-7,8Z" fill="${P.ink}"/><text y="24" font-size="10" text-anchor="middle" fill="${P.mut}" ${font}>N</text></g>`;
     return o;
   }
 }

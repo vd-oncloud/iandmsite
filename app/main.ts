@@ -517,7 +517,7 @@ $("go").addEventListener("click", async () => {
     const id = siteIdOf(lat, lon, r);
     const { site, stats } = await cutSite(src, geos, { id, lat, lon, r, name: name ?? pointName(lat, lon) });
     state.site = site; state.params = {}; cache.clear();
-    pv = null; $("pro").innerHTML = "";
+    pv?.dispose(); pv = null; $("pro").innerHTML = "";
     prog(2, "", t0); await frame();
     drawFacts();
     $("s-ll").title = `${lat.toFixed(4)} N · ${lon.toFixed(4)} E`;

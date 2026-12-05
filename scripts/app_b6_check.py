@@ -3,9 +3,11 @@ to Đề xuất, sketch with the mouse (boundary by clicks, box by click, drag, 
 pointer move (C1 ≤ 100 ms), load a Proposal, Chốt khối (4 tiles, each ≤ 5 s), hour slider, So sánh; screenshots of each
 step. Run: py -3.12 scripts/app_b6_check.py <outDir> <lon> <lat> [r] [--style dark] [--proposal file.json] [--chip "Bến Thành"]
 Exits 1 on any page / console error."""
-import sys, json, time
+import os, sys, json, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+
+APP = os.environ.get("IANDM_URL", "http://localhost:5178").rstrip("/") + "/"  # dev server; IANDM_URL for a worktree on another port
 
 args = [a for i, a in enumerate(sys.argv[1:], 1) if not a.startswith("--") and not sys.argv[i - 1].startswith("--")]
 opt = lambda k: sys.argv[sys.argv.index(k) + 1] if k in sys.argv else None
@@ -19,7 +21,7 @@ with sync_playwright() as p:
     pg = br.new_page(viewport=dict(width=1440, height=900), accept_downloads=True, device_scale_factor=1)
     pg.on("pageerror", lambda e: errors.append("pageerror: " + str(e)))
     pg.on("console", lambda m: m.type == "error" and errors.append("console: " + m.text))
-    pg.goto(f"http://localhost:5178/?theme={style}&lang=vi", wait_until="networkidle")
+    pg.goto(f"{APP}?theme={style}&lang=vi", wait_until="networkidle")
     pg.wait_for_function("window.__iandm !== undefined", timeout=30000)
     chip = opt("--chip")
     if chip: pg.click(f'#chips button:has-text("{chip}")')

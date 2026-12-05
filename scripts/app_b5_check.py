@@ -3,9 +3,11 @@ pick a site, cut it (5-stage progress), step through every data tile from the in
 open the lightbox; screenshots of each state (chon · cat · kq · chi-muc · lightbox) + optional dark / phone.
 Run: py -3.12 scripts/app_b5_check.py <outDir> <lon> <lat> [r] [--style paper|dark] [--mb] [--chip "Bến Thành"]
 Prints per tile: click → hero time + SVG size; exits 1 on any page error or console error."""
-import sys, json, time, zipfile, io
+import os, sys, json, time, zipfile, io
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+
+APP = os.environ.get("IANDM_URL", "http://localhost:5178").rstrip("/") + "/"  # dev server; IANDM_URL for a worktree on another port
 
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
 opt = lambda k: sys.argv[sys.argv.index(k) + 1] if k in sys.argv else None
@@ -22,7 +24,7 @@ with sync_playwright() as p:
     pg.on("pageerror", lambda e: errors.append("pageerror: " + str(e)))
     pg.on("console", lambda m: m.type == "error" and errors.append("console: " + m.text))
     # light / dark and language are pinned in the URL (the app otherwise opens as the machine is set)
-    pg.goto(f"http://localhost:5178/?theme={style}&lang=vi", wait_until="networkidle")
+    pg.goto(f"{APP}?theme={style}&lang=vi", wait_until="networkidle")
     pg.wait_for_function("window.__iandm !== undefined", timeout=30000)
     if chip:
         pg.click(f'#chips button:has-text("{chip}")')

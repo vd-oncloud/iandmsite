@@ -5,9 +5,11 @@ Run: py -3.12 scripts/b7_app_tiles.py <outDir> [--link <token>]
   svgOf (the string its Tải SVG button saves) · with --link <token> (a ?p= Proposal link made by scripts/b7_compare.ts):
   the app opens the link, cuts, loads + locks the Proposal; the 5 reacting tiles are saved from the Proposal view.
 Files: <outDir>/<site id>[__<proposal id>]__<tile>__<style>__<lang>.svg + shot_*.png. Exits 1 on any page error."""
-import sys, json
+import os, sys, json
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+
+APP = os.environ.get("IANDM_URL", "http://localhost:5178").rstrip("/") + "/"  # dev server; IANDM_URL for a worktree on another port
 
 out = Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True)
 link = sys.argv[sys.argv.index("--link") + 1] if "--link" in sys.argv else None
@@ -40,7 +42,7 @@ with sync_playwright() as p:
     pg.on("pageerror", lambda e: errors.append("pageerror: " + str(e)))
     pg.on("console", lambda m: m.type == "error" and errors.append("console: " + m.text))
     if link:
-        pg.goto(f"http://localhost:5178/?lang=vi&theme=paper&p={link}", wait_until="networkidle")
+        pg.goto(f"{APP}?lang=vi&theme=paper&p={link}", wait_until="networkidle")
         pg.wait_for_function("window.__iandm !== undefined", timeout=30000)
         wait_cut(pg)
         pg.wait_for_function("window.__iandm.pv() && window.__iandm.pv().step === 'chot' && window.__iandm.pv().res", timeout=120000)
@@ -56,7 +58,7 @@ with sync_playwright() as p:
         pg.screenshot(path=str(out / "shot_app_de-xuat.png"))
         print(f"link: {len(info['res'])} tấm Đề xuất · date {info['date']} hour {info['hour']} cmp {info['cmp']} · author {json.dumps(info['author'])}")
     else:
-        pg.goto("http://localhost:5178/?lang=vi&theme=paper", wait_until="networkidle")
+        pg.goto(f"{APP}?lang=vi&theme=paper", wait_until="networkidle")
         pg.wait_for_function("window.__iandm !== undefined", timeout=30000)
         pg.click('#chips button:has-text("Bến Thành")')
         pg.click("#go"); wait_cut(pg)

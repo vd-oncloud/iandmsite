@@ -10,7 +10,7 @@ export default defineConfig(({ command }) => ({
   root: "app",
   define: { __DEFAULT_PACK__: JSON.stringify(`/packs/vn-hcm/${PACK}`) },
   publicDir: command === "serve" ? "../data" : false,
-  server: { port: 5178, strictPort: true },
+  server: { port: Number(process.env.IANDM_PORT ?? 5178), strictPort: true }, // IANDM_PORT: a second checkout on another port
   build: { outDir: "../out/app", emptyOutDir: true, target: "es2022" },
   // maplibre-gl 6 starts its worker from new URL("./maplibre-gl-worker.mjs", import.meta.url): pre-bundling breaks that URL
   optimizeDeps: { exclude: ["geos-wasm", "rhino3dm", "maplibre-gl"] },

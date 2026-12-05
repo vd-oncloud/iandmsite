@@ -1,5 +1,5 @@
 """B10 interface check, every screen: WCAG text contrast + Vietnamese left over in EN.
-py -3.12 scripts/b10_ui_check.py [out]   (dev server running: npm run dev → :5178)  → <out>/tuong_phan.json, exit 1 on any failure.
+py -3.12 scripts/b10_ui_check.py [out]   (dev server running: npm run dev → :5178, or IANDM_URL)  → <out>/tuong_phan.json, exit 1 on any failure.
 
 Contrast (method of _phac/ux-tinh-gian/mock/tuong_phan.py, UX round 5): screenshot twice, the second time with all
 text transparent, to get the REAL background under each line (glass blur + map behind). Text colour = computed colour;
@@ -8,12 +8,12 @@ text (≥ 24 px, ≥ 18.66 px bold) and pure symbols (WCAG 1.4.11). Tooltips (::
 EN: every visible text node, placeholder, title, aria-label and tooltip is scanned for Vietnamese letters; place names
 (chips, the picked site, search hits) are proper nouns and allowed.
 """
-import io, json, re, sys
+import io, json, os, re, sys
 from pathlib import Path
 from PIL import Image
 from playwright.sync_api import sync_playwright
 
-APP = "http://localhost:5178/"
+APP = os.environ.get("IANDM_URL", "http://localhost:5178").rstrip("/") + "/"  # dev server; IANDM_URL for a worktree on another port
 LON, LAT, R = 106.70070, 10.77400, 400  # Lê Lợi, same site as the UX sketches
 W, H = 1440, 900
 out = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).parent.parent / "out" / "b10")

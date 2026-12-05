@@ -4,13 +4,13 @@ Run: py -3.12 scripts/b8_walk.py <outDir> [--url http://localhost:5178] [--q "le
 Steps: 01 open · 02 point outside the pack · 03 search by name · 04 site chosen · 05 sheets · 06 index · 07 lightbox ·
 08 download menu (+ 3dm / zip / png / json saved as the browser saves them) · 09 Đề xuất sketch · 10 Chốt khối (+ 3dm
 with the Proposal layer) · 11 Dark + EN. Writes walk.json (timings, sizes, numbers shown, page errors). Exits 1 on any page error."""
-import sys, json, time, zipfile
+import os, sys, json, time, zipfile
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 opt = lambda k, d=None: sys.argv[sys.argv.index(k) + 1] if k in sys.argv else d
 out = Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True)
-url = opt("--url", "http://localhost:5178/")
+url = opt("--url", os.environ.get("IANDM_URL", "http://localhost:5178").rstrip("/") + "/")
 q = opt("--q", "le loi")
 errors, rep = [], {"url": url}
 W, H = 1280, 800

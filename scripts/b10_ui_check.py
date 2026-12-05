@@ -35,7 +35,7 @@ def parse(c):
     return v[:3], (v[3] if len(v) > 3 else 1.0)
 
 ROOTS = ".glass, .status, .legal, .hits, .xd, .pro, .lbx .side, .lbx .x, .dg-art"
-ALLOW = "#chips, #s-name, #tag-name, .hits, #q"  # proper nouns (place names)
+ALLOW = "#chips, #s-name, #tag-name, .hits, #q, .dg-ttl .pn"  # proper nouns (place names)
 JS = r"""([roots, allow]) => {
   const out = [], seen = new Set();
   // overlays on top (lightbox, search hits, export dialog): text under them is not seen, so it is not measured

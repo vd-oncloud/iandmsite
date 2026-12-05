@@ -58,6 +58,8 @@ export type EditorOpts = {
   words: () => { fl: string; mass: string };
   /** room kept free by floating panels, px [left, top, right, bottom]: fit centres in the rest, scale bar sits inside */
   pad: () => [number, number, number, number];
+  /** the plan sits in the small corner view: frame the boundary + masses tight (as sketch 2c), no 250 m floor */
+  tight?: () => boolean;
 };
 
 export class Editor {
@@ -108,8 +110,8 @@ export class Editor {
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (const [x, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
     this.cx = (x0 + x1) / 2; this.cy = (y0 + y1) / 2;
-    const span = Math.max(x1 - x0, y1 - y0, 60) * 2.6;
-    this.k = Math.min(w, h) / Math.max(span, 250);
+    const tight = this.o.tight?.() ?? false, span = Math.max(x1 - x0, y1 - y0, 60) * (tight ? 1.7 : 2.6);
+    this.k = Math.min(w, h) / Math.max(span, tight ? 100 : 250);
     this.req();
   }
 

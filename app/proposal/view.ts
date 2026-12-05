@@ -59,6 +59,7 @@ export class ProposalView {
       style: h.style(), onChange: (w) => this.onEd(w),
       words: () => ({ fl: this.en ? "F" : "T", mass: this.w("mass") }),
       pad: () => this.pad2d(),
+      tight: () => this.big === "3d",
     });
     this.$<HTMLInputElement>("pe-file").addEventListener("change", (e) => this.loadGeoJSON((e.target as HTMLInputElement).files?.[0]));
     this.$<HTMLInputElement>("pe-json").addEventListener("change", (e) => this.loadJSON((e.target as HTMLInputElement).files?.[0]));

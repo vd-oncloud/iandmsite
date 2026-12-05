@@ -1,30 +1,11 @@
 // Interface words, VI / EN (approved word table, UX round 5). Phase 2 of B10 moves every app string here.
 // Rule: descriptions are noun phrases (no verbs, no sentences); button labels 1–3 words.
 // GROUPS: [icon, [name VI, name EN], tiles: [core id, name VI, name EN, description VI, description EN][]]
-export const GROUPS: [string, [string, string], [string, string, string, string, string][]][] = [
-  ["◎", ["Tổng quan khu đất", "Site overview"], [["overview", "Tổng quan khu đất", "Site overview", "Vị trí, ranh và bối cảnh", "Location, boundary, context"]]],
-  ["▥", ["Hình khối", "Built form"], [
-    ["buildings", "Hình khối công trình", "Building massing", "Dấu chân và khoảng trống", "Footprints and open space"],
-    ["height", "Tầng cao công trình", "Building height", "Phân bố tầng cao", "Height distribution"],
-    ["highrise", "Công trình cao tầng", "High-rise buildings", "Nhà cao từ 28 m", "Buildings over 28 m"],
-    ["lowrise", "Công trình thấp tầng", "Low-rise buildings", "Nhà thấp dưới 14 m", "Buildings under 14 m"],
-    ["density", "Hệ số sử dụng đất", "Floor area ratio", "Diện tích sàn theo ô phố", "Floor area per block"]]],
-  ["◧", ["Sử dụng đất", "Land use"], [
-    ["use", "Chức năng tầng trệt", "Ground-floor use", "Phân loại theo dữ liệu mở", "Open-data use classes"],
-    ["facilities", "Công trình công cộng", "Public facilities", "Giáo dục, y tế, hành chính", "Education, health, civic"]]],
-  ["❦", ["Hạ tầng và cảnh quan", "Streets and landscape"], [
-    ["green", "Cây xanh và mặt nước", "Green and water", "Hệ thống không gian mở", "Open space system"],
-    ["trees", "Độ che phủ tán cây", "Tree canopy", "Tỷ lệ phủ, ảnh vệ tinh", "Canopy share, satellite imagery"],
-    ["roads", "Mạng lưới đường", "Street network", "Phân cấp giao thông", "Road hierarchy"],
-    ["block", "Ô phố", "City blocks", "Kích thước và hình dạng", "Size and shape"],
-    ["terrain", "Địa hình", "Terrain", "Cao độ nền tự nhiên", "Ground elevation"],
-    ["wind", "Hoa gió", "Wind rose", "Tần suất gió theo hướng", "Wind frequency by direction"]]],
-  ["☀", ["Vi khí hậu và tiếp cận", "Microclimate and access"], [
-    ["sun", "Số giờ nắng", "Sun hours", "Nắng trực tiếp mặt đất, 21/12", "Ground sunlight, 21 Dec"],
-    ["shadow", "Bóng đổ", "Shadows", "Bóng công trình theo giờ", "Building shadows by hour"],
-    ["walking", "Bán kính đi bộ", "Walking radius", "Phạm vi 5, 10, 15 phút", "5, 10, 15-minute reach"]]],
-  ["◔", ["Độ tin cậy dữ liệu", "Data confidence"], [["confidence", "Độ tin cậy dữ liệu", "Data confidence", "Mức tin A–C từng nhà", "A–C rating per building"]]],
-];
+// Names and descriptions come from the core (app/core/names.ts) so the sidebar, the tile and the MCP never differ.
+import { SHEET_GROUPS } from "../core/names.ts";
+const ICONS = ["◎", "▥", "◧", "❦", "☀", "◔"];
+export const GROUPS: [string, [string, string], [string, string, string, string, string][]][] = SHEET_GROUPS.map((g, i) =>
+  [ICONS[i], g.name, g.tiles.map((t) => [t.id, t.name[0], t.name[1], t.desc[0], t.desc[1]])]);
 export const TILE_ROWS = GROUPS.flatMap((g) => g[2]);
 // nhãn giao diện: [VI, EN]
 export const UI: Record<string, [string, string]> = {
@@ -86,9 +67,12 @@ export const UI: Record<string, [string, string]> = {
   hit_landmark: ["địa danh", "landmark"],
   // thanh bên, xuất
   close: ["Đóng", "Close"],
-  dl_zip: ["SVG cả bộ (.zip)", "All sheets, SVG (.zip)"],
-  dl_svg: ["SVG tấm đang xem", "Current sheet, SVG"],
-  dl_png: ["PNG tấm đang xem", "Current sheet, PNG"],
+  // hộp Xuất bộ tấm
+  x_sheets: ["Tấm", "Sheets"], x_all: ["Tất cả", "All"], x_cur: ["Tấm đang xem", "Current sheet"], x_none: ["Bỏ chọn", "None"],
+  x_nodata: ["Không có dữ liệu mở", "No open data"],
+  x_paper: ["giấy", "paper"], x_dark: ["tối", "dark"],
+  x_fmt: ["Định dạng", "Format"], x_extra: ["Mô hình và dữ liệu", "Model and data"],
+  x_once: ["Một lần tải", "One download"], x_empty: ["Chưa chọn gì", "Nothing selected"],
   dl_3dm: ["Model .3dm", "Model .3dm"], dl_3dm_s: ["khối nhà, đường, cây, nước", "buildings, roads, green, water"],
   dl_json: ["Site JSON", "Site JSON"], dl_json_s: ["dữ liệu đã cắt", "cut data"],
   // bảng phải: công tắc tấm
@@ -119,8 +103,12 @@ export const MSG: Record<string, [string, string]> = {
   err_png: ["Lỗi PNG: {e}", "PNG failed: {e}"],
   err_dl: ["Lỗi tải {k}: {e}", "Download failed ({k}): {e}"],
   err_link: ["Link Đề xuất hỏng: {e}", "Broken proposal link: {e}"],
-  zip_n: ["{n} tấm SVG", "{n} SVG sheets"],
-  zip_p: [" (gồm {p} tấm Đề xuất)", " (incl. {p} proposal sheets)"],
+  x_n: ["{n} tấm {f} · {s} · {l}", "{n} {f} sheets · {s} · {l}"],
+  x_pro: ["{n} tấm Đề xuất (khối đã chốt)", "{n} proposal sheets (locked massing)"],
+  x_note: ["Kiểu tấm và chữ trên tấm theo chế độ đang xem. Đổi ở thanh bên: Chế độ tối, Ngôn ngữ.", "Sheet style and language follow the current view; change them in the sidebar (Dark mode, Language)."],
+  x_go_zip: ["Tải 1 file .zip", "Download one .zip"],
+  x_go_one: ["Tải {f}", "Download {f}"],
+  x_done: ["Đã tải {f} · {n} file · {mb} MB · {ms} ms", "Saved {f} · {n} files · {mb} MB · {ms} ms"],
   zip_ht: [" · chỉ Hiện trạng — Chốt khối để kèm tấm Đề xuất", " · existing only; lock the massing to include proposal sheets"],
 };
 /** District chips: place names stay Vietnamese in EN except where a word needs translating. */

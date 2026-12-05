@@ -50,7 +50,7 @@ export function height(c: Ctx): string {
 
   // legend: tiers present (with counts), then no-height, C hatch, green, water — only if on the tile
   const lx = 330, ly = MAP_BOTTOM + 34, cw = 120;
-  const leg = [text(c, lx, ly, t["height.legend"], { mono: true, size: 11, ls: 1.5, muted: true })];
+  const leg = [text(c, lx, ly, t["height.legend"], { size: 11, muted: true })];
   let i = 0;
   for (let k = 1; k <= 5; k++) {
     const nk = groups[k].length;

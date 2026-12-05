@@ -65,9 +65,10 @@ with sync_playwright() as p:
     pg.evaluate("document.querySelector('.idx').scrollIntoView({block:'center'})")
     pg.wait_for_timeout(500)
     pg.screenshot(path=str(out / "4_chi-muc.png"))
-    pg.click("#dl")
+    pg.click("#dl")  # Export set dialog: all sheets, SVG, nothing else → one .zip
+    pg.click('#xuat [data-x="all"]')
     with pg.expect_download() as dl:
-        pg.click('#menu button[data-dl="zip"]')
+        pg.click("#x-go")
     z = dl.value
     data = Path(z.path()).read_bytes()
     with zipfile.ZipFile(io.BytesIO(data)) as zf:

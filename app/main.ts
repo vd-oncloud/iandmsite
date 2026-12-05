@@ -15,7 +15,7 @@ import { urlSource } from "./cut/http.ts";
 import { CHIPS, hitName, indexGazetteer, insideExtent, ll, pointName, roundPoint, searchGazetteer, siteIdOf } from "./cut/pick.ts";
 import type { Geos } from "./cut/geos.ts";
 import { pyDumps } from "./cut/pyjson.ts";
-import { GROUP, question, siteFacts } from "./sheet-info.ts";
+import { question, siteFacts } from "./sheet-info.ts";
 import { ProposalView, PRO_TILES } from "./proposal/view.ts";
 import { decodeLink, encodeLink } from "./proposal/link.ts";
 import { CHIP_EN, GROUPS, UI, tf } from "./ui/chu.ts";
@@ -332,7 +332,7 @@ function infoHTML(id: TileId) {
     date = `<div class="lab">${W("date")}</div><div style="margin-bottom:12px">${Object.entries(DLAB)
       .map(([v, l]) => `<button class="chip${v === cur ? " on" : ""}" data-sw="date" data-v="${jv(v)}">${l}</button>`).join("")}</div>`;
   }
-  return `<div class="lab">${esc(row ? row.g[1][en() ? 1 : 0] : GROUP[id])} · ${i + 1}/${DATA.length}</div>
+  return `<div class="lab">${esc(row ? row.g[1][en() ? 1 : 0] : "")} · ${i + 1}/${DATA.length}</div>
     <h2>${esc(descOf(id))}</h2>${date}
     ${opts ? `<div class="lab">${W("on_sheet")}</div>${opts}` : ""}
     <div class="act"><button data-a="layer" disabled title="${W("soon")}">${W("add_layer")}</button><button class="p" data-a="mass">${W("test_mass")}</button></div>`;
@@ -428,7 +428,7 @@ function paintSettings() {
   document.querySelectorAll<HTMLElement>("[data-u-ph]").forEach((el) => ((el as HTMLInputElement).placeholder = W(el.dataset.uPh!)));
   document.querySelectorAll<HTMLElement>("[data-u-title]").forEach((el) => (el.title = W(el.dataset.uTitle!)));
   document.querySelectorAll<HTMLElement>("[data-u-aria]").forEach((el) => el.setAttribute("aria-label", W(el.dataset.uAria!)));
-  $("dl-n").textContent = `${ALL.length} ${W("tiles")}`;
+  if (!$("xuat").hidden) drawX();
   $("pack").textContent = `${W("pack")} ${man.id} ${man.version}`;
   document.querySelectorAll<HTMLButtonElement>("#chips button").forEach((b) => {
     const nm = en() ? CHIP_EN[b.dataset.name!] ?? b.dataset.name! : b.dataset.name!;
@@ -564,8 +564,9 @@ const save = (data: BlobPart, type: string, file: string) => {
 };
 const fname = (id: TileId) => `${state.site.id}__${id}__${state.style}__${state.lang}`;
 const saveSvg = (id: TileId) => save(svgOf(id), "image/svg+xml", `${fname(id)}.svg`);
-async function savePng(id: TileId) {
-  const u = URL.createObjectURL(new Blob([svgOf(id)], { type: "image/svg+xml" }));
+/** PNG of a sheet at 2× (2000 × 2500), from the same SVG the app shows. */
+async function pngOf(svg: string): Promise<Uint8Array> {
+  const u = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
   try {
     const im = new Image();
     im.src = u;
@@ -574,10 +575,15 @@ async function savePng(id: TileId) {
     cv.width = 2000; cv.height = 2500;
     cv.getContext("2d")!.drawImage(im, 0, 0, cv.width, cv.height);
     const blob: Blob = await new Promise((r) => cv.toBlob((b) => r(b!), "image/png"));
-    save(blob, "image/png", `${fname(id)}.png`);
+    return new Uint8Array(await blob.arrayBuffer());
+  } finally { URL.revokeObjectURL(u); }
+}
+async function savePng(id: TileId) {
+  try {
+    save(await pngOf(svgOf(id)), "image/png", `${fname(id)}.png`);
   } catch (e: any) {
     say(F("err_png", { e: e.message ?? e }), true);
-  } finally { URL.revokeObjectURL(u); }
+  }
 }
 let rhino: any = null;
 async function make3dm(proposal?: any): Promise<Uint8Array> {
@@ -594,33 +600,96 @@ async function make3dm(proposal?: any): Promise<Uint8Array> {
   say(`.3dm ${(bytes.length / 1048576).toFixed(2)} MB · ${Math.round(performance.now() - t)} ms`);
   return bytes;
 }
-const menu = $("menu");
-$("dl").addEventListener("click", (e) => (e.stopPropagation(), (menu.hidden = !menu.hidden)));
-document.addEventListener("click", () => (menu.hidden = true));
-menu.querySelectorAll<HTMLButtonElement>("button").forEach((b) => b.addEventListener("click", async () => {
-  if (!state.site) return;
-  const k = b.dataset.dl;
+// ---------- Export set dialog (word table: Xuất bộ tấm): which sheets, SVG | PNG, model / data → one download ----------
+const xd = $("xuat");
+const xSel = new Set<TileId>(ALL);
+let xFmt: "svg" | "png" = "svg";
+const xExtra = new Set<string>();
+const withProposal = () => mode === "dx" && pv?.step === "chot" && (pv?.p.masses.length ?? 0) > 0;
+function xFiles(): string[] {
+  const n = xSel.size, f = xFmt.toUpperCase(), out: string[] = [];
+  if (n) out.push(F("x_n", { n, f, s: W(state.style === "dark" ? "x_dark" : "x_paper"), l: state.lang.toUpperCase() }));
+  if (n && withProposal()) out.push(F("x_pro", { n: PRO_TILES.length + 1 }));
+  if (xExtra.has("3dm")) out.push(`${state.site?.id ?? "site"}.3dm`);
+  if (xExtra.has("json")) out.push(`${state.site?.id ?? "site"}.site-context.json`);
+  return out;
+}
+/** Number of files the download holds: one file goes out as itself, more go in one .zip. */
+const xCount = () => xSel.size * (withProposal() ? 2 : 1) + xExtra.size;
+function drawX() {
+  const ck = (id: TileId, label: string) => `<label class="ck"><input type="checkbox" data-xt="${id}"${xSel.has(id) ? " checked" : ""} /><span>${esc(label)}</span></label>`;
+  $("x-tiles").innerHTML = GROUPS.map(([, nm, rows]) => `<div class="g"><b>${esc(nm[en() ? 1 : 0])}</b>${rows.filter((r) => ALL.includes(r[0] as TileId))
+    .map((r) => ck(r[0] as TileId, r[en() ? 2 : 1])).join("")}</div>`).join("") +
+    `<div class="g"><b>${W("x_nodata")}</b>${NOD.map((id) => ck(id, TILE_INFO[id].name[state.lang])).join("")}</div>`;
+  $("x-tiles").querySelectorAll<HTMLInputElement>("[data-xt]").forEach((i) => i.addEventListener("change", () => {
+    const id = i.dataset.xt as TileId;
+    i.checked ? xSel.add(id) : xSel.delete(id);
+    drawXSum();
+  }));
+  xd.querySelectorAll<HTMLButtonElement>("[data-fmt]").forEach((b) => b.classList.toggle("on", b.dataset.fmt === xFmt));
+  xd.querySelectorAll<HTMLInputElement>("[data-xe]").forEach((i) => (i.checked = xExtra.has(i.dataset.xe!)));
+  drawXSum();
+}
+function drawXSum() {
+  const files = xFiles(), n = xCount();
+  $("x-sum").innerHTML = files.length ? files.map((x) => `<li>${esc(x)}</li>`).join("") : `<li>${W("x_empty")}</li>`;
+  $("x-note").textContent = F("x_note") + (mode === "dx" && !withProposal() && xSel.size ? ` ${F("zip_ht").replace(/^ · /, "")}` : "");
+  const go = $<HTMLButtonElement>("x-go");
+  go.disabled = n === 0;
+  go.textContent = n > 1 ? F("x_go_zip") : n === 1 ? F("x_go_one", { f: xSel.size ? xFmt.toUpperCase() : xExtra.has("3dm") ? ".3dm" : ".json" }) : W("x_empty");
+}
+function openX(on: boolean) {
+  xd.hidden = !on;
+  if (on) drawX();
+}
+$("dl").addEventListener("click", () => state.site && openX(true));
+$("x-close").addEventListener("click", () => openX(false));
+xd.addEventListener("click", (e) => e.target === xd && openX(false));
+document.addEventListener("keydown", (e) => e.key === "Escape" && !xd.hidden && openX(false));
+xd.querySelectorAll<HTMLButtonElement>("[data-x]").forEach((b) => b.addEventListener("click", () => {
+  xSel.clear();
+  if (b.dataset.x === "all") ALL.forEach((id) => xSel.add(id));
+  if (b.dataset.x === "cur") xSel.add(state.tile);
+  drawX();
+}));
+xd.querySelectorAll<HTMLButtonElement>("[data-fmt]").forEach((b) => b.addEventListener("click", () => ((xFmt = b.dataset.fmt as "svg" | "png"), drawX())));
+xd.querySelectorAll<HTMLInputElement>("[data-xe]").forEach((i) => i.addEventListener("change", () => ((i.checked ? xExtra.add(i.dataset.xe!) : xExtra.delete(i.dataset.xe!)), drawXSum())));
+$("x-go").addEventListener("click", async () => {
+  if (!state.site || !xCount()) return;
+  const go = $<HTMLButtonElement>("x-go");
+  go.disabled = true;
+  const t = performance.now();
   try {
-    if (k === "3dm") save(await make3dm(mode === "dx" && pv?.p.masses.length ? pv.doc() : undefined), "application/octet-stream", `${state.site.id}${mode === "dx" && pv?.p.masses.length ? `__${pv.p.id}` : ""}.3dm`);
-    if (k === "svg") saveSvg(state.tile);
-    if (k === "png") await savePng(state.tile);
-    if (k === "json") save(pyDumps(state.site), "application/json", `${state.site.id}.site-context.json`);
-    if (k === "zip") {
-      const t = performance.now();
-      const files = ALL.map((id) => ({ name: `${fname(id)}.svg`, data: svgOf(id) }));
-      // Đề xuất mode with locked masses: the 5 tiles that react to the Proposal go in a folder of their own
-      const withP = mode === "dx" && pv?.step === "chot" && pv.p.masses.length > 0;
-      if (withP) for (const id of [...PRO_TILES, "shadow"] as TileId[])
-        files.push({ name: `${pv!.p.id}/${state.site.id}__${pv!.p.id}__${id}__${state.style}__${state.lang}.svg`, data: pv!.svgOf(id) });
-      const zip = zipStore(files);
-      say(`${F("zip_n", { n: files.length })}${withP ? F("zip_p", { p: PRO_TILES.length + 1 }) : mode === "dx" ? F("zip_ht") : ""} · ${(zip.length / 1048576).toFixed(1)} MB · ${Math.round(performance.now() - t)} ms`, false, withP || mode !== "dx" ? 3500 : 6000);
-      save(zip, "application/zip", `${state.site.id}${withP ? `__${pv!.p.id}` : ""}__${state.style}__${state.lang}.zip`);
+    const files: { name: string; data: string | Uint8Array }[] = [];
+    const ids = ORDER.concat(NOD).filter((id) => xSel.has(id));
+    for (const id of ids) files.push({ name: `${fname(id)}.${xFmt}`, data: xFmt === "svg" ? svgOf(id) : await pngOf(svgOf(id)) });
+    // Khối đề xuất with locked masses: the sheets that react to the Proposal go in a folder of their own
+    if (ids.length && withProposal()) for (const id of [...PRO_TILES, "shadow"] as TileId[]) {
+      const svg = pv!.svgOf(id);
+      files.push({ name: `${pv!.p.id}/${state.site.id}__${pv!.p.id}__${id}__${state.style}__${state.lang}.${xFmt}`, data: xFmt === "svg" ? svg : await pngOf(svg) });
     }
+    const P = mode === "dx" && pv?.p.masses.length ? pv.doc() : undefined;
+    if (xExtra.has("3dm")) files.push({ name: `${state.site.id}${P ? `__${pv!.p.id}` : ""}.3dm`, data: await make3dm(P) });
+    if (xExtra.has("json")) files.push({ name: `${state.site.id}.site-context.json`, data: pyDumps(state.site) });
+    const type = (n: string) => (n.endsWith(".svg") ? "image/svg+xml" : n.endsWith(".png") ? "image/png" : n.endsWith(".json") ? "application/json" : "application/octet-stream");
+    let out: string, bytes: number;
+    if (files.length === 1) {
+      out = files[0].name.split("/").pop()!;
+      bytes = typeof files[0].data === "string" ? new TextEncoder().encode(files[0].data).length : files[0].data.length;
+      save(files[0].data as BlobPart, type(out), out);
+    } else {
+      const zip = zipStore(files);
+      out = `${state.site.id}${withProposal() ? `__${pv!.p.id}` : ""}__${state.style}__${state.lang}.zip`;
+      bytes = zip.length;
+      save(zip, "application/zip", out);
+    }
+    say(F("x_done", { f: out, n: files.length, mb: (bytes / 1048576).toFixed(1), ms: Math.round(performance.now() - t) }), false, 4500);
+    openX(false);
   } catch (e: any) {
     console.error(e);
-    say(F("err_dl", { k: k ?? "", e: e.message ?? e }), true);
-  }
-}));
+    say(F("err_dl", { k: xFmt, e: e.message ?? e }), true);
+  } finally { go.disabled = false; }
+});
 
 // ---------- Proposal mode (B6; sidebar "Khối đề xuất"): Hiện trạng / Đề xuất ----------
 let mode: "ht" | "dx" = "ht";

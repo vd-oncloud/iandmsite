@@ -56,13 +56,6 @@
       <div class="ft">
         <div class="dd">
           <button class="ni" id="dl" data-tip="Xuất bộ tấm"><span class="ic">⇩</span><span class="tx" data-u="export_set">Xuất bộ tấm</span></button>
-          <div class="menu" id="menu" hidden>
-            <button data-dl="zip"><span data-u="dl_zip">SVG cả bộ (.zip)</span> <small id="dl-n">22 tấm</small></button>
-            <button data-dl="svg" data-u="dl_svg">SVG tấm đang xem</button>
-            <button data-dl="png" data-u="dl_png">PNG tấm đang xem</button>
-            <button data-dl="3dm"><span data-u="dl_3dm">Model .3dm</span> <small data-u="dl_3dm_s">khối nhà, đường, cây, nước</small></button>
-            <button data-dl="json"><span data-u="dl_json">Site JSON</span> <small data-u="dl_json_s">dữ liệu đã cắt</small></button>
-          </div>
         </div>
         <button class="ni" id="sw-dark" data-tip="Chế độ tối"><span class="ic">☾</span><span class="tx" data-u="dark">Chế độ tối</span><span class="sw"></span></button>
         <div class="ni" id="ln" data-tip="VI | EN"><span class="ic">文</span><span class="tx" data-u="lang">Ngôn ngữ</span><span class="seg3" data-k="lang"><button data-v="vi">VI</button><button data-v="en">EN</button></span></div>
@@ -87,6 +80,28 @@
     <div id="foot" hidden></div>
   </section>
 
+  <div class="xuat" id="xuat" hidden>
+    <div class="xd" role="dialog" aria-modal="true" aria-labelledby="x-h">
+      <div class="xl">
+        <div class="xh"><h2 id="x-h" data-u="export_set">Xuất bộ tấm</h2><button class="x" id="x-close" data-u-aria="close" aria-label="Đóng">×</button></div>
+        <div class="xs"><span class="lab" data-u="x_sheets">Tấm</span>
+          <span class="xq"><button data-x="all" data-u="x_all">Tất cả</button><button data-x="cur" data-u="x_cur">Tấm đang xem</button><button data-x="none" data-u="x_none">Bỏ chọn</button></span></div>
+        <div class="xt" id="x-tiles"></div>
+        <div class="xo">
+          <div><span class="lab" data-u="x_fmt">Định dạng</span><span class="seg3" id="x-fmt"><button data-fmt="svg" class="on">SVG</button><button data-fmt="png">PNG</button></span></div>
+        </div>
+        <span class="lab" data-u="x_extra">Mô hình và dữ liệu</span>
+        <label class="ck"><input type="checkbox" data-xe="3dm" /><span data-u="dl_3dm">Model .3dm</span><small data-u="dl_3dm_s">khối nhà, đường, cây, nước</small></label>
+        <label class="ck"><input type="checkbox" data-xe="json" /><span data-u="dl_json">Site JSON</span><small data-u="dl_json_s">dữ liệu đã cắt</small></label>
+      </div>
+      <div class="xr">
+        <span class="lab" data-u="x_once">Một lần tải</span>
+        <ul id="x-sum"></ul>
+        <p class="xn" id="x-note"></p>
+        <button class="go" id="x-go">Tải</button>
+      </div>
+    </div>
+  </div>
   <div class="lbx" id="lbx" hidden>
     <div class="stage"><div class="lb-tile" id="lb-tile"></div>
       <button class="arr l" data-go="-1" aria-label="Tấm trước" data-u-aria="prev">←</button><button class="arr r" data-go="1" aria-label="Tấm sau" data-u-aria="next">→</button>

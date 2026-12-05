@@ -27,7 +27,7 @@ export function overview(c: Ctx): string {
   o.push(answer(c, ans));
   // six numbers in a 3 × 2 grid where the other tiles put their legend
   const lx = 330, ly = MAP_BOTTOM + 34, cw = 200;
-  const g = [text(c, lx, ly, t[P ? "overview.legend_p" : "overview.legend"], { mono: true, size: 11, ls: 1.5, muted: true })];
+  const g = [text(c, lx, ly, t[P ? "overview.legend_p" : "overview.legend"], { size: 11, muted: true })];
   cells.forEach((it, i) => {
     const x = lx + (i % 3) * cw, y = ly + 34 + Math.floor(i / 3) * 62;
     g.push(tag("g", { "data-cell": it.id, "data-v": it.v },

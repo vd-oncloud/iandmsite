@@ -127,7 +127,7 @@ export function frameAndHeader(c: Ctx, kicker: string, title: string): string {
   const o = [
     tag("circle", { cx: v.ox, cy: v.oy, r, fill: "none", stroke: col.frame, "stroke-width": s.frame_w }),
     tag("g", { id: "centre" }, tag("circle", { cx: v.ox, cy: v.oy, r: 5, fill: col.accent }) + tag("circle", { cx: v.ox, cy: v.oy, r: 11, fill: "none", stroke: col.accent, "stroke-width": 1.5 })),
-    text(c, 70, 70, kicker, { mono: true, size: 13, ls: 2, muted: true }),
+    text(c, 70, 70, kicker, { size: 13, muted: true }),
     text(c, 70, 108, title, { size: 34, weight: 600 }),
     text(c, W - 70, 70, site.name[lang], { mono: true, size: 13, muted: true, anchor: "end" }),
     text(c, W - 70, 92, `${a.lat.toFixed(4)} N · ${a.lon.toFixed(4)} E · R ${int(c.R, lang)} m`, { mono: true, size: 13, muted: true, anchor: "end" }),

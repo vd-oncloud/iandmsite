@@ -29,7 +29,7 @@ export const UI: Record<string, [string, string]> = {
   pick_title: ["Chọn khu đất", "Choose a site"],
   pick_sub: ["Bấm lên bản đồ hoặc gõ tên đường, địa danh.", "Click the map or type a street or place name."],
   shape: ["Hình khung", "Frame"], circle: ["Tròn", "Circle"], square: ["Vuông", "Square"],
-  radius: ["Bán kính", "Radius"], analyze: ["Phân tích khu đất", "Analyse site"],
+  radius: ["Bán kính", "Radius"], side: ["Cạnh", "Side"], analyze: ["Phân tích khu đất", "Analyse site"],
   back_set: ["Về bộ tấm đang xem", "Back to the sheets"],
   // panel phân tích
   on_sheet: ["Hiện trên tấm", "Show on sheet"],

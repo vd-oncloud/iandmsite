@@ -47,7 +47,7 @@ const state = {
   style: (pref("theme", ["dark", "paper"] as const, () => (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "paper"))) as Style,
   lang: pref("lang", ["vi", "en"] as const, () => (/^vi\b/i.test(navigator.language) ? "vi" : "en")) as Lang,
   point: null as null | { lat: number; lon: number; name?: { vi: string; en: string } },
-  r: 400, site: null as any, tile: (params.get("tile") ?? "height") as TileId,
+  r: 400, frame: (params.get("frame") === "square" ? "square" : "circle") as "circle" | "square", site: null as any, tile: (params.get("tile") ?? "height") as TileId,
   params: {} as Partial<Record<TileId, Params>>,
 };
 if (!DATA.includes(state.tile)) state.tile = "height";
@@ -95,6 +95,14 @@ const circle = (lon: number, lat: number, r: number, n = 128) => {
   });
   return { type: "Polygon", coordinates: [ring] };
 };
+/** Square frame on the map: half side r, sides north–south / east–west (the cut uses the local UTM grid: ≤ 0,3° apart here). */
+const square = (lon: number, lat: number, r: number) => {
+  const dx = r / (111320 * Math.cos((lat * Math.PI) / 180)), dy = r / 110574;
+  return { type: "Polygon", coordinates: [[[lon - dx, lat - dy], [lon + dx, lat - dy], [lon + dx, lat + dy], [lon - dx, lat + dy], [lon - dx, lat - dy]]] };
+};
+/** Frame size as the card shows it: radius (round) or side (square). */
+const sizeText = () => `${state.frame === "square" ? 2 * state.r : state.r} m`;
+const frameText = (r = state.r) => (state.frame === "square" ? `${2 * r} × ${2 * r} m` : `R ${r} m`);
 const extent = { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [[bx0, by0], [bx1, by0], [bx1, by1], [bx0, by1], [bx0, by0]] } };
 map.on("load", () => {
   map.addSource("extent", { type: "geojson", data: extent as any });
@@ -131,7 +139,7 @@ const marker = new maplibregl.Marker({ element: dotEl, draggable: true });
 function drawRing(lon = state.point?.lon, lat = state.point?.lat) {
   const s = map.getSource("site") as maplibregl.GeoJSONSource | undefined;
   if (!s || lon == null || lat == null) return;
-  s.setData({ type: "Feature", properties: {}, geometry: circle(lon, lat, state.r) } as any);
+  s.setData({ type: "Feature", properties: {}, geometry: (state.frame === "square" ? square : circle)(lon, lat, state.r) } as any);
 }
 marker.on("drag", () => { const p = marker.getLngLat(); drawRing(p.lng, p.lat); });
 marker.on("dragend", () => { const p = marker.getLngLat(); pick(p.lng, p.lat); });
@@ -159,7 +167,22 @@ function paintTag() {
   $("tag-name").textContent = nm ? `${nm[state.lang]}, ${W("city")}` : W("picked");
 }
 const rIn = $<HTMLInputElement>("r");
-rIn.addEventListener("input", () => ((state.r = Number(rIn.value)), ($("rv").textContent = `${rIn.value} m`), drawRing()));
+rIn.addEventListener("input", () => ((state.r = Number(rIn.value)), ($("rv").textContent = sizeText()), drawRing()));
+// frame toggle Tròn / Vuông: the slider keeps R (radius / half side), the card shows the radius or the side
+function setFrame(f: "circle" | "square") {
+  state.frame = f;
+  for (const k of ["circle", "square"] as const) {
+    const b = $(`fr-${k}`);
+    b.classList.toggle("on", k === f); b.setAttribute("aria-pressed", String(k === f));
+  }
+  const lab = $("r-lab");
+  lab.dataset.u = f === "square" ? "side" : "radius"; lab.textContent = W(lab.dataset.u);
+  $("rv").textContent = sizeText();
+  drawRing();
+}
+$("fr-circle").addEventListener("click", () => setFrame("circle"));
+$("fr-square").addEventListener("click", () => setFrame("square"));
+setFrame(state.frame);
 
 // district chips (outside the pack → locked, no fake run)
 for (const [name, lat, lon] of CHIPS) {
@@ -501,10 +524,10 @@ $("go").addEventListener("click", async () => {
   setMode("ht");
   setSt("cat");
   $("sheet").className = "sheet ske"; $("sheet").innerHTML = "";
-  $("info").innerHTML = `<div class="lab">R ${r} m · ${ll(lat, lon)}</div><h2>${esc(siteName(name))}</h2>`;
+  $("info").innerHTML = `<div class="lab">${frameText(r)} · ${ll(lat, lon)}</div><h2>${esc(siteName(name))}</h2>`;
   $("prog").hidden = false;
   $("facts").innerHTML = ""; $("idx").innerHTML = "";
-  $("s-name").textContent = siteName(name); $("s-ll").textContent = `R ${r} m`; $<HTMLImageElement>("mini").removeAttribute("src");
+  $("s-name").textContent = siteName(name); $("s-ll").textContent = frameText(r); $<HTMLImageElement>("mini").removeAttribute("src");
   try {
     prog(0, "", t0); await frame();
     let tg = 0;
@@ -514,8 +537,8 @@ $("go").addEventListener("click", async () => {
       tg = Math.round(performance.now() - t);
     }
     prog(1, "", t0); await frame();
-    const id = siteIdOf(lat, lon, r);
-    const { site, stats } = await cutSite(src, geos, { id, lat, lon, r, name: name ?? pointName(lat, lon) });
+    const id = siteIdOf(lat, lon, r, state.frame);
+    const { site, stats } = await cutSite(src, geos, { id, lat, lon, r, name: name ?? pointName(lat, lon), frame: state.frame });
     state.site = site; state.params = {}; cache.clear();
     pv = null; $("pro").innerHTML = "";
     prog(2, "", t0); await frame();
@@ -702,10 +725,16 @@ function setMode(m: "ht" | "dx") {
   if (m === "dx" && state.site && !pv) {
     pv = new ProposalView($("pro"), {
       site: state.site, style: () => state.style, lang: () => state.lang, save, say, big: openLbWith, make3dm,
-      link: (p) => encodeLink({ lat: state.point!.lat, lon: state.point!.lon, r: state.r, name: state.point!.name?.vi, p }),
+      link: async (p) => withFrame(await encodeLink({ lat: state.point!.lat, lon: state.point!.lon, r: state.r, name: state.point!.name?.vi, p })),
     });
     if (pendingP) { pv.load(pendingP); pendingP = null; }
   }
+}
+/** The link carries the frame next to the Proposal token (?p=…&frame=square; no frame = round). */
+function withFrame(url: string): string {
+  const u = new URL(url);
+  if (state.frame === "square") u.searchParams.set("frame", "square"); else u.searchParams.delete("frame");
+  return u.toString();
 }
 // a shared link (?p=…) opens the same site + Proposal: pick, cut, then Proposal mode
 let pendingP: any = null;
@@ -713,7 +742,7 @@ if (params.get("p")) {
   try {
     const L = await decodeLink(params.get("p")!);
     pendingP = L.p;
-    if (L.r) (rIn.value = String(L.r)), (state.r = L.r), ($("rv").textContent = `${L.r} m`);
+    if (L.r) (rIn.value = String(L.r)), (state.r = L.r), ($("rv").textContent = sizeText());
     pick(L.lon, L.lat, L.name ? { vi: L.name, en: L.name } : undefined);
     map.jumpTo({ center: [L.lon, L.lat] });
     mode = "dx";
@@ -724,8 +753,9 @@ if (params.get("p")) {
 // dev hook for automated checks: window.__iandm.pick(lon, lat, r, name?) then click "go"
 (window as any).__iandm = {
   make3dm, json: () => pyDumps(state.site), state, go, svgOf, pv: () => pv, setMode, dataTiles: DATA,
-  pick: (lon: number, lat: number, r?: number, name?: string) => {
-    if (r) (rIn.value = String(r)), (state.r = r), ($("rv").textContent = `${r} m`);
+  pick: (lon: number, lat: number, r?: number, name?: string, frame?: "circle" | "square") => {
+    if (frame) setFrame(frame);
+    if (r) (rIn.value = String(r)), (state.r = r), ($("rv").textContent = sizeText());
     pick(lon, lat, name ? { vi: name, en: name } : undefined);
     map.jumpTo({ center: [lon, lat] });
   },

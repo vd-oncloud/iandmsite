@@ -227,3 +227,41 @@ export const PMSG: Record<string, [string, string]> = {
 export const pw = (k: string, en: boolean) => PRO[k][en ? 1 : 0];
 export const pf = (k: string, en: boolean, v: Record<string, string | number> = {}) =>
   PMSG[k][en ? 1 : 0].replace(/\{(\w+)\}/g, (_, x) => String(v[x] ?? `{${x}}`));
+
+// Diagram
+// Words of the exploded diagram (B10 session 6, mock 6d / 6e / 6f). Own block at the end of the file. DG: labels [VI, EN];
+// DMSG: sentences with {name} filled in by df(). Layer names of tile layers come from the core (sheetName), not from here.
+export const DG: Record<string, [string, string]> = {
+  title: ["Diagram tách lớp", "Exploded diagram"], sec: ["Thiết kế", "Design"],
+  tpl: ["Mẫu", "Template"], tpl_ex: ["Các lớp hiện trạng", "Existing layers"], tpl_pro: ["Hiện trạng và khối đề xuất", "Existing and proposed"],
+  active: ["Lớp đang dùng", "Active layers"], drag: ["kéo đổi thứ tự", "drag to reorder"],
+  avail: ["Lớp có sẵn", "Available layers"], need_lock: ["cần chốt khối", "needs locked massing"],
+  by_height: ["theo tầng cao", "by height"], one_col: ["một màu", "one colour"],
+  layout: ["Bố cục", "Layout"], spacing: ["Khoảng cách lớp", "Layer spacing"], auto: ["Tự động", "Auto"],
+  view: ["Hướng nhìn", "View"], sw: ["Tây Nam", "SW"], se: ["Đông Nam", "SE"], orbit: ["Tự xoay", "Orbit"],
+  legend: ["Nhãn và chú giải", "Labels and legend"],
+  add_set: ["Vào bộ tấm", "Add to set"], in_set: ["Đã vào bộ tấm", "In the set"], export_img: ["Xuất ảnh", "Export image"],
+  svg: ["SVG vector", "SVG vector"], svg_s: ["mỗi lớp một nhóm, mở được trong Illustrator, Rhino", "one group per layer, opens in Illustrator, Rhino"],
+  png: ["PNG", "PNG"], png_s: ["ảnh 2×, cùng hình với SVG", "2× image, same drawing as the SVG"],
+  L_bld: ["Công trình", "Buildings"], L_gr: ["Nền và vị trí khu đất", "Ground and site"],
+  lg_ramp: ["thấp tầng → cao tầng", "low-rise → high-rise"], lg_mass: ["khối đề xuất, mức tin U", "proposed masses, confidence U"],
+  remove: ["Bỏ lớp", "Remove layer"], handle: ["Kéo để đổi thứ tự", "Drag to reorder"],
+  empty: ["Chưa có lớp nào", "No layers yet"], empty_s: ["Tích một lớp ở bảng phải.", "Tick a layer in the panel."],
+  in_dg: ["Đã có trong Diagram", "Already in the diagram"],
+  labels_g: ["Nhãn và chú giải", "Labels and legend"], guides_g: ["Đường gióng", "Guides"],
+};
+export const DMSG: Record<string, [string, string]> = {
+  art_t: ["{site}: lớp hiện trạng", "{site}: existing layers"], art_tp: ["{site}: hiện trạng và đề xuất", "{site}: existing and proposed"],
+  art_sw: ["Axo hướng Tây Nam · {r}", "Southwest axonometric · {r}"], art_se: ["Axo hướng Đông Nam · {r}", "Southeast axonometric · {r}"],
+  art_free: ["Axo xoay tự do · {r}", "Free axonometric · {r}"],
+  lg_site: ["tâm khu đất, vòng {r}", "site centre, {r} ring"], lg_site_sq: ["tâm khu đất, khung {r}", "site centre, {r} frame"],
+  gap_m: ["{v} m", "{v} m"],
+  added: ["Đã thêm “{n}” vào Diagram · {k} lớp", "Added “{n}” to the diagram · {k} layers"],
+  set_on: ["Diagram sẽ có trong Xuất bộ tấm ({f}).", "The diagram goes into Export set ({f})."], set_off: ["Đã bỏ Diagram khỏi bộ tấm.", "Diagram removed from the set."],
+  saved: ["Đã xuất {f} · {n} lớp · {kb} KB · {ms} ms", "Exported {f} · {n} layers · {kb} KB · {ms} ms"],
+  err: ["Lỗi xuất diagram: {e}", "Diagram export failed: {e}"], err_3d: ["Lỗi dựng cảnh 3D: {e}", "3D view failed: {e}"],
+  x_dg: ["Diagram tách lớp · {n} lớp · {f}", "Exploded diagram · {n} layers · {f}"],
+};
+export const dw = (k: string, en: boolean) => DG[k][en ? 1 : 0];
+export const df = (k: string, en: boolean, v: Record<string, string | number> = {}) =>
+  DMSG[k][en ? 1 : 0].replace(/\{(\w+)\}/g, (_, x) => String(v[x] ?? `{${x}}`));

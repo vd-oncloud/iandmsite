@@ -117,7 +117,7 @@ MAKE = """(en) => { const v = window.__iandm.pv(), s = window.__iandm.state.site
 def run(names):
     res, fails = {}, 0
     with sync_playwright() as p:
-        br = p.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
+        br = p.chromium.launch()  # no --use-angle=swiftshader: with it page.screenshot hangs at random (30 s timeout), WebGL draws without it
         for name in names:
             theme, lang, scr, tile, extra = SCREENS[name]
             # the machine is set to this theme / language: the app opens as the machine is set (no ?theme / ?lang)

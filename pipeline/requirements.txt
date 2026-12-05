@@ -1,0 +1,10 @@
+# Python 3.12 — only for building data packs (pipeline/). The app and the MCP server do not need Python.
+# Install: py -3.12 -m pip install -r pipeline/requirements.txt   (macOS / Linux: python3.12 -m pip …)
+duckdb>=1.5        # with the spatial extension (downloaded by duckdb on first use)
+shapely>=2.0
+numpy>=2.0
+pyarrow>=20
+pyproj>=3.6
+rasterio>=1.4
+requests>=2.31
+pmtiles>=3.4

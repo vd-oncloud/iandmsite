@@ -1,0 +1,321 @@
+{
+  "kind": "region-pack",
+  "schema_version": "1.0.0",
+  "id": "vn-hcm",
+  "version": "v2026.Q4-core",
+  "status": "release",
+  "name": {
+    "vi": "TP.HCM — khu lõi (24 phường, 7 quận cũ)",
+    "en": "Ho Chi Minh City — core (24 wards, 7 former districts)"
+  },
+  "built_at": "2026-12-04",
+  "pipeline": {
+    "version": "b3-m1m4",
+    "commit": "a030d04"
+  },
+  "extent": {
+    "bbox_wgs84": [
+      106.65051,
+      10.74614,
+      106.75139,
+      10.83917
+    ],
+    "epsg": 32648
+  },
+  "sources": [
+    {
+      "id": "overture-buildings",
+      "name": "Overture Maps — buildings",
+      "release": "2026-11-18.0",
+      "license": "ODbL-1.0",
+      "attribution": "© OpenStreetMap contributors (ODbL 1.0) · © Overture Maps Foundation",
+      "url": "https://overturemaps.org"
+    },
+    {
+      "id": "overture-transportation",
+      "name": "Overture Maps — transportation",
+      "release": "2026-11-18.0",
+      "license": "ODbL-1.0",
+      "attribution": "© OpenStreetMap contributors (ODbL 1.0) · © Overture Maps Foundation",
+      "url": "https://overturemaps.org"
+    },
+    {
+      "id": "overture-base",
+      "name": "Overture Maps — base (land use, water)",
+      "release": "2026-11-18.0",
+      "license": "ODbL-1.0",
+      "attribution": "© OpenStreetMap contributors (ODbL 1.0) · © Overture Maps Foundation",
+      "url": "https://overturemaps.org"
+    },
+    {
+      "id": "overture-divisions",
+      "name": "Overture Maps — divisions (ranh hành chính 2025)",
+      "release": "2026-11-18.0",
+      "license": "ODbL-1.0",
+      "attribution": "© OpenStreetMap contributors (ODbL 1.0) · © Overture Maps Foundation",
+      "url": "https://overturemaps.org"
+    },
+    {
+      "id": "overture-places",
+      "name": "Overture Maps — places",
+      "release": "2026-11-18.0",
+      "license": "CDLA-Permissive-2.0",
+      "attribution": "© Overture Maps Foundation (CDLA Permissive 2.0)",
+      "url": "https://overturemaps.org"
+    },
+    {
+      "id": "google-open-buildings-25d",
+      "name": "Google Open Buildings 2.5D Temporal",
+      "release": "2023",
+      "license": "CC-BY-4.0",
+      "attribution": "Google Open Buildings 2.5D (CC BY 4.0)",
+      "url": "https://sites.research.google/gr/open-buildings/temporal/"
+    },
+    {
+      "id": "meta-canopy-height",
+      "name": "High Resolution Canopy Height Maps (Meta & WRI, 1 m)",
+      "release": "v6 (2024)",
+      "license": "CC-BY-4.0",
+      "attribution": "Meta & World Resources Institute, Canopy Height 1 m (CC BY 4.0) · source imagery © 2016 Maxar",
+      "url": "https://sustainability.atmeta.com/blog/2024/04/22/using-artificial-intelligence-to-map-the-earths-forests/"
+    },
+    {
+      "id": "copernicus-dem-glo30",
+      "name": "Copernicus DEM GLO-30 (DSM, 30 m)",
+      "release": "2021_1",
+      "license": "LicenseRef-Copernicus",
+      "attribution": "Copernicus DEM GLO-30 © DLR e.V. 2010–2014, © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the EU and ESA",
+      "url": "https://registry.opendata.aws/copernicus-dem/"
+    },
+    {
+      "id": "era5-open-meteo",
+      "name": "ERA5 reanalysis via Open-Meteo (wind 10 m)",
+      "release": "2016-2025",
+      "license": "CC-BY-4.0",
+      "attribution": "Copernicus ERA5 (CC BY 4.0) via Open-Meteo.com",
+      "url": "https://open-meteo.com"
+    }
+  ],
+  "layers": [
+    {
+      "id": "buildings",
+      "sources": [
+        "overture-buildings",
+        "google-open-buildings-25d",
+        "overture-places"
+      ],
+      "license": [
+        "CC-BY-4.0",
+        "CDLA-Permissive-2.0",
+        "ODbL-1.0"
+      ],
+      "feature_count": 134323,
+      "files": [
+        {
+          "path": "buildings.parquet",
+          "format": "geoparquet",
+          "bytes": 15346703,
+          "sha256": "d241926a611f75c6d142fad1778581dc8e89a84626ddeaeeb8f960f577f60efa"
+        },
+        {
+          "path": "basemap.pmtiles",
+          "format": "pmtiles",
+          "bytes": 6724341,
+          "sha256": "9cfa66c83898ae6bedf5730ed9f0f643c3ba317825c19d419c1291ad5cd9968a"
+        }
+      ]
+    },
+    {
+      "id": "roads",
+      "sources": [
+        "overture-transportation"
+      ],
+      "license": [
+        "ODbL-1.0"
+      ],
+      "feature_count": 22901,
+      "files": [
+        {
+          "path": "roads.parquet",
+          "format": "geoparquet",
+          "bytes": 2169174,
+          "sha256": "0727e4445afb5e5e45c30f25196e2e310d588a7a270f393ca5076989be1d26e7"
+        },
+        {
+          "path": "basemap.pmtiles",
+          "format": "pmtiles",
+          "bytes": 6724341,
+          "sha256": "9cfa66c83898ae6bedf5730ed9f0f643c3ba317825c19d419c1291ad5cd9968a"
+        }
+      ]
+    },
+    {
+      "id": "green",
+      "sources": [
+        "overture-base"
+      ],
+      "license": [
+        "ODbL-1.0"
+      ],
+      "feature_count": 634,
+      "files": [
+        {
+          "path": "green.parquet",
+          "format": "geoparquet",
+          "bytes": 125287,
+          "sha256": "31f544262b7de0d761d44135d68230578c68036309924850ede66d1b227832f1"
+        },
+        {
+          "path": "basemap.pmtiles",
+          "format": "pmtiles",
+          "bytes": 6724341,
+          "sha256": "9cfa66c83898ae6bedf5730ed9f0f643c3ba317825c19d419c1291ad5cd9968a"
+        }
+      ]
+    },
+    {
+      "id": "water",
+      "sources": [
+        "overture-base"
+      ],
+      "license": [
+        "ODbL-1.0"
+      ],
+      "feature_count": 310,
+      "files": [
+        {
+          "path": "water.parquet",
+          "format": "geoparquet",
+          "bytes": 129802,
+          "sha256": "425e401987012ee3d757f982786650d250efbd36beb3db6516994b30a77374a6"
+        },
+        {
+          "path": "basemap.pmtiles",
+          "format": "pmtiles",
+          "bytes": 6724341,
+          "sha256": "9cfa66c83898ae6bedf5730ed9f0f643c3ba317825c19d419c1291ad5cd9968a"
+        }
+      ]
+    },
+    {
+      "id": "facilities",
+      "sources": [
+        "overture-base",
+        "overture-buildings",
+        "overture-places"
+      ],
+      "license": [
+        "CDLA-Permissive-2.0",
+        "ODbL-1.0"
+      ],
+      "feature_count": 2014,
+      "files": [
+        {
+          "path": "facilities.parquet",
+          "format": "geoparquet",
+          "bytes": 252841,
+          "sha256": "d03a076a769319e34db5a7298fbccf0dc6b38071ff9b3235b8fa367bd92d6034"
+        }
+      ]
+    },
+    {
+      "id": "trees",
+      "sources": [
+        "meta-canopy-height"
+      ],
+      "license": [
+        "CC-BY-4.0"
+      ],
+      "feature_count": 21527,
+      "files": [
+        {
+          "path": "trees.parquet",
+          "format": "geoparquet",
+          "bytes": 2376015,
+          "sha256": "6153b990276549a095296d34c7a7493c9abf4af5e5dbd77d4968fe2a8360d657"
+        }
+      ]
+    },
+    {
+      "id": "terrain",
+      "sources": [
+        "copernicus-dem-glo30"
+      ],
+      "license": [
+        "LicenseRef-Copernicus"
+      ],
+      "feature_count": 242853,
+      "files": [
+        {
+          "path": "terrain.parquet",
+          "format": "geoparquet",
+          "bytes": 702132,
+          "sha256": "f04d5870485a0137501f635eaedaf5a535614d6378e70eb8635ae088fb3a666b"
+        }
+      ]
+    },
+    {
+      "id": "landmarks",
+      "sources": [
+        "overture-places"
+      ],
+      "license": [
+        "CDLA-Permissive-2.0"
+      ],
+      "feature_count": 4,
+      "files": [
+        {
+          "path": "landmarks.json",
+          "format": "json",
+          "bytes": 1436,
+          "sha256": "7e4c36bb7707aa96d19f034eb7157be98105ca6295323ac7a450ea896410fbe1"
+        }
+      ]
+    },
+    {
+      "id": "wind",
+      "sources": [
+        "era5-open-meteo"
+      ],
+      "license": [
+        "CC-BY-4.0"
+      ],
+      "feature_count": 3,
+      "files": [
+        {
+          "path": "wind.json",
+          "format": "json",
+          "bytes": 7160,
+          "sha256": "62fccd12f4ba921659c5c9ea0cb7e60cd13d1b07685f3739ed164bf5b9d59c8a"
+        }
+      ]
+    }
+  ],
+  "confidence": {
+    "scope": "buildings",
+    "total": 134323,
+    "A": {
+      "count": 188,
+      "ratio": 0.0014
+    },
+    "B": {
+      "count": 86827,
+      "ratio": 0.6464
+    },
+    "C": {
+      "count": 47308,
+      "ratio": 0.3522
+    }
+  },
+  "gazetteer": {
+    "path": "gazetteer.json",
+    "entries": 6784
+  },
+  "building_merge": {
+    "before": 134334,
+    "added": 0,
+    "duplicates_dropped": 11,
+    "after": 134323
+  },
+  "notes": "Phạm vi: TP.HCM — khu lõi (24 phường, 7 quận cũ) (ranh Overture divisions 2026-11-18.0). M1 tải 1181511 phần tử theo ô 0.1°; M3 bỏ 4 footprint < 2 m², 0 nhà ngầm (trước 'before'), 11 trùng. Bù nhà: Overture đã gộp OSM + Microsoft + Google Open Buildings (Google Open Buildings 84908, Microsoft ML Buildings 30920, OpenStreetMap 18495), pipeline không thêm (added 0). Bề rộng đường: width_rules Overture nếu có, còn lại giả định theo cấp ({\"motorway\": 24, \"trunk\": 24, \"primary\": 20, \"secondary\": 14, \"tertiary\": 10, \"residential\": 7, \"living_street\": 6, \"unclassified\": 6, \"service\": 4, \"pedestrian\": 4, \"track\": 3, \"crosswalk\": 3, \"footway\": 2, \"path\": 2, \"steps\": 2, \"cycleway\": 2, \"sidewalk\": 2, \"bridleway\": 2, \"unknown\": 5}), mức tin C. Vector tile z12–15: 164 ô. Công năng nhà: nhãn Overture 2199 (A), suy từ POI ≥ 0,7 trong / cách ≤ 5 m 14088 (C), không rõ 118036. Công trình công cộng 2014 (thửa land_use / nhà gắn nhãn A, POI ≥ 0,8 C). Tán cây Meta CHM ≥ 5 m: 21527 mảng, 2902592 m², đã bỏ 181522 m² nằm trong footprint nhà. Địa hình: Copernicus GLO-30 (DSM) 479×507 điểm, z_ground = lọc min 150 m + trung bình 3×3 (mức D)."
+}

@@ -1,0 +1,176 @@
+"""M1 · Tải theo ô lưới, ghi phiên bản nguồn.
+
+Vùng (ranh Overture divisions 2025) → các ô tải 0,1° chạm vùng → mỗi ô × mỗi lớp một truy vấn S3 (Overture,
+phiên bản cố định ở config) → work/<scope>/m1/<lớp>/<ô>.parquet. Phần tử thuộc ô theo TÂM bbox (không trùng giữa ô).
+Ô đã có file thì bỏ qua → chạy lại tiếp được khi đứt mạng. Ghi m1/fetch.json: phiên bản, số phần tử, byte, giây từng ô.
+
+Chạy: py -3.12 pipeline/m1_fetch.py core|full
+"""
+import json, math, sys, time
+from pathlib import Path
+from shapely import wkb, prepared
+from shapely.geometry import box, mapping, shape
+from shapely.ops import unary_union
+
+sys.path.insert(0, str(Path(__file__).parent))
+from config import (DATA, OVERTURE, OVERTURE_RELEASE, FETCH_CELL, HCM_REGION, CORE_WARDS, XANH, EAST_LIMIT_LON, EAST_LIMIT_MSG,
+                    PLACE_MIN_FETCH, CHM_URL, CHM_ZOOM, DEM_URL, duck)  # noqa: E402
+
+LAYERS = {
+    # lớp: (theme, type, cột, điều kiện thêm)
+    "buildings": ("buildings", "building",
+                  "id, ST_AsWKB(geometry) geom, height, num_floors, subtype, class, sources[1].dataset ds, "
+                  "names.primary AS name, is_underground", ""),
+    "roads": ("transportation", "segment",
+              "id, ST_AsWKB(geometry) geom, class, subclass, names.primary AS name, "
+              "list_filter(width_rules, w -> w.between IS NULL)[1].value AS width_src", "AND subtype = 'road'"),
+    "green": ("base", "land_use", "id, ST_AsWKB(geometry) geom, subtype, class",
+              "AND class IN (" + ",".join(f"'{c}'" for c in XANH) + ")"),
+    "water": ("base", "water", "id, ST_AsWKB(geometry) geom, subtype, class", ""),
+    # B5 đợt 2: công năng nhà (Building use) + công trình công cộng (Public facilities)
+    # places: chỉ điểm còn hoạt động, confidence ≥ PLACE_MIN_FETCH (lọc chặt hơn ở M3b, config.PLACE_MIN_CONF)
+    "places": ("places", "place",
+               "id, ST_AsWKB(geometry) geom, names.primary AS name, confidence, taxonomy.primary AS cat, "
+               "taxonomy.hierarchy[1] AS top, basic_category AS basic",
+               f"AND confidence >= {PLACE_MIN_FETCH} AND coalesce(operating_status, 'open') = 'open'"),
+    # land_use đủ lớp (green ở trên chỉ giữ lớp xanh): thửa trường, y tế, tôn giáo… cho Public facilities
+    "landuse": ("base", "land_use", "id, ST_AsWKB(geometry) geom, subtype, class, names.primary AS name",
+                "AND ST_GeometryType(geometry) IN ('POLYGON', 'MULTIPOLYGON')"),
+}
+
+
+def work(scope):
+    w = DATA / "work" / scope
+    w.mkdir(parents=True, exist_ok=True)
+    return w
+
+
+def region(scope, con=None):
+    """Ranh vùng (WGS84) + bảng phường→quận cũ cho khu lõi. Cache ở work/<scope>/region.geojson."""
+    f = work(scope) / "region.geojson"
+    if f.exists():
+        d = json.loads(f.read_text(encoding="utf-8"))
+        return shape(d["geometry"]), d["properties"]
+    con = con or duck()
+    t = time.perf_counter()
+    rows = con.execute(f"""SELECT names.primary, subtype, class, ST_AsWKB(geometry) FROM
+        read_parquet('{OVERTURE}/theme=divisions/type=division_area/*', hive_partitioning=1)
+        WHERE country = 'VN' AND ((subtype = 'region' AND names.primary = '{HCM_REGION}' AND class = 'land')
+                                  OR subtype = 'locality')""").fetchall()
+    hcm = next(wkb.loads(bytes(g)) for n, s, c, g in rows if s == "region")
+    ph = prepared.prep(hcm)
+    wards = {n: wkb.loads(bytes(g)) for n, s, c, g in rows if s == "locality" and ph.contains(wkb.loads(bytes(g)).representative_point())}
+    props = dict(source="overture-divisions", release=OVERTURE_RELEASE, region=HCM_REGION, fetch_s=round(time.perf_counter() - t, 1))
+    if scope == "core":
+        parts, table = [], {}
+        for q, names in CORE_WARDS.items():
+            for n in names:
+                g = wards[f"Phường {n}"]
+                parts.append(g); table[f"Phường {n}"] = q
+        geom = unary_union(parts)
+        props["wards"] = table
+    else:
+        geom = hcm
+        props["wards_total"] = len(wards)
+    geom = clip_east(geom, props)
+    f.write_text(json.dumps(dict(type="Feature", properties=props, geometry=mapping(geom)), ensure_ascii=False), encoding="utf-8")
+    # phường (cả vùng) để M3 đếm độ phủ theo phường / quận cũ
+    (work(scope) / "wards.geojson").write_text(json.dumps(dict(type="FeatureCollection", features=[
+        dict(type="Feature", properties=dict(name=n), geometry=mapping(g)) for n, g in wards.items()
+        if geom.intersects(g)]), ensure_ascii=False), encoding="utf-8")
+    return geom, props
+
+
+def clip_east(geom, props):
+    """Bỏ phần ranh vùng phía đông EAST_LIMIT_LON (config.py); không còn gì thì dừng."""
+    if geom.bounds[2] <= EAST_LIMIT_LON:
+        return geom
+    w, s, e, n = geom.bounds
+    kept = geom.intersection(box(min(w, EAST_LIMIT_LON) - 1, s - 1, EAST_LIMIT_LON, n + 1))
+    if kept.is_empty:
+        raise SystemExit(EAST_LIMIT_MSG)
+    props["clipped_east_of_lon"] = EAST_LIMIT_LON
+    print(f"M1: bỏ phần ranh vùng phía đông {EAST_LIMIT_LON}°E", flush=True)
+    return kept
+
+
+def cells(geom):
+    w, s, e, n = geom.bounds
+    out = []
+    for i in range(math.floor(w / FETCH_CELL), math.floor(e / FETCH_CELL) + 1):
+        for j in range(math.floor(s / FETCH_CELL), math.floor(n / FETCH_CELL) + 1):
+            c = box(i * FETCH_CELL, j * FETCH_CELL, (i + 1) * FETCH_CELL, (j + 1) * FETCH_CELL)
+            if c.intersects(geom):
+                out.append((f"{i}_{j}", c))
+    return out
+
+
+def quadkey(lon, lat, z):
+    n = 2 ** z
+    x = int((lon + 180) / 360 * n)
+    y = int((1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2 * n)
+    return "".join(str((1 if x & (1 << (i - 1)) else 0) + (2 if y & (1 << (i - 1)) else 0)) for i in range(z, 0, -1))
+
+
+def rasters(geom):
+    """B5 đợt 2: ô raster phủ vùng — tán cây Meta (quadkey z9, ~78 km, GeoTIFF 1 m, ~400 MB/ô) và Copernicus DEM
+    GLO-30 (ô 1°). Tải nguyên ô vào data/work/src/ (dùng chung mọi phạm vi), có rồi thì bỏ qua."""
+    import urllib.request
+    w, s, e, n = geom.bounds
+    corners = [(x, y) for x in (w, e) for y in (s, n)]
+    chm = sorted({quadkey(x, y, CHM_ZOOM) for x, y in corners})
+    dem = sorted({f"N{math.floor(y):02d}_00_E{math.floor(x):03d}_00" for x, y in corners})  # VN: bắc, đông
+    jobs = [(f"chm_{q}.tif", CHM_URL.format(q=q)) for q in chm] + [(f"dem_{d}.tif", DEM_URL.format(d=d)) for d in dem]
+    src = DATA / "work" / "src"
+    src.mkdir(parents=True, exist_ok=True)
+    out = {}
+    for name, url in jobs:
+        f = src / name
+        t = time.perf_counter()
+        if not f.exists():
+            tmp = f.with_suffix(".part")
+            urllib.request.urlretrieve(url, tmp)
+            tmp.replace(f)
+            print(f"M1 raster {name}: {f.stat().st_size / 1e6:.0f} MB · {time.perf_counter() - t:.0f}s", flush=True)
+        out[name] = dict(url=url, bytes=f.stat().st_size)
+    return out
+
+
+def main(scope):
+    con = duck()
+    geom, _ = region(scope, con)
+    cs = cells(geom)
+    log_f = work(scope) / "m1" / "fetch.json"
+    log = json.loads(log_f.read_text(encoding="utf-8")) if log_f.exists() else dict(cells={})
+    log.update(release=OVERTURE_RELEASE, source=OVERTURE, fetch_cell_deg=FETCH_CELL, scope=scope)
+    t_all = time.perf_counter()
+    for k, (cid, c) in enumerate(cs, 1):
+        x0, y0, x1, y1 = c.bounds
+        for lay, (th, ty, cols, extra) in LAYERS.items():
+            f = work(scope) / "m1" / lay / f"{cid}.parquet"
+            if f.exists():
+                continue
+            f.parent.mkdir(parents=True, exist_ok=True)
+            t = time.perf_counter()
+            tmp = f.with_suffix(".part")
+            con.execute(f"""COPY (SELECT {cols}, (bbox.xmin + bbox.xmax) / 2 AS cx, (bbox.ymin + bbox.ymax) / 2 AS cy
+                FROM read_parquet('{OVERTURE}/theme={th}/type={ty}/*', hive_partitioning=1)
+                WHERE bbox.xmin < {x1} AND bbox.xmax > {x0} AND bbox.ymin < {y1} AND bbox.ymax > {y0}
+                  AND (bbox.xmin + bbox.xmax) / 2 >= {x0} AND (bbox.xmin + bbox.xmax) / 2 < {x1}
+                  AND (bbox.ymin + bbox.ymax) / 2 >= {y0} AND (bbox.ymin + bbox.ymax) / 2 < {y1} {extra}
+                ORDER BY id) TO '{tmp.as_posix()}' (FORMAT parquet)""")
+            tmp.replace(f)
+            n = con.execute(f"SELECT count(*) FROM '{f.as_posix()}'").fetchone()[0]
+            log["cells"].setdefault(cid, {})[lay] = dict(n=n, bytes=f.stat().st_size, s=round(time.perf_counter() - t, 1))
+            log_f.write_text(json.dumps(log, indent=1), encoding="utf-8")
+            print(f"[{k}/{len(cs)}] {cid} {lay}: {n} · {time.perf_counter() - t:.0f}s", flush=True)
+    log["rasters"] = rasters(geom)
+    tot = {lay: sum(c.get(lay, {}).get("n", 0) for c in log["cells"].values()) for lay in LAYERS}
+    log["totals"] = tot
+    log["bytes"] = sum(v["bytes"] for c in log["cells"].values() for v in c.values())
+    log_f.write_text(json.dumps(log, indent=1), encoding="utf-8")
+    print(f"M1 {scope}: {len(cs)} ô · {tot} · {log['bytes'] / 1e6:.1f} MB · {time.perf_counter() - t_all:.0f}s")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1] if len(sys.argv) > 1 else "core")

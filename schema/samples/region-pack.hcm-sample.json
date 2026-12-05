@@ -1,0 +1,177 @@
+{
+  "kind": "region-pack",
+  "schema_version": "1.0.0",
+  "id": "vn-hcm",
+  "version": "v2026.Q4-sample",
+  "status": "sample",
+  "name": {
+    "vi": "TP.HCM — mẫu Bến Thành",
+    "en": "Ho Chi Minh City — Ben Thanh sample"
+  },
+  "built_at": "2026-12-04",
+  "pipeline": {
+    "version": "b0-convert-sample"
+  },
+  "extent": {
+    "bbox_wgs84": [
+      106.69398,
+      10.76855,
+      106.70202,
+      10.77645
+    ],
+    "epsg": 32648
+  },
+  "sources": [
+    {
+      "id": "overture-buildings",
+      "name": "Overture Maps — buildings",
+      "release": "2026-11-18.0",
+      "license": "ODbL-1.0",
+      "attribution": "© OpenStreetMap contributors (ODbL 1.0) · © Overture Maps Foundation",
+      "url": "https://overturemaps.org"
+    },
+    {
+      "id": "overture-transportation",
+      "name": "Overture Maps — transportation",
+      "release": "2026-11-18.0",
+      "license": "ODbL-1.0",
+      "attribution": "© OpenStreetMap contributors (ODbL 1.0) · © Overture Maps Foundation",
+      "url": "https://overturemaps.org"
+    },
+    {
+      "id": "overture-base",
+      "name": "Overture Maps — base (land use, water)",
+      "release": "2026-11-18.0",
+      "license": "ODbL-1.0",
+      "attribution": "© OpenStreetMap contributors (ODbL 1.0) · © Overture Maps Foundation",
+      "url": "https://overturemaps.org"
+    },
+    {
+      "id": "overture-places",
+      "name": "Overture Maps — places",
+      "release": "2026-11-18.0",
+      "license": "CDLA-Permissive-2.0",
+      "attribution": "© Overture Maps Foundation (CDLA Permissive 2.0)",
+      "url": "https://overturemaps.org"
+    },
+    {
+      "id": "google-open-buildings-25d",
+      "name": "Google Open Buildings 2.5D Temporal",
+      "release": "2023",
+      "license": "CC-BY-4.0",
+      "attribution": "Google Open Buildings 2.5D (CC BY 4.0)",
+      "url": "https://sites.research.google/gr/open-buildings/temporal/"
+    }
+  ],
+  "layers": [
+    {
+      "id": "buildings",
+      "sources": [
+        "overture-buildings",
+        "google-open-buildings-25d"
+      ],
+      "license": [
+        "CC-BY-4.0",
+        "ODbL-1.0"
+      ],
+      "feature_count": 1067,
+      "files": [
+        {
+          "path": "site-context.ben-thanh.json",
+          "format": "site-context-json",
+          "bytes": 511356,
+          "sha256": "14ed059ef1aa1f6259f345f889cf52ea3bdee42fe7d7a17cd430209d384020e1"
+        }
+      ]
+    },
+    {
+      "id": "roads",
+      "sources": [
+        "overture-transportation"
+      ],
+      "license": [
+        "ODbL-1.0"
+      ],
+      "feature_count": 352,
+      "files": [
+        {
+          "path": "site-context.ben-thanh.json",
+          "format": "site-context-json",
+          "bytes": 511356,
+          "sha256": "14ed059ef1aa1f6259f345f889cf52ea3bdee42fe7d7a17cd430209d384020e1"
+        }
+      ]
+    },
+    {
+      "id": "green",
+      "sources": [
+        "overture-base"
+      ],
+      "license": [
+        "ODbL-1.0"
+      ],
+      "feature_count": 35,
+      "files": [
+        {
+          "path": "site-context.ben-thanh.json",
+          "format": "site-context-json",
+          "bytes": 511356,
+          "sha256": "14ed059ef1aa1f6259f345f889cf52ea3bdee42fe7d7a17cd430209d384020e1"
+        }
+      ]
+    },
+    {
+      "id": "water",
+      "sources": [
+        "overture-base"
+      ],
+      "license": [
+        "ODbL-1.0"
+      ],
+      "feature_count": 4,
+      "files": [
+        {
+          "path": "site-context.ben-thanh.json",
+          "format": "site-context-json",
+          "bytes": 511356,
+          "sha256": "14ed059ef1aa1f6259f345f889cf52ea3bdee42fe7d7a17cd430209d384020e1"
+        }
+      ]
+    },
+    {
+      "id": "landmarks",
+      "sources": [
+        "overture-places"
+      ],
+      "license": [
+        "CDLA-Permissive-2.0"
+      ],
+      "feature_count": 4,
+      "files": [
+        {
+          "path": "site-context.ben-thanh.json",
+          "format": "site-context-json",
+          "bytes": 511356,
+          "sha256": "14ed059ef1aa1f6259f345f889cf52ea3bdee42fe7d7a17cd430209d384020e1"
+        }
+      ]
+    }
+  ],
+  "confidence": {
+    "scope": "buildings",
+    "total": 1067,
+    "A": {
+      "count": 7,
+      "ratio": 0.0066
+    },
+    "B": {
+      "count": 807,
+      "ratio": 0.7563
+    },
+    "C": {
+      "count": 253,
+      "ratio": 0.2371
+    }
+  },
+  "notes": "Mẫu B0 chuyển từ thu-style (chuan_bi.py + lay_nhan.py). Gói thật do pipeline M1–M4 dựng ở B3."
+}

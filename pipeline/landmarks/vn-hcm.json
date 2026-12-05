@@ -1,0 +1,14 @@
+{
+  "note": "Địa danh lab chọn tay. Vị trí lấy nguyên từ Overture places 2026-11-18.0 (places bẩn) nên mức tin C. 4 mục mẫu B0, CHƯA Anh duyệt vị trí (B5).",
+  "source": "overture-places",
+  "items": [
+    {"id": "cho-ben-thanh", "name": {"vi": "Chợ Bến Thành", "en": "Ben Thanh Market"}, "kind": "market",
+     "lon": 106.6976584, "lat": 10.7722415, "overture_name": "Cửa Tây Chợ Bến Thành", "overture_confidence": 0.73},
+    {"id": "quang-truong-qtt", "name": {"vi": "Quảng trường Quách Thị Trang", "en": "Quach Thi Trang Square"}, "kind": "plaza",
+     "lon": 106.6982155, "lat": 10.7729418, "overture_name": "Quảng trường chợ Bến Thành", "overture_confidence": 0.6},
+    {"id": "saigon-centre", "name": {"vi": "Saigon Centre", "en": "Saigon Centre"}, "kind": "shopping_mall",
+     "lon": 106.7009724, "lat": 10.77315, "overture_name": "Saigon Centre", "overture_confidence": 1.0},
+    {"id": "bao-tang-my-thuat", "name": {"vi": "Bảo tàng Mỹ thuật TP.HCM", "en": "HCMC Fine Arts Museum"}, "kind": "museum",
+     "lon": 106.6992164, "lat": 10.7699476, "overture_name": "Ho Chi Minh City Fine Arts Museum", "overture_confidence": 0.91}
+  ]
+}

@@ -1,0 +1,58 @@
+{
+ "check": "C2 · .3dm downloaded from the app in a real browser, opened in Rhino 8 (scripts/rhino_check.py)",
+ "date": "2026-12-04",
+ "sites": {
+  "ben-thanh": {
+   "file": "pt-10.77250-106.69800-r400__p2-overlap.3dm",
+   "units": "Meters",
+   "buildings": 930,
+   "masses": 2,
+   "masses_visible": true,
+   "boundary": 1,
+   "hidden": 4,
+   "hidden_layer_off": true,
+   "invalid": 0,
+   "doc_text_proposal": true,
+   "pass": true
+  },
+  "quan-3": {
+   "file": "pt-10.77970-106.68900-r400__de-xuat-1.3dm",
+   "units": "Meters",
+   "buildings": 1296,
+   "masses": 1,
+   "masses_visible": true,
+   "boundary": 1,
+   "hidden": 2,
+   "hidden_layer_off": true,
+   "invalid": 0,
+   "doc_text_proposal": true,
+   "pass": true
+  },
+  "thao-cam-vien": {
+   "file": "pt-10.78750-106.70530-r400__de-xuat-1.3dm",
+   "units": "Meters",
+   "buildings": 484,
+   "masses": 1,
+   "masses_visible": true,
+   "boundary": 1,
+   "hidden": 1,
+   "hidden_layer_off": true,
+   "invalid": 0,
+   "doc_text_proposal": true,
+   "pass": true
+  },
+  "thu-thiem": {
+   "file": "pt-10.77370-106.71800-r400__de-xuat-1.3dm",
+   "units": "Meters",
+   "buildings": 0,
+   "masses": 1,
+   "masses_visible": true,
+   "boundary": 1,
+   "hidden": 0,
+   "hidden_layer_off": true,
+   "invalid": 0,
+   "doc_text_proposal": true,
+   "pass": true
+  }
+ }
+}

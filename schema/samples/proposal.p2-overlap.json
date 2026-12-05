@@ -1,0 +1,83 @@
+{
+  "kind": "proposal",
+  "schema_version": "1.0.0",
+  "site_context": "hcm-ben-thanh",
+  "anchor": {
+    "center": {
+      "lat": 10.7725,
+      "lon": 106.698
+    },
+    "crs": {
+      "epsg": 32648,
+      "origin": [
+        685662.28,
+        1191339.16
+      ]
+    },
+    "units": "m"
+  },
+  "confidence": "U",
+  "author": {
+    "kind": "user"
+  },
+  "hide_existing_inside": true,
+  "floor_height_m": 3.5,
+  "id": "p2-overlap",
+  "name": "A3b-2 · 2 khối chồng trên mặt bằng",
+  "state": "locked",
+  "boundary": {
+    "type": "Polygon",
+    "coordinates": [
+      [
+        [
+          115,
+          -150
+        ],
+        [
+          205,
+          -150
+        ],
+        [
+          205,
+          -90
+        ],
+        [
+          115,
+          -90
+        ],
+        [
+          115,
+          -150
+        ]
+      ]
+    ]
+  },
+  "masses": [
+    {
+      "id": "m1",
+      "label": "Đế",
+      "shape": "box",
+      "position": [
+        155,
+        -125
+      ],
+      "rotation_deg": 0,
+      "length_m": 50,
+      "width_m": 30,
+      "floors": 8
+    },
+    {
+      "id": "m2",
+      "label": "Tháp",
+      "shape": "box",
+      "position": [
+        170,
+        -115
+      ],
+      "rotation_deg": 0,
+      "length_m": 30,
+      "width_m": 20,
+      "floors": 20
+    }
+  ]
+}

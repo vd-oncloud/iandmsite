@@ -1,0 +1,190 @@
+[English](README.md) · **Tiếng Việt**
+
+# I&M Site
+
+Chọn một khu đất ở **TP.HCM** → nhận bộ **tấm phân tích khu đất** (nhà, chiều cao, đường, cây xanh, nắng, bóng đổ, gió, đi bộ…), tấm nào cũng ghi rõ nguồn dữ liệu và mức tin cậy, cùng file **.3dm** khối hiện trạng mở trong Rhino. Chạy hoàn toàn **trên máy của bạn**, chỉ dùng dữ liệu mở.
+
+- **Hiện tại:** chỉ có TP.HCM. Bản tải về kèm **vùng mẫu 3 × 3 km quanh chợ Bến Thành**; vùng khác phải tự dựng gói bằng [pipeline dữ liệu](#dựng-dữ-liệu-cho-vùng-khác) (Python).
+- **Dùng cho:** giai đoạn ý tưởng của thiết kế kiến trúc. **Không phải bản đồ, không phải sản phẩm đo đạc, không dùng cho hồ sơ xin phép.** Đọc [DISCLAIMER.md](DISCLAIMER.md) trước khi dùng.
+- **AI không bắt buộc.** App tự đủ: bấm chuột là ra tấm. Trợ lý AI có hỗ trợ MCP (Claude, Codex, Gemini…) có thể điều khiển cùng bộ máy bằng lời, xem [Dùng kèm AI](#dùng-kèm-ai-không-bắt-buộc).
+
+![Các tấm phân tích của khu đất, với bảng chọn tấm](docs/img/2-sheets.jpg)
+
+Làm tại I&M lab.
+
+## Chạy nhanh (nếu bạn đã quen Git và Node)
+
+```
+git clone https://github.com/vd-oncloud/iandmsite.git
+cd iandmsite
+npm install
+npm run dev          # → mở http://localhost:5178
+```
+
+## Cài đặt từng bước
+
+Cần **máy tính bàn / laptop** (Windows, macOS hoặc Linux) và trình duyệt máy tính (Chrome, Edge, Firefox, Safari). **Không hỗ trợ điện thoại / máy tính bảng.** Khoảng 150 MB ổ đĩa. Không cần biết lập trình: bạn chỉ gõ 4 lệnh ngắn.
+
+**1. Cài Node.js.** Tải bản **LTS** ở <https://nodejs.org>, chạy file cài, bấm *Next* với các lựa chọn mặc định. Kiểm tra: mở cửa sổ lệnh (Windows: bấm Start, gõ `cmd`, Enter · macOS: mở *Terminal*) rồi gõ
+
+```
+node -v
+```
+
+Phải ra phiên bản **v22.18 trở lên** (v24, v26… đều được). Báo *not recognized* thì đóng cửa sổ lệnh, mở cái mới rồi thử lại.
+
+**2. Lấy mã nguồn**, một trong hai cách:
+- có Git: `git clone https://github.com/vd-oncloud/iandmsite.git`
+- không có Git: trên trang GitHub bấm **Code → Download ZIP**. Trên Windows, chuột phải file ZIP → **Extract All…** (mở ZIP mà không giải nén thì không chạy được). Thư mục tên `iandmsite-main`; nếu bên trong lại có một `iandmsite-main` nữa thì dùng thư mục bên trong: thư mục đúng là thư mục có file `package.json`.
+
+**3. Mở cửa sổ lệnh trong thư mục đó.** Windows: mở thư mục bằng File Explorer, bấm vào thanh địa chỉ, gõ `cmd`, Enter · macOS: gõ `cd ` trong Terminal, kéo thư mục thả vào cửa sổ, Enter.
+
+**4. Cài thư viện** (chỉ lần đầu, 1–2 phút, cần mạng):
+
+```
+npm install
+```
+
+Kết thúc bằng dòng kiểu `added 145 packages`. Không có dòng `ERR!` màu đỏ là được. Dòng nhắc "new version of npm" bỏ qua được.
+
+**5. Chạy app:**
+
+```
+npm run dev
+```
+
+Khi hiện `Local: http://localhost:5178/` thì tự mở địa chỉ đó trong trình duyệt (app không tự bật trình duyệt). Lúc này cửa sổ lệnh đứng yên là bình thường: **giữ nó mở** trong lúc dùng app, bấm `Ctrl + C` trong đó để tắt. Lần đầu nếu Windows Firewall hỏi về Node.js thì có thể bấm *Cancel*: app chỉ nói chuyện với chính máy bạn. Lần sau chỉ cần làm lại bước 3 và 5.
+
+**Cập nhật bản mới:** `git pull` rồi `npm install` (hoặc tải lại ZIP).
+
+## Dùng app
+
+![Chọn khu đất](docs/img/1-pick.jpg)
+
+1. **Chọn khu đất.** Bản đồ hiện **vùng mẫu 3 × 3 km quanh chợ Bến Thành** (khung nét đứt, khoảng 20.000 nhà). Bấm một điểm trong khung, kéo chấm đỏ, hoặc gõ tên đường / địa danh (không dấu cũng được) rồi bấm *Tìm*. Tìm theo tên đường thì chấm nằm trên tim đường, nên **kéo chấm vào đúng lô đất của bạn**. Chọn bán kính 200–800 m.
+2. **Tạo tấm phân tích:** khoảng 1–2 giây. Dưới thanh khu đất có 6 số chính; bên dưới là danh sách tấm. Bấm vào tấm để xem: mỗi tấm ghi câu hỏi nó trả lời, 3 con số, nguồn và mức tin; một số tấm có tuỳ chọn (ngưỡng, mùa, ngày, lớp nền).
+3. **Tải xuống ▾:** **Model .3dm** (Rhino 7/8, đơn vị mét) · **SVG cả bộ** (mọi tấm, file zip) · PNG tấm đang xem · **Site JSON** (dữ liệu đã cắt). Mỗi tấm còn có nút SVG / PNG riêng.
+4. **Đề xuất:** vẽ ranh (bấm các đỉnh, bấm lại đỉnh đầu để khép) và thêm khối (hộp / đa giác; kéo để dời, kéo góc để đổi cỡ, kéo nút xoay; nhập số tầng). **Chốt khối** tính lại 5 tấm Tổng quan, Chiều cao, Giờ nắng, Mật độ, Bóng đổ có khối của bạn; *So sánh* chỉ hiện phần thay đổi. Sau khi chốt, .3dm và file zip kèm cả Đề xuất. *Chép link* cho đường link mở lại đúng khu đất + khối.
+5. **Paper / Dark** đổi nền tấm; **VI / EN** đổi ngôn ngữ chữ trên tấm (giao diện app là tiếng Việt).
+
+![Menu tải xuống](docs/img/3-download.jpg)
+
+*Menu tải xuống: .3dm, SVG cả bộ, PNG, dữ liệu khu đất.*
+
+![Chế độ Đề xuất](docs/img/4-proposal.jpg)
+
+*Chế độ Đề xuất: khối của bạn hiện trên mọi tấm, trước / sau.*
+
+![File .3dm mở trong Rhino 8](docs/img/5-rhino.jpg)
+
+*File .3dm trong Rhino 8: nhà theo bậc chiều cao; nền, đường, cây xanh, mặt nước là mặt phẳng.*
+
+**Mạng internet:** cần cho `npm install`, cho nền bản đồ lúc chọn khu đất (OpenFreeMap) và phông chữ. Cắt khu đất, vẽ tấm, xuất .3dm và phần AI chạy không cần mạng, đọc dữ liệu trên máy.
+
+### Gặp lỗi
+
+| Thấy | Làm |
+|---|---|
+| `'node' is not recognized` / `command not found: node` | Chưa cài Node.js, hoặc cửa sổ lệnh mở từ trước khi cài: mở cửa sổ mới. |
+| `ERR_UNKNOWN_FILE_EXTENSION ".ts"`, hoặc lỗi nói về phiên bản Node | Node cũ hơn 22.18: cài bản LTS hiện tại. |
+| `npm error enoent … package.json` | Cửa sổ lệnh chưa ở đúng thư mục: vào thư mục có file `package.json` (bước 2). |
+| `Port 5178 is already in use` | App đang chạy ở cửa sổ lệnh khác (dùng cửa sổ đó), hoặc tắt nó bằng `Ctrl + C`. |
+| `npm install` lỗi mạng | Kiểm tra mạng / proxy rồi chạy lại. |
+| "nằm ngoài gói … chọn trong khung" | Điểm nằm ngoài vùng có dữ liệu: chọn trong khung nét đứt, hoặc [tự dựng gói vùng khác](#dựng-dữ-liệu-cho-vùng-khác). |
+| Nút khu vực ghi "ngoài gói", bị mờ | Khu đó nằm ngoài vùng mẫu. |
+| Nền bản đồ trắng | Mất mạng: nền bản đồ lấy online. Vẫn gõ tên đường và tạo tấm được. |
+
+## Bạn nhận được gì
+
+**18 tấm** từ dữ liệu mở: Tổng quan · Nền nhà · Chiều cao · Cao tầng · Thấp tầng · Công năng nhà · Công trình công cộng · Mật độ · Ô phố · Đường · Đi bộ 5/10/15′ · Cây xanh & mặt nước · Cây · Địa hình · Giờ nắng · Bóng đổ · Hoa gió · Mức tin dữ liệu.
+Thêm **4 tấm "Việt Nam chưa có dữ liệu mở"** (Quy hoạch, Khu đặc biệt, Địa chính, Kích thước lô) ghi nên dùng nguồn nào thay, nên file zip có **22 tấm**.
+
+Mỗi tấm có 2 kiểu nền (Paper / Dark) và 2 ngôn ngữ (Việt / Anh). Mọi con số in trên tấm đều tính từ dữ liệu trong file khu đất; tấm nào cũng ghi nguồn, giấy phép và mức tin:
+
+| Mức | Nghĩa |
+|---|---|
+| A | có số đo trong nguồn mở (vd chiều cao nhà ghi trong Overture / OpenStreetMap) |
+| B | ước từ dữ liệu mở (vd chiều cao Google Open Buildings 2.5D cho nhà ≥ 30 m²) |
+| C | ước thô (vd bề rộng đường giả định theo cấp đường, nhà nhỏ) |
+| D | do công cụ suy ra: luật, mô hình hay AI (vd cao độ mặt đất lọc từ mô hình bề mặt 30 m) |
+| U | người dùng nhập, chưa kiểm (khối ở chế độ Đề xuất) |
+
+Hướng gió theo quy ước khí tượng: **hướng gió thổi tới từ**.
+
+**.3dm:** một file, đơn vị mét, Earth anchor ở tâm khu đất. Nhà là khối LOD1 đùn lên, chia layer theo bậc chiều cao; nền, đường, cây xanh, mặt nước là mặt phẳng; chiều cao, mức tin, nguồn ghi trong User Text của từng đối tượng; khối và ranh Đề xuất nằm ở layer riêng.
+
+## Dùng kèm AI (không bắt buộc)
+
+Repo có một **MCP server** nhỏ (`mcp/server.ts`). MCP là chuẩn mở để trợ lý AI gọi công cụ trên máy bạn; server này cho AI dùng đúng bộ máy mà app dùng. Nó không mở cổng mạng, không gửi dữ liệu đi đâu: AI nhờ nó cắt khu đất, ra tấm, ra .3dm và nhận lại số + đường dẫn file.
+
+| | Không có AI | Có AI |
+|---|---|---|
+| Cách làm | bấm trong app trên trình duyệt | nhờ bằng lời, vd *"Cho mình tấm Chiều cao và Giờ nắng 400 m quanh đường Pasteur, thử thêm khối 20 × 30 m cao 12 tầng, xuất .3dm"* |
+| Tấm và .3dm | tải từ app | cùng file, **giống từng byte** với app (cùng bộ lõi) |
+| Con số | đọc trên tấm / bảng số | AI trích số kèm nguồn + mức tin; AI không tự vẽ tấm, không bịa dữ liệu |
+| Cần có | Node.js | Node.js + một app AI chạy được **MCP server trên máy** (bên dưới) |
+| File nằm ở | thư mục Tải xuống của trình duyệt | `out/mcp/` trong thư mục repo |
+
+App không cần MCP server, MCP server cũng không cần app đang chạy.
+
+**App AI nào dùng được.** App nào khởi động được MCP server *trên máy* (stdio). Đã thử: **Claude Code** và **OpenAI Codex**. Theo tài liệu chính thức (chưa thử): Claude Desktop, Gemini CLI, Google Antigravity, VS Code (Copilot chế độ agent), Cursor. **Không dùng được:** bản web của ChatGPT, Grok và claude.ai, vì chúng chỉ nhận server trên internet công khai.
+
+**Cấu hình ở đâu cũng giống nhau:** lệnh `node` với **đường dẫn đầy đủ** tới `mcp/server.ts` trong thư mục của bạn. Thay `C:/Users/you/iandmsite` bằng thư mục của bạn (Windows: trong File Explorer, giữ Shift + chuột phải vào thư mục → *Copy as path*, rồi đổi `\` thành `/`).
+
+- **Claude Code** ([cài đặt](https://code.claude.com/docs/en/overview)): mở cửa sổ lệnh trong thư mục repo, gõ `claude`. File `.mcp.json` có sẵn sẽ bật server; lần đầu bấm đồng ý. Gõ `/mcp` để kiểm: `iandmsite` phải *connected*.
+- **Codex** (app hoặc CLI): thêm vào `%USERPROFILE%\.codex\config.toml` (macOS / Linux: `~/.codex/config.toml`):
+  ```toml
+  [mcp_servers.iandmsite]
+  command = "node"
+  args = ["C:/Users/you/iandmsite/mcp/server.ts"]
+  ```
+- **Claude Desktop, Gemini CLI, Antigravity, Cursor:** cùng một đoạn JSON, đặt trong `claude_desktop_config.json` (*Settings → Developer → Edit Config*, rồi khởi động lại Claude Desktop), `~/.gemini/settings.json`, `~/.gemini/config/mcp_config.json`, hoặc `.cursor/mcp.json`:
+  ```json
+  { "mcpServers": { "iandmsite": { "command": "node", "args": ["C:/Users/you/iandmsite/mcp/server.ts"] } } }
+  ```
+- **VS Code** (`.vscode/mcp.json`): lưu ý khoá là `servers`:
+  ```json
+  { "servers": { "iandmsite": { "type": "stdio", "command": "node", "args": ["C:/Users/you/iandmsite/mcp/server.ts"] } } }
+  ```
+
+Các app này đổi giao diện thường xuyên: nếu bước nào khác đi, làm theo tài liệu MCP của chính app đó với lệnh và đường dẫn ở trên.
+
+- Biến môi trường (không bắt buộc): `IANDMSITE_PACK` (thư mục gói; mặc định = gói lõi đầy đủ nếu bạn đã dựng, không thì gói mẫu) · `IANDMSITE_OUT` (thư mục ghi file, mặc định `out/mcp/`).
+- Mẹo: gõ tên đường thì tâm khu đất nằm trên lòng đường; muốn AI đặt khối thì đưa toạ độ lô (chuột phải trên Google Maps để chép toạ độ).
+
+| Công cụ | Đầu vào | Đầu ra |
+|---|---|---|
+| `coverage` | — | các gói có sẵn: phạm vi, số nhà, mức tin, nguồn + giấy phép |
+| `find_site` | `query` (tên đường / địa danh) hoặc `lat` + `lon`; `r` 200–800 bước 50 | `site_id`, số nhà theo mức tin, cảnh báo (vùng trống, khung chạm mép gói, tâm nằm trên đường) |
+| `list_tiles` | — | 22 tấm, trạng thái, câu hỏi từng tấm trả lời, tham số |
+| `create_tile` | `tile`, `style`, `lang`, `params`, `use_proposal` | file SVG + các số chính của tấm |
+| `describe_site` | `lang`, `use_proposal`, `date` | số liệu tổng quan kèm nguồn, cách tính, mức tin; gió theo mùa (hướng = **thổi tới từ**) |
+| `set_proposal` | `boundary`, `masses` | kiểm khuôn; diện tích sàn, hệ số sử dụng đất, mật độ, chiều cao lớn nhất |
+| `get_file` | `kind`: `3dm` · `svg_all` · `site_json` · `proposal_json` | đường dẫn file tuyệt đối |
+
+## Dựng dữ liệu cho vùng khác
+
+Dành cho người làm phát triển; **dùng app thì không cần**. Gói mẫu được cắt từ một gói do pipeline dựng. Muốn dựng gói lõi TP.HCM đầy đủ (24 phường, ≈ 134.000 nhà, 28 MB) hay chỉnh cho vùng khác thì cần **Python 3.12** và mạng internet (Overture Maps trên S3, Google Open Buildings, Open-Meteo, Copernicus DEM, Meta canopy height). Lệnh dưới đây cho Windows; macOS / Linux thay `py -3.12` bằng `python3.12`.
+
+```
+py -3.12 -m pip install -r pipeline/requirements.txt
+py -3.12 pipeline/run.py core                                      # M1 tải → M2 ghép → M3 kiểm → M4 đóng gói (+ cổng phát hành)
+py -3.12 pipeline/sample_pack.py data/packs/vn-hcm/v2026.Q4-core   # cắt gói mẫu nhỏ từ gói đó
+```
+
+Chạy được từng bước (`pipeline/m1_fetch.py core` …); phần đã xong trong `data/work/` được bỏ qua, nên chạy dở thì chạy lại là tiếp. Vùng và phiên bản nguồn đặt trong `pipeline/config.py`. Khi đã có gói đầy đủ, app và MCP tự dùng nó thay gói mẫu. Dựng gói cho việc thương mại: đọc [điều khoản Open-Meteo](https://open-meteo.com/en/terms) trước.
+
+Giới hạn cứng: pipeline, bộ cắt và app từ chối mọi vùng **phía đông 109,5° Đông** (vùng biển và hải đảo). Xem DISCLAIMER.
+
+## Cho người phát triển
+
+`npm test` kiểm khuôn dữ liệu, mọi tấm so với bản vàng đã duyệt, .3dm, bộ cắt và MCP. Cấu trúc thư mục, sơ đồ hệ thống: [README tiếng Anh](README.md#for-developers). Góp ý mã: [CONTRIBUTING.md](CONTRIBUTING.md). Ghi chú phát triển và số đo: [docs/dev-notes.md](docs/dev-notes.md).
+
+## Giấy phép và ghi nguồn dữ liệu
+
+- **Mã nguồn:** [MIT](LICENSE). Thư viện bên thứ ba: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+- **Dữ liệu:** không theo MIT. Mỗi lớp giữ giấy phép của nguồn; các lớp từ Overture / OpenStreetMap theo **ODbL 1.0**. Bảng đầy đủ và ý nghĩa với tấm, model, file khu đất bạn tạo ra: [DATA-LICENSE.md](DATA-LICENSE.md). Khi dùng lại tấm, giữ nguyên dòng ghi nguồn in ở chân tấm.
+
+## Liên hệ
+
+Câu hỏi, báo lỗi: [GitHub Issues](https://github.com/vd-oncloud/iandmsite/issues) (tiếng Việt hoặc tiếng Anh).

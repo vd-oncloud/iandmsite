@@ -1,0 +1,15 @@
+node_modules/
+*.log
+.DS_Store
+__pycache__/
+out/
+data/*
+!data/packs/
+data/packs/*
+!data/packs/vn-hcm/
+data/packs/vn-hcm/*
+!data/packs/vn-hcm/v2026.Q4-sample/
+.env*
+*.local
+.vscode/
+.idea/

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>I&amp;M Site</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<!-- Layout "sheet book". States on <body data-st>: chon (pick) · cat (cutting) · kq (result). -->
+<body data-st="chon">
+  <header class="hd"><div class="wrap">
+    <div class="brand"><b>I&amp;M Site</b><span class="dot">.</span><small>PHÂN TÍCH KHU ĐẤT</small></div>
+    <div class="sp"></div>
+    <span class="lnk" id="pack" title="Gói dữ liệu vùng">…</span>
+    <span class="sg" data-k="lang" title="Ngôn ngữ chữ trên tấm (giao diện app là tiếng Việt) · Language of the sheets (the app interface is Vietnamese)"><button data-v="vi" class="on">VI</button><button data-v="en">EN</button></span>
+    <span class="sg" data-k="style"><button data-v="paper" class="on">Paper</button><button data-v="dark">Dark</button></span>
+  </div></header>
+
+  <section class="wrap hero1">
+    <div>
+      <h1>Một khu đất ở TP.HCM <span class="mut">— 18 tấm phân tích + model .3dm.</span></h1>
+      <p>Dữ liệu mở (Overture · OSM · Google Open Buildings · ERA5). Cắt ngay trong trình duyệt, không cần đăng nhập.</p>
+    </div>
+    <div class="meta">
+      <div><b id="m-n">…</b>nhà trong gói</div>
+      <div><b>18</b>tấm / khu đất</div>
+      <div><b id="m-v">…</b>gói dữ liệu</div>
+    </div>
+  </section>
+
+  <section class="wrap pick" id="pick">
+    <div class="ck-city"><span class="on">TP.HCM</span><span class="soon">Hà Nội · sắp có</span><span class="soon">Đà Nẵng · sắp có</span></div>
+    <div class="ck-chips" id="chips"></div>
+    <div class="ck-map">
+      <div id="map"></div>
+      <div class="ck-search">
+        <span class="q">⌕<input id="q" type="search" autocomplete="off" placeholder="vd: Lê Lợi, Pasteur, chợ Bến Thành" /></span>
+        <button class="find" id="find">Tìm</button>
+        <ul id="hits" class="hits" hidden></ul>
+      </div>
+      <div class="ck-tag" id="tag" hidden><i></i><span id="tag-name"></span><span class="mono" id="tag-ll"></span></div>
+    </div>
+    <div class="ck-bar">
+      <div class="ck-row" id="ctl">
+        <div><span class="lab">Khu đất</span><span class="ck-seg"><span class="on">Điểm</span><span class="off" title="Sắp có: Việt Nam chưa có bản đồ địa chính mở">Lô đất<sup>SẮP CÓ</sup></span><span class="off" title="Ranh khu đất (lô) vẽ trong chế độ Đề xuất, sau khi tạo tấm">Ranh<sup>ĐỀ XUẤT</sup></span></span></div>
+        <div><span class="lab">Hình</span><span class="ck-seg"><span class="on">Tròn</span><span class="off" title="Sắp có: bộ cắt hiện chỉ cắt tròn">Vuông<sup>SẮP CÓ</sup></span><span class="off" title="Sắp có: bộ cắt hiện chỉ cắt tròn">Chữ nhật<sup>SẮP CÓ</sup></span></span></div>
+        <div class="ck-rad"><span class="lab">Bán kính</span><span class="mono"><b id="rv">400 m</b></span><input id="r" type="range" min="200" max="800" step="50" value="400" /></div>
+        <div class="ck-go"><button id="go" disabled>Tạo tấm phân tích</button></div>
+      </div>
+      <div class="prog" id="prog" hidden></div>
+      <div class="ck-hint" id="hint">Bấm vào bản đồ, gõ tên đường / địa danh, hoặc kéo chấm đỏ để dời khu đất.</div>
+      <div class="ck-mass"><span>Khối đề xuất</span><span class="beta">MỚI</span><span class="mut">Tạo tấm xong, bật <b>Đề xuất</b> ở thanh trên: vẽ ranh, đặt khối hộp / đa giác, chốt khối để xem chiều cao, giờ nắng, mật độ, bóng đổ. Nạp khối concept từ .3dm / GLB: bản sau.</span></div>
+    </div>
+  </section>
+
+  <section class="wrap strip5" id="strip5"></section>
+
+  <section id="res" hidden>
+    <div class="st"><div class="wrap">
+      <div class="brand"><b>I&amp;M Site</b><span class="dot">.</span></div>
+      <img class="mini" id="mini" alt="" />
+      <div class="site"><b id="s-name">…</b><span class="mono mut" id="s-ll"></span></div>
+      <button class="edit" id="edit">✎ Sửa khu đất</button>
+      <div class="sp"></div>
+      <span class="sg mode" id="mode"><button data-m="ht" class="on">Hiện trạng</button><button data-m="dx">Đề xuất</button></span>
+      <span class="sg" data-k="style"><button data-v="paper" class="on">Paper</button><button data-v="dark">Dark</button></span>
+      <span class="sg" data-k="lang" title="Ngôn ngữ chữ trên tấm (giao diện app là tiếng Việt) · Language of the sheets (the app interface is Vietnamese)"><button data-v="vi" class="on">VI</button><button data-v="en">EN</button></span>
+      <div class="dd">
+        <button class="btn ink" id="dl">Tải xuống ▾</button>
+        <div class="menu" id="menu" hidden>
+          <button data-dl="3dm">Model .3dm <small>khối nhà, đường, cây, nước</small></button>
+          <button data-dl="zip">SVG cả bộ (.zip) <small>22 tấm</small></button>
+          <button data-dl="png">PNG tấm đang xem</button>
+          <button data-dl="json">Site JSON <small>dữ liệu đã cắt</small></button>
+        </div>
+      </div>
+    </div></div>
+    <div class="wrap facts" id="facts"></div>
+    <section class="pro" id="pro" hidden></section>
+    <section class="desk"><div class="wrap hero2">
+      <div class="sheet" id="sheet"></div>
+      <div class="info" id="info"></div>
+    </div></section>
+    <section class="wrap idx"><div class="row" id="idx"></div></section>
+    <footer class="wrap foot mut" id="foot"></footer>
+  </section>
+
+  <div class="lbx" id="lbx" hidden>
+    <div class="stage"><div class="lb-tile" id="lb-tile"></div>
+      <button class="arr l" data-go="-1" aria-label="Tấm trước">←</button><button class="arr r" data-go="1" aria-label="Tấm sau">→</button>
+      <button class="x" id="lb-x" aria-label="Đóng">✕</button></div>
+    <div class="side" id="lb-side"></div>
+    <div class="fs" id="lb-fs"></div>
+  </div>
+  <div class="status" id="status" hidden></div>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

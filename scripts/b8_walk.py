@@ -1,0 +1,154 @@
+"""B8 gate: walk the new-user path in a real browser (Chromium via playwright) and screenshot every step.
+Same steps on any dev server, so a clean clone (sample pack) and the lab copy (core pack) can be put side by side.
+Run: py -3.12 scripts/b8_walk.py <outDir> [--url http://localhost:5178] [--q "le loi"]
+Steps: 01 open · 02 point outside the pack · 03 search by name · 04 site chosen · 05 sheets · 06 index · 07 lightbox ·
+08 download menu (+ 3dm / zip / png / json saved as the browser saves them) · 09 Đề xuất sketch · 10 Chốt khối (+ 3dm
+with the Proposal layer) · 11 Dark + EN. Writes walk.json (timings, sizes, numbers shown, page errors). Exits 1 on any page error."""
+import sys, json, time, zipfile
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+opt = lambda k, d=None: sys.argv[sys.argv.index(k) + 1] if k in sys.argv else d
+out = Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True)
+url = opt("--url", "http://localhost:5178/")
+q = opt("--q", "le loi")
+errors, rep = [], {"url": url}
+W, H = 1280, 800
+
+def shot(pg, name, top=None):
+    if top: pg.evaluate(f"document.querySelector('{top}').scrollIntoView({{block:'start'}})")
+    pg.wait_for_timeout(400)
+    pg.screenshot(path=str(out / f"{name}.png"))
+
+def save_dl(pg, click, sub=""):
+    with pg.expect_download(timeout=180000) as dl:
+        click()
+    f = out / "tai" / sub / dl.value.suggested_filename
+    f.parent.mkdir(parents=True, exist_ok=True)
+    dl.value.save_as(str(f))
+    return f
+
+with sync_playwright() as p:
+    br = p.chromium.launch()
+    pg = br.new_page(viewport=dict(width=W, height=H), accept_downloads=True, device_scale_factor=1)
+    pg.on("pageerror", lambda e: errors.append("pageerror: " + str(e)))
+    pg.on("console", lambda m: m.type == "error" and errors.append("console: " + m.text))
+    t = time.perf_counter()
+    pg.goto(url, wait_until="networkidle")
+    pg.wait_for_function("window.__iandm !== undefined", timeout=30000)
+    pg.wait_for_timeout(1500)  # basemap tiles
+    rep["mo_trang_s"] = round(time.perf_counter() - t, 2)
+    rep["chips"] = pg.eval_on_selector_all("#chips button", "els => els.map(e => e.textContent + (e.disabled ? ' [khoá]' : ''))")
+    rep["goi"] = pg.inner_text("#pack")
+    shot(pg, "01_mo-trang")
+
+    # 02 a point outside the pack (Thủ Đức), as a click on the map would do
+    pg.evaluate("window.__iandm.pick(106.7700, 10.8500)")
+    pg.wait_for_timeout(300)
+    rep["ngoai_goi"] = pg.inner_text("#hint")
+    shot(pg, "02_diem-ngoai-goi")
+
+    # 03 search by name, no accents
+    pg.fill("#q", q)
+    pg.click("#find")
+    pg.wait_for_timeout(300)
+    if pg.is_hidden("#hits"):
+        pg.type("#q", " ")
+        pg.wait_for_timeout(300)
+    rep["tim"] = pg.eval_on_selector_all("#hits li", "els => els.slice(0, 6).map(e => e.innerText.replace(/\\n/g, ' '))")
+    shot(pg, "03_tim-ten")
+    if rep["tim"]:
+        pg.click("#hits li >> nth=0")
+    else:
+        pg.click('#chips button:has-text("Bến Thành")')
+    pg.wait_for_timeout(800)
+    rep["khu_dat"] = pg.inner_text("#tag")
+    shot(pg, "04_da-chon")
+
+    # 05 Tạo tấm phân tích
+    t = time.perf_counter()
+    pg.click("#go")
+    pg.wait_for_function("document.body.dataset.st === 'kq' || document.querySelector('#hint').classList.contains('err')", timeout=180000)
+    rep["tao_tam_s"] = round(time.perf_counter() - t, 2)
+    if pg.evaluate("document.querySelector('#hint').classList.contains('err')"):
+        rep["loi_cat"] = pg.inner_text("#hint")
+    pg.wait_for_timeout(1000)
+    rep["site"] = pg.evaluate("(() => { const s = window.__iandm.state.site; return { id: s.id, buildings: s.buildings?.features?.length ?? s.buildings?.length }; })()")
+    rep["facts"] = pg.inner_text("#facts").replace("\n", " · ")
+    shot(pg, "05_tam-dau", "#res")
+    # 06 the index of all sheets
+    pg.evaluate("document.querySelector('#idx').scrollIntoView({block:'center'})")
+    pg.wait_for_timeout(500)
+    rep["so_tam_chi_muc"] = pg.eval_on_selector_all("#idx .ix", "els => els.length")
+    pg.screenshot(path=str(out / "06_chi-muc.png"))
+    # 06b the last two sheets (B6 Tổng quan, Bóng đổ) clicked in the index as a user would
+    for t_id in ["overview", "shadow"]:
+        n_err = len(errors)
+        pg.click(f'#idx .ix[data-t="{t_id}"]')
+        pg.wait_for_timeout(900)
+        rep[f"bam_{t_id}"] = {"loi_moi": errors[n_err:], "tieu_de_panel": pg.inner_text("#info h2") if pg.query_selector("#info h2") else None}
+    shot(pg, "06b_tam-18", "#res")
+    # 07 lightbox on Sun hours
+    pg.click('#idx .ix[data-t="sun"]')
+    pg.evaluate("document.querySelector('#res').scrollIntoView({block:'start'})")
+    pg.click("#sheet")
+    pg.wait_for_timeout(800)
+    shot(pg, "07_xem-lon")
+    pg.keyboard.press("Escape")
+    pg.click('#idx .ix[data-t="buildings"]')
+
+    # 08 download menu + every download
+    pg.evaluate("document.querySelector('#res').scrollIntoView({block:'start'})")
+    pg.click("#dl")
+    shot(pg, "08_menu-tai")
+    rep["menu"] = pg.eval_on_selector_all("#menu button", "els => els.map(e => e.innerText.replace(/\\n/g, ' '))")
+    tai = {}
+    for k in ["3dm", "zip", "png", "json"]:
+        if pg.is_hidden("#menu"): pg.click("#dl")
+        t = time.perf_counter()
+        f = save_dl(pg, lambda: pg.click(f'#menu button[data-dl="{k}"]'))
+        tai[k] = {"file": f.name, "MB": round(f.stat().st_size / 1048576, 2), "s": round(time.perf_counter() - t, 1)}
+        if k == "zip":
+            names = zipfile.ZipFile(f).namelist()
+            tai[k]["so_file"] = len(names)
+    rep["tai"] = tai
+
+    # 09 Đề xuất: boundary by clicks + one box, as a user sketches
+    pg.click('#mode button[data-m="dx"]')
+    pg.wait_for_selector(".pe-svg")
+    pg.evaluate("document.querySelector('#res').scrollIntoView({block:'start'})")
+    pg.wait_for_timeout(300)
+    box = pg.query_selector("#pe-canvas").bounding_box()
+    cx, cy = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    pg.click('#pe-tools button[data-t="ranh"]')
+    pts = [(-70, -50), (70, -55), (75, 50), (-65, 48)]
+    for dx, dy in pts:
+        pg.mouse.click(cx + dx, cy + dy); pg.wait_for_timeout(80)
+    pg.mouse.click(cx + pts[0][0], cy + pts[0][1])
+    pg.click('#pe-tools button[data-t="box"]')
+    pg.mouse.click(cx, cy)
+    pg.wait_for_timeout(300)
+    rep["phac_so_bo"] = pg.eval_on_selector_all('[data-o="kv"] > div', "els => els.map(e => e.innerText.replace(/\\n/g, ' '))")
+    shot(pg, "09_de-xuat-phac", "#res")
+    # 10 Chốt khối → 4 sheets recomputed with the mass, .3dm with the Proposal layer
+    t = time.perf_counter()
+    pg.click('button[data-a="lock"]')
+    pg.wait_for_selector(".pe-col .thumbs", timeout=120000)
+    rep["chot_s"] = round(time.perf_counter() - t, 2)
+    rep["chot_kv"] = pg.eval_on_selector_all(".pe-col .kv > div", "els => els.map(e => e.innerText.replace(/\\n/g, ' '))")
+    shot(pg, "10_de-xuat-chot", "#res")
+    f = save_dl(pg, lambda: pg.click('.pe-col button[data-a="3dm"]'), "de-xuat")
+    rep["tai_de_xuat_3dm"] = {"file": f.name, "MB": round(f.stat().st_size / 1048576, 2)}
+
+    # 11 Dark + EN (Hiện trạng)
+    pg.click('#mode button[data-m="ht"]')
+    pg.click('.hd .sg[data-k="style"] button[data-v="dark"]')
+    pg.click('.hd .sg[data-k="lang"] button[data-v="en"]')
+    pg.click('#idx .ix[data-t="height"]')
+    shot(pg, "11_dark-en", "#res")
+    br.close()
+
+rep["loi_trang"] = errors
+(out / "walk.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
+print(json.dumps({k: rep[k] for k in rep if k in ("mo_trang_s", "tao_tam_s", "site", "so_tam_chi_muc", "tai", "chot_s", "tai_de_xuat_3dm", "loi_trang")}, ensure_ascii=False))
+sys.exit(1 if errors else 0)

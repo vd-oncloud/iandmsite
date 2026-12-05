@@ -1,0 +1,24 @@
+{
+  "_doc": "Check A3b, computed BY HAND (not by code): GFA = Σ(footprint area × floors), floors = height / floor height when only height is given. Overlap in plan is NOT deducted (SPEC A3b wording); plan union shown for reference.",
+  "floor_height_m": 3.5,
+  "proposals": {
+    "p1-box": {
+      "work": "40 × 25 = 1000 m² × 12 = 12000",
+      "masses": { "m1": { "area_m2": 1000, "floors": 12 } },
+      "gfa_m2": 12000,
+      "plan_union_m2": 1000
+    },
+    "p2-overlap": {
+      "work": "m1 50 × 30 = 1500 × 8 = 12000 · m2 30 × 20 = 600 × 20 = 12000 · overlap x 155–180 × y −125…−110 = 25 × 15 = 375 → union 1500 + 600 − 375 = 1725",
+      "masses": { "m1": { "area_m2": 1500, "floors": 8 }, "m2": { "area_m2": 600, "floors": 20 } },
+      "gfa_m2": 24000,
+      "plan_union_m2": 1725
+    },
+    "p3-polygon": {
+      "work": "L = 40 × 15 + 15 × 20 = 900 m² · 31.5 / 3.5 = 9 floors · 900 × 9 = 8100 (rotation does not change area)",
+      "masses": { "m1": { "area_m2": 900, "floors": 9 } },
+      "gfa_m2": 8100,
+      "plan_union_m2": 900
+    }
+  }
+}

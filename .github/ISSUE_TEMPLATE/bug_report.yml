@@ -1,0 +1,39 @@
+name: Bug report / Báo lỗi
+description: Something does not work or a number looks wrong · Có gì không chạy hoặc số liệu sai
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "English or Vietnamese are both fine. · Viết tiếng Việt hay tiếng Anh đều được."
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? · Chuyện gì xảy ra?
+      description: What you did, what you expected, what you saw. A screenshot helps. · Bạn làm gì, mong gì, thấy gì. Có ảnh chụp càng tốt.
+    validations:
+      required: true
+  - type: input
+    id: site
+    attributes:
+      label: Site · Khu đất
+      description: Coordinates (lat, lon) and radius, or the street name you searched. · Toạ độ và bán kính, hoặc tên đường đã tìm.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where · Ở đâu
+      options: [Web app, MCP / AI assistant, .3dm in Rhino, Install / cài đặt, Data pipeline]
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Computer · Máy
+      description: "Windows / macOS / Linux, and the output of `node -v`. For AI: which app (Claude Code, Codex…)."
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Error text · Dòng báo lỗi
+      description: Copy the red lines from the terminal, if any. · Chép các dòng đỏ trong cửa sổ lệnh, nếu có.
+      render: text

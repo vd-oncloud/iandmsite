@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://iandmsite.app/schema/1/proposal.json",
+  "title": "I&M Site — Proposal",
+  "description": "User (or AI via MCP) concept for a site: one boundary polygon + simple masses. Written by M10 Proposal editor, merged into the Site context model by the core in Proposal mode. Everything here is confidence U (user input, unverified).",
+  "type": "object",
+  "required": ["kind", "schema_version", "id", "anchor", "state", "confidence", "author", "boundary", "hide_existing_inside", "floor_height_m", "masses"],
+  "properties": {
+    "kind": { "const": "proposal" },
+    "schema_version": { "$ref": "common.json#/$defs/schemaVersion" },
+    "id": { "$ref": "common.json#/$defs/id" },
+    "name": { "type": "string", "maxLength": 120 },
+    "site_context": { "$ref": "common.json#/$defs/id", "description": "Site context id this proposal was drawn on (optional; anchor is what binds it)." },
+    "anchor": { "$ref": "common.json#/$defs/anchor" },
+    "state": {
+      "description": "sketch = Phác (simple base, no calculation) · locked = Chốt khối (reaction tiles computed). Editing a locked proposal returns it to sketch.",
+      "enum": ["sketch", "locked"]
+    },
+    "confidence": { "const": "U" },
+    "author": {
+      "type": "object",
+      "required": ["kind"],
+      "properties": {
+        "kind": { "enum": ["user", "ai"] },
+        "tool": { "type": "string", "minLength": 1, "description": "For kind=ai: connector/tool that placed it, e.g. mcp:place_mass." }
+      },
+      "additionalProperties": false
+    },
+    "boundary": {
+      "description": "Site boundary (ranh) drawn by the user, local metres; null = not drawn yet.",
+      "anyOf": [{ "$ref": "common.json#/$defs/Polygon" }, { "type": "null" }]
+    },
+    "hide_existing_inside": { "type": "boolean", "description": "Hide existing buildings inside the boundary (default on, has a toggle)." },
+    "floor_height_m": { "type": "number", "minimum": 2, "maximum": 10, "description": "Used to convert between floors and height (default 3.5)." },
+    "masses": {
+      "type": "array",
+      "maxItems": 200,
+      "items": { "$ref": "#/$defs/mass" }
+    }
+  },
+  "additionalProperties": false,
+
+  "$defs": {
+    "massCommon": {
+      "description": "position = insertion point in site coordinates; rotation_deg counter-clockwise about it; base_m = bottom elevation (0 = ground). Masses may overlap in plan.",
+      "type": "object",
+      "required": ["id", "shape", "position", "rotation_deg"],
+      "properties": {
+        "id": { "$ref": "common.json#/$defs/id" },
+        "label": { "type": "string", "maxLength": 60 },
+        "position": { "$ref": "common.json#/$defs/point" },
+        "rotation_deg": { "type": "number", "minimum": -360, "maximum": 360 },
+        "base_m": { "type": "number", "minimum": 0, "default": 0 },
+        "floors": { "type": "integer", "minimum": 1, "maximum": 200 },
+        "height_m": { "type": "number", "exclusiveMinimum": 0, "maximum": 700 }
+      },
+      "anyOf": [{ "type": "object", "required": ["floors"] }, { "type": "object", "required": ["height_m"] }]
+    },
+    "mass": {
+      "oneOf": [
+        {
+          "description": "Box: length along local x, width along local y, centred on position before rotation.",
+          "type": "object",
+          "allOf": [{ "$ref": "#/$defs/massCommon" }],
+          "properties": {
+            "id": true, "label": true, "position": true, "rotation_deg": true, "base_m": true, "floors": true, "height_m": true,
+            "shape": { "const": "box" },
+            "length_m": { "type": "number", "exclusiveMinimum": 0, "maximum": 1000 },
+            "width_m": { "type": "number", "exclusiveMinimum": 0, "maximum": 1000 }
+          },
+          "required": ["length_m", "width_m"],
+          "additionalProperties": false
+        },
+        {
+          "description": "Extruded polygon: footprint in local coordinates relative to position, then rotated.",
+          "type": "object",
+          "allOf": [{ "$ref": "#/$defs/massCommon" }],
+          "properties": {
+            "id": true, "label": true, "position": true, "rotation_deg": true, "base_m": true, "floors": true, "height_m": true,
+            "shape": { "const": "polygon" },
+            "footprint": { "$ref": "common.json#/$defs/Polygon" }
+          },
+          "required": ["footprint"],
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

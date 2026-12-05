@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://iandmsite.app/schema/1/region-pack.json",
+  "title": "I&M Site — Region pack manifest",
+  "description": "Manifest of one immutable, versioned Region pack in R2 (output of pipeline M4). Lists sources, licence per layer, files and the building confidence ratio. A pack whose manifest fails this schema must not be published (check B1).",
+  "type": "object",
+  "required": ["kind", "schema_version", "id", "version", "status", "name", "built_at", "pipeline", "extent", "sources", "layers", "confidence"],
+  "properties": {
+    "kind": { "const": "region-pack" },
+    "schema_version": { "$ref": "common.json#/$defs/schemaVersion" },
+    "id": { "$ref": "common.json#/$defs/id", "description": "Region id, e.g. vn-hcm." },
+    "version": { "$ref": "#/$defs/packVersion" },
+    "status": { "enum": ["sample", "release"], "description": "sample = test fixture, never served to users." },
+    "name": { "$ref": "common.json#/$defs/localized" },
+    "built_at": { "$ref": "common.json#/$defs/date" },
+    "pipeline": {
+      "type": "object",
+      "required": ["version"],
+      "properties": {
+        "version": { "type": "string", "minLength": 1 },
+        "commit": { "type": "string", "pattern": "^[0-9a-f]{7,40}$" }
+      },
+      "additionalProperties": false
+    },
+    "extent": {
+      "type": "object",
+      "required": ["bbox_wgs84", "epsg"],
+      "properties": {
+        "bbox_wgs84": {
+          "description": "[west, south, east, north]",
+          "type": "array",
+          "prefixItems": [
+            { "type": "number", "minimum": -180, "maximum": 180 },
+            { "type": "number", "minimum": -90, "maximum": 90 },
+            { "type": "number", "minimum": -180, "maximum": 180 },
+            { "type": "number", "minimum": -90, "maximum": 90 }
+          ],
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "epsg": { "type": "integer", "minimum": 1024, "description": "Projected CRS used for local metre coordinates (UTM zone)." }
+      },
+      "additionalProperties": false
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "common.json#/$defs/source" }
+    },
+    "layers": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/layer" }
+    },
+    "confidence": { "$ref": "#/$defs/confidenceSummary" },
+    "gazetteer": {
+      "type": "object",
+      "required": ["path", "entries"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "entries": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "building_merge": {
+      "description": "Check B4: buildings before/after filling gaps from Open Buildings v3.",
+      "type": "object",
+      "required": ["before", "added", "duplicates_dropped", "after"],
+      "properties": {
+        "before": { "type": "integer", "minimum": 0 },
+        "added": { "type": "integer", "minimum": 0 },
+        "duplicates_dropped": { "type": "integer", "minimum": 0 },
+        "after": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "notes": { "type": "string" }
+  },
+  "additionalProperties": false,
+
+  "$defs": {
+    "packVersion": {
+      "description": "Quarterly version, optional suffix: v2026.Q4, v2026.Q4-sample.",
+      "type": "string",
+      "pattern": "^v[0-9]{4}\\.Q[1-4](-[a-z0-9]+)?$"
+    },
+    "layer": {
+      "type": "object",
+      "required": ["id", "sources", "license", "feature_count", "files"],
+      "properties": {
+        "id": {
+          "enum": ["buildings", "roads", "green", "water", "landuse", "trees", "landmarks", "wind", "terrain", "facilities"]
+        },
+        "sources": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "common.json#/$defs/id" }
+        },
+        "license": {
+          "description": "Licences that apply to this layer (one per contributing source).",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "common.json#/$defs/license" }
+        },
+        "feature_count": { "type": "integer", "minimum": 0 },
+        "files": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["path", "format"],
+            "properties": {
+              "path": { "type": "string", "minLength": 1 },
+              "format": { "enum": ["geoparquet", "pmtiles", "json", "site-context-json"] },
+              "bytes": { "type": "integer", "minimum": 0 },
+              "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "levelShare": {
+      "type": "object",
+      "required": ["count", "ratio"],
+      "properties": {
+        "count": { "type": "integer", "minimum": 0 },
+        "ratio": { "type": "number", "minimum": 0, "maximum": 1 }
+      },
+      "additionalProperties": false
+    },
+    "confidenceSummary": {
+      "description": "Building confidence A/B/C over the whole pack; D only if a tool estimated heights.",
+      "type": "object",
+      "required": ["scope", "total", "A", "B", "C"],
+      "properties": {
+        "scope": { "const": "buildings" },
+        "total": { "type": "integer", "minimum": 0 },
+        "A": { "$ref": "#/$defs/levelShare" },
+        "B": { "$ref": "#/$defs/levelShare" },
+        "C": { "$ref": "#/$defs/levelShare" },
+        "D": { "$ref": "#/$defs/levelShare" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

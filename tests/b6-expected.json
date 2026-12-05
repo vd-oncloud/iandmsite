@@ -1,0 +1,54 @@
+{
+ "sample": "site-context.ben-thanh.json",
+ "a3b": {
+  "p1-box": {
+   "gfa_m2": 12000.0,
+   "gfa_sum_m2": 12000.0,
+   "footprint_m2": 1000.0,
+   "hidden": 4,
+   "boundary_m2": 5400.0,
+   "max_h": 42.0
+  },
+  "p2-overlap": {
+   "gfa_m2": 21000.0,
+   "gfa_sum_m2": 24000.0,
+   "footprint_m2": 1725.0,
+   "hidden": 4,
+   "boundary_m2": 5400.0,
+   "max_h": 70.0
+  },
+  "p3-polygon": {
+   "gfa_m2": 8100.0,
+   "gfa_sum_m2": 8100.0,
+   "footprint_m2": 900.0,
+   "hidden": 4,
+   "boundary_m2": 5400.0,
+   "max_h": 31.5
+  }
+ },
+ "overview": {
+  "n": 934,
+  "built_m2": 144557.6,
+  "frame_m2": 502654.0,
+  "tallest": 193,
+  "green_water_m2": 36351.7,
+  "roads_km": 19.214,
+  "conf_c": 205
+ },
+ "shadow": {
+  "sun": {
+   "alt": 32.59976238985312,
+   "az": 232.98907345737416,
+   "gamma": 0.31746434570187027
+  },
+  "existing": {
+   "ground_m2": 358096.4,
+   "shade_m2": 119805.3
+  },
+  "p2": {
+   "added_m2": 877.6,
+   "lost_m2": 342.6,
+   "ground_m2": 357241.7
+  }
+ }
+}

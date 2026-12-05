@@ -1,0 +1,183 @@
+{
+  "id": "dark",
+  "label": {
+    "vi": "Dark",
+    "en": "Dark"
+  },
+  "color": {
+    "bg": "#1b1a19",
+    "map_bg": "#1b1a19",
+    "text": "#e8e4dc",
+    "text_muted": "#9a9084",
+    "rule": "#57524b",
+    "accent": "#e0522c",
+    "tier": [
+      "#3d3a35",
+      "#625d55",
+      "#8d867b",
+      "#bdb5a8",
+      "#f0ebe1"
+    ],
+    "no_data": "#2b2926",
+    "road_major": "#4d4841",
+    "road_minor": "#34312d",
+    "green": "#334232",
+    "water": "#24404f",
+    "green_strong": "#55804c",
+    "water_strong": "#3f7591",
+    "context": "#2f2d2a",
+    "frame": "#e0522c"
+  },
+  "frame_w": 1.2,
+  "road_scale": 6,
+  "dots": null,
+  "hatch": {
+    "size": 3.2,
+    "w": 0.6,
+    "angle": 45
+  },
+  "font": {
+    "sans": "'IBM Plex Sans', 'Segoe UI', Arial, sans-serif",
+    "mono": "'IBM Plex Mono', Consolas, 'Courier New', monospace",
+    "web": "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;600&display=swap"
+  },
+  "base": {
+    "roads": false,
+    "green": false,
+    "water": false
+  },
+  "labels": null,
+  "tiles": {
+    "buildings": {
+      "figure": "#ece7dd"
+    },
+    "height": {
+      "tier": [
+        "#76411b",
+        "#99531f",
+        "#c8702c",
+        "#e8994f",
+        "#f8c992"
+      ],
+      "no_data": "#5d6b7d"
+    },
+    "highrise": {
+      "sel": "#f0553c",
+      "other": "#3a3733",
+      "no_data": "#4b5260"
+    },
+    "lowrise": {
+      "sel": "#5d9fe0",
+      "other": "#3a3733",
+      "no_data": "#4b5260"
+    },
+    "green": {
+      "green_strong": "#4fae66",
+      "water_strong": "#4f97d4",
+      "context": "#2f2d2a"
+    },
+    "roads": {
+      "road_lv": [
+        "#ff9466",
+        "#e5553a",
+        "#a8442c",
+        "#78726a",
+        "#57524b"
+      ]
+    },
+    "wind": {
+      "tier": [
+        "#24496c",
+        "#32669a",
+        "#4683c0",
+        "#73aee0",
+        "#b3d6f3"
+      ]
+    },
+    "confidence": {
+      "conf_A": "#2fb38f",
+      "conf_B": "#5a9ee0",
+      "conf_Cs": "#e2a93c",
+      "conf_Cn": "#ef5b45",
+      "conf_D": "#7d776e"
+    },
+    "use": {
+      "use_residential": "#c09910",
+      "use_commercial": "#db3012",
+      "use_education": "#2da6fa",
+      "use_health": "#0f825e",
+      "use_religion": "#cc83b4",
+      "use_civic": "#d7d7d7",
+      "use_industrial": "#6959ae",
+      "use_none": "#2f2d2a"
+    },
+    "facilities": {
+      "fac_education": "#2da6fa",
+      "fac_health": "#0f825e",
+      "fac_religion": "#cc83b4",
+      "fac_civic": "#d7d7d7",
+      "fac_culture": "#ca8a10",
+      "fac_market": "#db3012",
+      "fac_sport": "#5cb572",
+      "context": "#2f2d2a"
+    },
+    "trees": {
+      "tree_band": [
+        "#2e5a2a",
+        "#4f9a4f",
+        "#9fd68a"
+      ],
+      "context": "#2f2d2a"
+    },
+    "terrain": {
+      "terrain_ramp": [
+        "#6b5638",
+        "#b08a5a",
+        "#ecd2a8"
+      ],
+      "context": "#2f2d2a"
+    },
+    "walking": {
+      "walk_band": [
+        "#30c8cf",
+        "#f99603",
+        "#d4407c",
+        "#516bd1"
+      ],
+      "walk_none": "#3d3d3d",
+      "context": "#2f2d2a"
+    },
+    "block": {
+      "block_band": [
+        "#403355",
+        "#62547e",
+        "#8974b6",
+        "#b299e1",
+        "#d8c8f2"
+      ],
+      "block_cut": "#2f2d2a",
+      "block_island": "#3a3733"
+    },
+    "density": {
+      "far_band": [
+        "#744037",
+        "#975b4d",
+        "#cb6d56",
+        "#ee8c6d",
+        "#f7bba3"
+      ],
+      "block_island": "#3a3733"
+    },
+    "sun": {
+      "sun_band": [
+        "#232150",
+        "#4b3f80",
+        "#8a5a88",
+        "#c97a63",
+        "#e8b24e",
+        "#f6e07a"
+      ],
+      "sun_bld": "#6f6a62"
+    }
+  }
+}

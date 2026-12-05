@@ -1,0 +1,314 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://iandmsite.app/schema/1/site-context.json",
+  "title": "I&M Site — Site context model",
+  "description": "Everything known about one site, cut from a Region pack around a centre. Output of M6, input of M7 (calculators), M8 (tiles), M9 (export) and the MCP tools. Local metre coordinates around the site centre.",
+  "type": "object",
+  "required": ["kind", "schema_version", "id", "name", "anchor", "frame", "region_pack", "sources", "buildings", "roads", "green", "water", "landmarks", "summary"],
+  "properties": {
+    "kind": { "const": "site-context" },
+    "schema_version": { "$ref": "common.json#/$defs/schemaVersion" },
+    "id": { "$ref": "common.json#/$defs/id" },
+    "name": { "$ref": "common.json#/$defs/localized" },
+    "anchor": { "$ref": "common.json#/$defs/anchor" },
+    "frame": { "$ref": "#/$defs/frame" },
+    "region_pack": {
+      "type": "object",
+      "required": ["id", "version"],
+      "properties": {
+        "id": { "$ref": "common.json#/$defs/id" },
+        "version": { "$ref": "region-pack.json#/$defs/packVersion" }
+      },
+      "additionalProperties": false
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "common.json#/$defs/source" }
+    },
+    "buildings": { "type": "array", "items": { "$ref": "#/$defs/building" } },
+    "roads": { "type": "array", "items": { "$ref": "#/$defs/road" } },
+    "green": { "type": "array", "items": { "$ref": "#/$defs/areaFeature" } },
+    "water": { "type": "array", "items": { "$ref": "#/$defs/areaFeature" } },
+    "road_area": { "$ref": "#/$defs/roadArea" },
+    "landmarks": { "type": "array", "items": { "$ref": "#/$defs/landmark" } },
+    "wind": { "$ref": "#/$defs/wind" },
+    "facilities": { "type": "array", "items": { "$ref": "#/$defs/facility" } },
+    "trees": { "type": "array", "items": { "$ref": "#/$defs/treePatch" } },
+    "terrain": { "$ref": "#/$defs/terrain" },
+    "summary": { "$ref": "#/$defs/summary" }
+  },
+  "additionalProperties": false,
+
+  "$defs": {
+    "frame": {
+      "description": "Site frame (khung). Features are kept inside frame + buffer_m; in_frame on each building marks the ones inside the frame itself.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["shape", "radius_m", "buffer_m"],
+          "properties": {
+            "shape": { "const": "circle" },
+            "radius_m": { "type": "number", "exclusiveMinimum": 0, "maximum": 2000 },
+            "buffer_m": { "type": "number", "minimum": 0 }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["shape", "radius_m", "buffer_m"],
+          "properties": {
+            "shape": { "const": "square" },
+            "radius_m": { "type": "number", "exclusiveMinimum": 0, "maximum": 2000, "description": "Half side length." },
+            "buffer_m": { "type": "number", "minimum": 0 }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["shape", "width_m", "height_m", "buffer_m"],
+          "properties": {
+            "shape": { "const": "rect" },
+            "width_m": { "type": "number", "exclusiveMinimum": 0, "maximum": 4000 },
+            "height_m": { "type": "number", "exclusiveMinimum": 0, "maximum": 4000 },
+            "rotation_deg": { "type": "number", "minimum": -360, "maximum": 360, "default": 0 },
+            "buffer_m": { "type": "number", "minimum": 0 }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["shape", "boundary", "buffer_m", "confidence"],
+          "properties": {
+            "shape": { "const": "polygon" },
+            "boundary": { "$ref": "common.json#/$defs/Polygon" },
+            "buffer_m": { "type": "number", "minimum": 0 },
+            "confidence": { "const": "U", "description": "A drawn boundary is user input." }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+
+    "building": {
+      "type": "object",
+      "required": ["id", "footprint", "area_m2", "height_m", "tier", "confidence", "height_source", "footprint_source", "in_frame"],
+      "properties": {
+        "id": { "$ref": "common.json#/$defs/id" },
+        "footprint": { "$ref": "common.json#/$defs/Areal" },
+        "area_m2": { "type": "number", "exclusiveMinimum": 0 },
+        "height_m": { "type": ["number", "null"], "exclusiveMinimum": 0, "maximum": 700 },
+        "tier": {
+          "description": "Height tier by floors: 1 < 7 m · 2 7–14 · 3 14–28 · 4 28–55 · 5 > 55 m; null = no height.",
+          "type": ["integer", "null"],
+          "minimum": 1,
+          "maximum": 5
+        },
+        "confidence": {
+          "description": "Existing buildings use A/B/C, D if a tool estimated the height. U only exists in Proposal.",
+          "enum": ["A", "B", "C", "D"]
+        },
+        "height_source": { "anyOf": [{ "$ref": "common.json#/$defs/id" }, { "type": "null" }] },
+        "height_method": { "type": "string", "minLength": 1, "description": "How the height was obtained: 'source' (Overture height), 'num-floors-x3.3' (Overture num_floors × 3.3 m) or 'gob-2.5d-p90' (Google 2.5D)." },
+        "footprint_source": { "$ref": "common.json#/$defs/id" },
+        "in_frame": { "type": "boolean" },
+        "use": {
+          "description": "Ground-floor use group (B5 Building use): from the building's own Overture tag (use_confidence A) or voted by Overture places inside / within 5 m (C). Absent = unknown.",
+          "enum": ["education", "health", "religion", "civic", "commercial", "industrial", "residential"]
+        },
+        "use_source": { "$ref": "common.json#/$defs/id" },
+        "use_confidence": { "enum": ["A", "B", "C", "D"] }
+      },
+      "dependentRequired": { "use": ["use_source", "use_confidence"], "use_source": ["use"], "use_confidence": ["use"] },
+      "additionalProperties": false
+    },
+
+    "road": {
+      "type": "object",
+      "required": ["id", "class", "level", "name", "geometry", "source"],
+      "properties": {
+        "id": { "$ref": "common.json#/$defs/id" },
+        "class": {
+          "enum": ["motorway", "trunk", "primary", "secondary", "tertiary", "residential", "living_street", "unclassified", "service", "pedestrian", "footway", "steps", "path", "track", "cycleway", "bridleway", "sidewalk", "crosswalk", "unknown"]
+        },
+        "level": {
+          "description": "Road level used for labels/styling: 1 motorway/trunk/primary · 2 secondary · 3 tertiary · 4 local streets · 5 service & paths.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "name": { "type": ["string", "null"], "minLength": 1 },
+        "geometry": { "$ref": "common.json#/$defs/Linear" },
+        "source": { "$ref": "common.json#/$defs/id" }
+      },
+      "additionalProperties": false
+    },
+
+    "facility": {
+      "description": "Public facility (B5): a land-use parcel or tagged building (geometry, confidence A) or a very confident Overture place (point only, C). position = where the marker goes (representative point).",
+      "type": "object",
+      "required": ["id", "kind", "name", "position", "source", "confidence"],
+      "properties": {
+        "id": { "$ref": "common.json#/$defs/id" },
+        "kind": { "enum": ["education", "health", "religion", "civic", "culture", "market", "sport"] },
+        "name": { "type": ["string", "null"] },
+        "geometry": { "$ref": "common.json#/$defs/Areal" },
+        "position": { "$ref": "common.json#/$defs/point" },
+        "source": { "$ref": "common.json#/$defs/id" },
+        "confidence": { "$ref": "common.json#/$defs/confidence" }
+      },
+      "additionalProperties": false
+    },
+
+    "treePatch": {
+      "description": "Tree canopy patch from a canopy height model, by height band (1: 5–10 m · 2: 10–20 m · 3: ≥ 20 m), cut to frame + buffer.",
+      "type": "object",
+      "required": ["id", "band", "geometry", "source"],
+      "properties": {
+        "id": { "$ref": "common.json#/$defs/id" },
+        "band": { "type": "integer", "minimum": 1, "maximum": 3 },
+        "geometry": { "$ref": "common.json#/$defs/Areal" },
+        "source": { "$ref": "common.json#/$defs/id" }
+      },
+      "additionalProperties": false
+    },
+
+    "terrain": {
+      "description": "Ground elevation estimate on a local square grid (metres above the DEM datum), row-major from the south-west node: z[j * nx + i] at (x0 + i * step_m, y0 + j * step_m). Bilinear from the pack's DEM grid.",
+      "type": "object",
+      "required": ["source", "method", "confidence", "step_m", "x0", "y0", "nx", "ny", "z"],
+      "properties": {
+        "source": { "$ref": "common.json#/$defs/id" },
+        "method": { "type": "string", "minLength": 1 },
+        "confidence": { "$ref": "common.json#/$defs/confidence" },
+        "step_m": { "type": "number", "exclusiveMinimum": 0 },
+        "x0": { "type": "number" },
+        "y0": { "type": "number" },
+        "nx": { "type": "integer", "minimum": 2 },
+        "ny": { "type": "integer", "minimum": 2 },
+        "z": { "type": "array", "items": { "type": ["number", "null"] } }
+      },
+      "additionalProperties": false
+    },
+
+    "areaFeature": {
+      "type": "object",
+      "required": ["id", "class", "geometry", "source"],
+      "properties": {
+        "id": { "$ref": "common.json#/$defs/id" },
+        "class": { "type": "string", "pattern": "^[a-z_]+$" },
+        "geometry": { "$ref": "common.json#/$defs/Areal" },
+        "source": { "$ref": "common.json#/$defs/id" }
+      },
+      "additionalProperties": false
+    },
+
+    "roadArea": {
+      "description": "Road surface (mặt đường) for the .3dm and filled base maps: road centre lines buffered by an assumed width per class, merged and cut to frame + buffer. Widths are assumptions, not measured.",
+      "type": "object",
+      "required": ["geometry", "method", "widths_m", "confidence", "source"],
+      "properties": {
+        "geometry": { "$ref": "common.json#/$defs/Areal" },
+        "method": { "type": "string", "minLength": 1 },
+        "widths_m": { "type": "object", "additionalProperties": { "type": "number", "exclusiveMinimum": 0 } },
+        "confidence": { "$ref": "common.json#/$defs/confidence" },
+        "source": { "$ref": "common.json#/$defs/id" }
+      },
+      "additionalProperties": false
+    },
+
+    "landmark": {
+      "description": "Hand-picked by the lab per region; never raw Overture POI.",
+      "type": "object",
+      "required": ["id", "name", "kind", "position", "source", "confidence", "curated_by"],
+      "properties": {
+        "id": { "$ref": "common.json#/$defs/id" },
+        "name": { "$ref": "common.json#/$defs/localized" },
+        "kind": { "type": "string", "pattern": "^[a-z_]+$" },
+        "position": { "$ref": "common.json#/$defs/point" },
+        "source": { "$ref": "common.json#/$defs/id" },
+        "confidence": { "$ref": "common.json#/$defs/confidence" },
+        "curated_by": { "const": "lab" },
+        "note": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+
+    "levelCounts": {
+      "type": "object",
+      "required": ["A", "B", "C", "D"],
+      "properties": {
+        "A": { "type": "integer", "minimum": 0 },
+        "B": { "type": "integer", "minimum": 0 },
+        "C": { "type": "integer", "minimum": 0 },
+        "D": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+
+    "wind": {
+      "description": "Regional climate wind (wind rose only, ERA5 pre-computed by pipeline M2), from the pack's wind point nearest the site centre. Not a simulation of wind on the site.",
+      "type": "object",
+      "required": ["source", "years", "height_m", "directions", "direction_convention", "speed_bins_ms", "calm_below_ms", "seasons", "cell", "distance_km", "roses"],
+      "properties": {
+        "source": { "$ref": "common.json#/$defs/id" },
+        "years": { "type": "array", "items": { "type": "integer" }, "minItems": 2, "maxItems": 2 },
+        "height_m": { "type": "number" },
+        "directions": { "type": "integer", "minimum": 4 },
+        "direction_convention": { "type": "string" },
+        "speed_bins_ms": { "type": "array", "items": { "type": "number", "minimum": 0 }, "minItems": 1 },
+        "calm_below_ms": { "type": "number", "minimum": 0 },
+        "seasons": { "type": "object", "additionalProperties": { "type": "array", "items": { "type": "integer", "minimum": 1, "maximum": 12 } } },
+        "cell": {
+          "type": "object", "required": ["lon", "lat", "cell_deg"],
+          "properties": { "lon": { "type": "number" }, "lat": { "type": "number" }, "cell_deg": { "type": "number", "exclusiveMinimum": 0 } },
+          "additionalProperties": false
+        },
+        "distance_km": { "type": "number", "minimum": 0 },
+        "roses": { "type": "object", "required": ["year"], "additionalProperties": { "$ref": "#/$defs/windRose" } }
+      },
+      "additionalProperties": false
+    },
+    "windRose": {
+      "type": "object",
+      "required": ["hours", "calm_ratio", "mean_speed", "freq"],
+      "properties": {
+        "hours": { "type": "integer", "minimum": 1 },
+        "calm_ratio": { "type": "number", "minimum": 0, "maximum": 1 },
+        "mean_speed": { "type": "number", "minimum": 0 },
+        "freq": {
+          "description": "Share of all hours, [direction][speed bin]; with calm_ratio it sums to ~1.",
+          "type": "array", "minItems": 4,
+          "items": { "type": "array", "minItems": 1, "items": { "type": "number", "minimum": 0, "maximum": 1 } }
+        }
+      },
+      "additionalProperties": false
+    },
+    "summary": {
+      "description": "Counts printed on tiles (A3). Checked against the lists by the semantic validator.",
+      "type": "object",
+      "required": ["buildings_total", "buildings_in_frame", "buildings_with_height", "by_confidence", "by_tier", "roads_named"],
+      "properties": {
+        "buildings_total": { "type": "integer", "minimum": 0 },
+        "buildings_in_frame": { "type": "integer", "minimum": 0 },
+        "buildings_with_height": { "type": "integer", "minimum": 0 },
+        "by_confidence": { "$ref": "#/$defs/levelCounts" },
+        "by_tier": {
+          "type": "object",
+          "required": ["1", "2", "3", "4", "5", "none"],
+          "properties": {
+            "1": { "type": "integer", "minimum": 0 },
+            "2": { "type": "integer", "minimum": 0 },
+            "3": { "type": "integer", "minimum": 0 },
+            "4": { "type": "integer", "minimum": 0 },
+            "5": { "type": "integer", "minimum": 0 },
+            "none": { "type": "integer", "minimum": 0 }
+          },
+          "additionalProperties": false
+        },
+        "roads_named": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    }
+  }
+}

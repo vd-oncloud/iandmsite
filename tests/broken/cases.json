@@ -1,0 +1,30 @@
+{
+  "_doc": "Each case = a valid sample + patches (set/remove at a JSON pointer). It MUST be rejected, by the named layer, with a message containing 'expect'.",
+  "cases": [
+    { "name": "pack: NC licence",              "base": "region-pack.hcm-sample.json", "patch": [["set", "/sources/0/license", "CC-BY-NC-4.0"]], "layer": "schema", "expect": "enum" },
+    { "name": "pack: missing confidence",      "base": "region-pack.hcm-sample.json", "patch": [["remove", "/confidence"]], "layer": "schema", "expect": "confidence" },
+    { "name": "pack: version format",          "base": "region-pack.hcm-sample.json", "patch": [["set", "/version", "2026Q4"]], "layer": "schema", "expect": "pattern" },
+    { "name": "pack: ratio ≠ count/total",     "base": "region-pack.hcm-sample.json", "patch": [["set", "/confidence/A/ratio", 0.5]], "layer": "semantic", "expect": "ratio" },
+    { "name": "pack: layer licence mismatch",  "base": "region-pack.hcm-sample.json", "patch": [["set", "/layers/0/license", ["CC0-1.0"]]], "layer": "semantic", "expect": "does not match" },
+    { "name": "site: confidence E",            "base": "site-context.ben-thanh.json", "patch": [["set", "/buildings/0/confidence", "E"]], "layer": "schema", "expect": "enum" },
+    { "name": "site: negative height",         "base": "site-context.ben-thanh.json", "patch": [["set", "/buildings/0/height_m", -3]], "layer": "schema", "expect": "exclusiveMinimum" },
+    { "name": "site: unknown property",        "base": "site-context.ben-thanh.json", "patch": [["set", "/buildings/0/color", "red"]], "layer": "schema", "expect": "additionalProperties" },
+    { "name": "site: U on existing building",  "base": "site-context.ben-thanh.json", "patch": [["set", "/buildings/0/confidence", "U"]], "layer": "schema", "expect": "enum" },
+    { "name": "site: A without source height", "base": "site-context.ben-thanh.json", "patch": [["set", "/buildings/0/confidence", "A"]], "layer": "semantic", "expect": "contradicts" },
+    { "name": "site: tier ≠ height",           "base": "site-context.ben-thanh.json", "patch": [["set", "/buildings/0/tier", 5]], "layer": "semantic", "expect": "tier" },
+    { "name": "site: area ≠ footprint",        "base": "site-context.ben-thanh.json", "patch": [["set", "/buildings/0/area_m2", 9999]], "layer": "semantic", "expect": "area_m2" },
+    { "name": "site: summary count wrong",     "base": "site-context.ben-thanh.json", "patch": [["set", "/summary/buildings_in_frame", 1067]], "layer": "semantic", "expect": "counted" },
+    { "name": "site: unknown source",          "base": "site-context.ben-thanh.json", "patch": [["set", "/roads/0/source", "osm-raw"]], "layer": "semantic", "expect": "unknown source" },
+    { "name": "site: road level ≠ class",      "base": "site-context.ben-thanh.json", "patch": [["set", "/roads/0/level", 1]], "layer": "semantic", "expect": "level" },
+    { "name": "site: open ring",               "base": "site-context.ben-thanh.json", "patch": [["set", "/green/0/geometry/coordinates/0/0", [9999, 9999]]], "layer": "semantic", "expect": "not closed" },
+    { "name": "site: duplicate id",            "base": "site-context.ben-thanh.json", "patch": [["set", "/buildings/1/id", "b0001"]], "layer": "semantic", "expect": "duplicate" },
+    { "name": "proposal: no floors/height",    "base": "proposal.p1-box.json", "patch": [["remove", "/masses/0/floors"]], "layer": "schema", "expect": "required" },
+    { "name": "proposal: confidence B",        "base": "proposal.p1-box.json", "patch": [["set", "/confidence", "B"]], "layer": "schema", "expect": "const" },
+    { "name": "proposal: bad state",           "base": "proposal.p1-box.json", "patch": [["set", "/state", "done"]], "layer": "schema", "expect": "enum" },
+    { "name": "proposal: box without width",   "base": "proposal.p1-box.json", "patch": [["remove", "/masses/0/width_m"]], "layer": "schema", "expect": "width_m" },
+    { "name": "proposal: box with footprint",  "base": "proposal.p1-box.json", "patch": [["set", "/masses/0/footprint", {"type": "Polygon", "coordinates": [[[0,0],[1,0],[1,1],[0,0]]]}]], "layer": "schema", "expect": "additionalProperties" },
+    { "name": "proposal: floors ≠ height",     "base": "proposal.p1-box.json", "patch": [["set", "/masses/0/height_m", 100]], "layer": "semantic", "expect": "inconsistent" },
+    { "name": "proposal: AI without tool",     "base": "proposal.p3-polygon.json", "patch": [["remove", "/author/tool"]], "layer": "semantic", "expect": "tool" },
+    { "name": "proposal: open footprint ring", "base": "proposal.p3-polygon.json", "patch": [["set", "/masses/0/footprint/coordinates/0/6", [1, 1]]], "layer": "semantic", "expect": "not closed" }
+  ]
+}

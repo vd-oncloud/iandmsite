@@ -94,9 +94,25 @@ SCREENS = {
     "lon-toi-en": ("dark", "en", "kq", "height", "lightbox"),
     "doi-sang-en": ("paper", "en", "kq", "wind", "switch"),  # opens Vietnamese, then VI | EN → EN: everything repaints
     "chon-doi-en": ("dark", "en", "chon", None, "switch"),
-    "de-xuat-toi-vi": ("dark", "vi", "kq", "height", "dx"),  # B6 editor, rebuilt in B10 session 5 (words go to chu.ts then)
+    "de-xuat-toi-vi": ("dark", "vi", "kq", "height", "dx"),  # Proposal, sketching: boundary + podium + tower (MAKE), tower selected
     "de-xuat-sang-vi": ("paper", "vi", "kq", "height", "dx"),
+    "de-xuat-toi-en": ("dark", "en", "kq", "height", "dx"),
+    "de-xuat-chot-sang-vi": ("paper", "vi", "kq", "height", "dxc"),  # Proposal locked: 4 small sheets, numbers, hour bar
+    "de-xuat-chot-toi-en": ("dark", "en", "kq", "height", "dxc"),
 }
+# a Proposal as in the UX sketch 2c / mock scene3d.js: boundary = the lot b0163 scaled 1.25, podium 0.92 × 4 floors, tower 22 × 22 m × 20 floors
+MAKE = """(en) => { const v = window.__iandm.pv(), s = window.__iandm.state.site;
+  const lot = s.buildings.find((b) => b.id === 'b0163') || s.buildings.slice().sort((a, b) => Math.hypot(...a.footprint.coordinates[0][0]) - Math.hypot(...b.footprint.coordinates[0][0]))[0];
+  const ring = (lot.footprint.type === 'Polygon' ? lot.footprint.coordinates[0] : lot.footprint.coordinates[0][0]).slice(0, -1);
+  const c = ring.reduce((a, p) => [a[0] + p[0] / ring.length, a[1] + p[1] / ring.length], [0, 0]);
+  const sc = (k) => ring.map(([x, y]) => [Math.round((c[0] + (x - c[0]) * k) * 100) / 100, Math.round((c[1] + (y - c[1]) * k) * 100) / 100]);
+  const ang = Math.atan2(ring[1][1] - ring[0][1], ring[1][0] - ring[0][0]) * 180 / Math.PI;
+  const pod = sc(0.92).map(([x, y]) => [Math.round((x - c[0]) * 100) / 100, Math.round((y - c[1]) * 100) / 100]);
+  const b = sc(1.25); b.push([...b[0]]); pod.push([...pod[0]]);
+  v.load({ ...v.p, boundary: { type: 'Polygon', coordinates: [b] }, masses: [
+    { id: 'm1', label: en ? 'Podium' : 'Đế', shape: 'polygon', position: [Math.round(c[0] * 10) / 10, Math.round(c[1] * 10) / 10], rotation_deg: 0, footprint: { type: 'Polygon', coordinates: [pod] }, floors: 4 },
+    { id: 'm2', label: en ? 'Tower' : 'Tháp', shape: 'box', position: [Math.round(c[0] * 10) / 10, Math.round(c[1] * 10) / 10], rotation_deg: Math.round(ang * 10) / 10, length_m: 22, width_m: 22, floors: 20 }] });
+}"""
 
 def run(names):
     res, fails = {}, 0
@@ -122,8 +138,15 @@ def run(names):
                     pg.click("#sb-cl")
             if extra == "switch":
                 pg.evaluate("document.querySelector('[data-k=lang] [data-v=en]').click()")
-            if extra == "dx":
+            if extra in ("dx", "dxc"):
                 pg.evaluate("window.__iandm.setMode('dx')")
+                pg.wait_for_function("window.__iandm.pv() && window.__iandm.pv().s3", timeout=60000)
+                pg.evaluate(MAKE, lang == "en")
+                if extra == "dx":
+                    pg.evaluate("window.__iandm.pv().ed.select('m2')")
+                else:
+                    pg.evaluate("window.__iandm.pv().lock()")
+                    pg.wait_for_function("window.__iandm.pv().res && window.__iandm.pv().res.stats && document.querySelector('.pe-card .thumbs')", timeout=120000)
             pg.wait_for_timeout(3500)  # basemap tiles
             if extra == "search":
                 pg.fill("#q", "pasteur"); pg.wait_for_timeout(400)

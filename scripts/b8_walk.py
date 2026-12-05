@@ -120,11 +120,11 @@ with sync_playwright() as p:
             tai[k]["so_file"] = len(names)
     rep["tai"] = tai
 
-    # 09 Đề xuất: boundary by clicks + one box, as a user sketches
-    pg.click('#mode button[data-m="dx"]')  # sidebar · Thiết kế · Khối đề xuất
+    # 09 Đề xuất: boundary by clicks + one box on the big plan (⇄), as a user sketches; back to the big 3D view
+    pg.click('button.ni[data-m="dx"]')  # sidebar · Design · Proposed massing
+    pg.wait_for_function("window.__iandm.pv() && window.__iandm.pv().s3", timeout=60000)
     pg.wait_for_selector(".pe-svg")
-    pg.evaluate("document.querySelector('#res').scrollIntoView({block:'start'})")
-    pg.wait_for_timeout(300)
+    pg.click("#pe-swap"); pg.wait_for_timeout(300)
     box = pg.query_selector("#pe-canvas").bounding_box()
     cx, cy = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
     pg.click('#pe-tools button[data-t="ranh"]')
@@ -135,16 +135,20 @@ with sync_playwright() as p:
     pg.click('#pe-tools button[data-t="box"]')
     pg.mouse.click(cx, cy)
     pg.wait_for_timeout(300)
+    pg.click("#pe-swap"); pg.wait_for_timeout(300)
     rep["phac_so_bo"] = pg.eval_on_selector_all('[data-o="kv"] > div', "els => els.map(e => e.innerText.replace(/\\n/g, ' '))")
-    shot(pg, "09_de-xuat-phac", "#res")
+    rep["phac_khoi"] = pg.evaluate("window.__iandm.pv().p.masses.length")
+    if rep["phac_khoi"] < 1: errors.append("proposal: no mass after the box click")
+    shot(pg, "09_de-xuat-phac")
     # 10 Chốt khối → 4 sheets recomputed with the mass, .3dm with the Proposal layer
     t = time.perf_counter()
-    pg.click('button[data-a="lock"]')
-    pg.wait_for_selector(".pe-col .thumbs", timeout=120000)
+    pg.click('.pe-card button[data-a="lock"]')
+    pg.wait_for_selector(".pe-card .thumbs", timeout=120000)
     rep["chot_s"] = round(time.perf_counter() - t, 2)
-    rep["chot_kv"] = pg.eval_on_selector_all(".pe-col .kv > div", "els => els.map(e => e.innerText.replace(/\\n/g, ' '))")
-    shot(pg, "10_de-xuat-chot", "#res")
-    f = save_dl(pg, lambda: pg.click('.pe-col button[data-a="3dm"]'), "de-xuat")
+    rep["chot_kv"] = pg.eval_on_selector_all(".pe-card .met > div", "els => els.map(e => e.innerText.replace(/\\n/g, ' '))")
+    pg.mouse.move(1, H - 1)
+    shot(pg, "10_de-xuat-chot")
+    f = save_dl(pg, lambda: pg.click('.pe-card button[data-a="3dm"]'), "de-xuat")
     rep["tai_de_xuat_3dm"] = {"file": f.name, "MB": round(f.stat().st_size / 1048576, 2)}
 
     # 11 Dark + EN (Hiện trạng)

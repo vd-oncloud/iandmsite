@@ -53,8 +53,7 @@ with sync_playwright() as p:
           return { res, date: v.date, hour: v.hour, cmp: v.cmp, author: v.p.author, id: v.p.id }; }""")
         for k, v in info["res"].items():
             (out / f"{k}.svg").write_text(v, encoding="utf-8", newline="")
-        pg.evaluate("document.querySelector('#res').scrollIntoView({block:'start'})")
-        pg.wait_for_timeout(600)
+        pg.mouse.move(1, 899); pg.wait_for_timeout(600)  # the Proposal view is a full-bleed layer: nothing to scroll, no tooltip under the pointer
         pg.screenshot(path=str(out / "shot_app_de-xuat.png"))
         print(f"link: {len(info['res'])} tấm Đề xuất · date {info['date']} hour {info['hour']} cmp {info['cmp']} · author {json.dumps(info['author'])}")
     else:

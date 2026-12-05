@@ -149,7 +149,7 @@ export class Scene3D {
     set("ground", P.ground); set("road", P.road); set("green", P.green); set("water", P.water); set("bld", P.bld); set("ring", P.ring); set("hid", P.hid);
     set("acc", P.acc); set("edge", P.edge); set("sel", P.sel); set("draft", P.acc); set("ranh", P.acc);
     this.sc.background = new THREE.Color(P.bg);
-    this.hemi.groundColor.set(P.hemi); this.hemi.intensity = P.hemiI;
+    this.hemi.groundColor.set(P.hemi);
     this.setSun(this.sunVec);
   }
   /** Locked views: light from the real sun (shadow vec per metre of height, as core sunAt), shadows on. Sketch: fixed light, no shadows. */
@@ -165,8 +165,10 @@ export class Scene3D {
     } else d = new THREE.Vector3(-0.55, 0.75, -0.45).normalize();
     this.sun.position.set(T.x + d.x * 1500, d.y * 1500, T.z + d.z * 1500);
     this.sun.target.position.set(T.x, 0, T.z);
-    this.sun.intensity = this.pal.sunI;
     this.locked = !!vec;
+    // locked: less sky, more sun — at the sketch balance the cast shadows on the pale ground were ~5 % darker (unreadable)
+    this.sun.intensity = this.pal.sunI * (this.locked ? 1.4 : 1);
+    this.hemi.intensity = this.pal.hemiI * (this.locked ? 0.55 : 1);
     this.r.shadowMap.enabled = this.locked;
     this.sun.castShadow = this.locked;
     this.r.shadowMap.needsUpdate = true;
@@ -228,10 +230,10 @@ export class Scene3D {
     for (const [x, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
     return { c: [(x0 + x1) / 2, (y0 + y1) / 2], span: Math.max(x1 - x0, y1 - y0, 60) };
   }
-  /** Default view: from the south-west-ish (az 35° from south, 36° up), framed on the boundary + masses. */
+  /** Default view: from the south-west-ish (az 35° from south, 36° up), framed on the boundary + masses; at least 620 m away as mock 2c. */
   home() {
     const { c, span } = this.focus();
-    const d = Math.max(560, span * 7), az = this.az * rad, el = this.el * rad;
+    const d = Math.max(620, span * 7), az = this.az * rad, el = this.el * rad;
     this.ctl.target.set(c[0], 0, -c[1]);
     this.cam.position.set(c[0] + d * Math.sin(az) * Math.cos(el), d * Math.sin(el), -c[1] + d * Math.cos(az) * Math.cos(el));
     this.ctl.update(); this.setSun(this.sunVec);
@@ -240,7 +242,7 @@ export class Scene3D {
   fit() {
     const { c, span } = this.focus(), dir = this.cam.position.clone().sub(this.ctl.target).normalize();
     this.ctl.target.set(c[0], 0, -c[1]);
-    this.cam.position.copy(this.ctl.target).addScaledVector(dir, Math.max(560, span * 7));
+    this.cam.position.copy(this.ctl.target).addScaledVector(dir, Math.max(620, span * 7));
     this.ctl.update();
   }
   relayout() { this.resize(); }

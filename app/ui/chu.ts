@@ -186,7 +186,7 @@ export const PRO: Record<string, [string, string]> = {
   so_add: ["m² bóng mới thêm", "m² of new shadow"], so_lost: ["m² bóng mất đi", "m² of shadow removed"],
   so_sun: ["giờ nắng TB, vành 60 m quanh ranh", "mean sun hours, 60 m ring around the boundary"],
   so_max: ["cao nhất trong ranh", "tallest inside the boundary"], so_n: ["nhà → khối trong ranh", "buildings → masses inside"],
-  sun_up: ["mặt trời {a}° cao, hướng {z}°", "sun {a}° high, bearing {z}°"], sun_down: ["mặt trời đã lặn", "sun has set"],
+  sun_up: ["nắng cao {a}° · hướng {z}°", "sun alt {a}° · az {z}°"], sun_down: ["mặt trời đã lặn", "sun has set"],
 };
 export const PMSG: Record<string, [string, string]> = {
   dims_box: ["hộp {l} × {w} m", "box {l} × {w} m"], dims_poly: ["đa giác {n} đỉnh", "polygon, {n} corners"],

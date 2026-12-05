@@ -8,6 +8,7 @@ import { int, n, pathD, pct, tag } from "../svg.ts";
 import { SUN_DATES, sunHours, type SunDate } from "../m7/sun.ts";
 import { classOf, median } from "./block.ts";
 import { dec } from "./walking.ts";
+import { frameArea, frameDist, inside, insideK, touchesFrame } from "../frame.ts";
 
 /** Hour classes: < 2 · 2–4 · 4–6 · 6–8 · 8–10 · ≥ 10 */
 export const SUN_CUTS = [2, 4, 6, 8, 10];
@@ -16,7 +17,7 @@ export function sun(c: Ctx): string {
   const { s, lang, R, v } = c, col = s.color, t = T[lang] as any;
   const md: SunDate = SUN_DATES.includes(c.p.date as SunDate) ? (c.p.date as SunDate) : "12-21";
   const inb = framed(c, true);
-  const g = sunHours(c.site, md, R);
+  const g = sunHours(c.site, md, c.f);
   const CLS = (k: number) => col.sun_band?.[k] ?? col.tier[Math.min(4, k)];
   const [open, close] = page(c, "sun");
   const o = [open];

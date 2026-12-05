@@ -8,6 +8,7 @@ import { int, n, pathD, tag, touchesDisc } from "../svg.ts";
 import { blocks, inBlock, BLOCK_MAX_LEVEL, type Block } from "../m7/blocks.ts";
 import { dec } from "./walking.ts";
 import { markIslands } from "../m7/density.ts";
+import { frameArea, frameDist, inside, insideK, touchesFrame } from "../frame.ts";
 
 /** Area classes, ha: < 0.5 · 0.5–1 · 1–2 · 2–4 · ≥ 4 */
 export const BLOCK_HA = [0.5, 1, 2, 4];
@@ -38,8 +39,8 @@ export function blockLabels(c: Ctx, id: string, list: { b: Block; s: string }[],
 
 export function block(c: Ctx): string {
   const { s, lang, R, v } = c, col = s.color, t = T[lang] as any;
-  c.site.roads.filter((f: any) => (f.level ?? 5) <= BLOCK_MAX_LEVEL && touchesDisc(f.geometry, R)).forEach((f: any) => c.used.add(f.source));
-  const bl = markIslands(blocks(c.site.roads, R), c.site.buildings);
+  c.site.roads.filter((f: any) => (f.level ?? 5) <= BLOCK_MAX_LEVEL && touchesFrame(f.geometry, c.f)).forEach((f: any) => c.used.add(f.source));
+  const bl = markIslands(blocks(c.site.roads, c.f), c.site.buildings);
   const CLS = (k: number) => col.block_band?.[k] ?? col.tier[k];
   const [open, close] = page(c, "block");
   const o = [open];

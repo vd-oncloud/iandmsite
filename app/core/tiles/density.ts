@@ -9,15 +9,16 @@ import { blocks, BLOCK_MAX_LEVEL } from "../m7/blocks.ts";
 import { blockUse, markIslands } from "../m7/density.ts";
 import { blockGeom, blockLabels, classOf, outlines } from "./block.ts";
 import { dec } from "./walking.ts";
+import { frameArea, frameDist, inside, insideK, touchesFrame } from "../frame.ts";
 
 /** FAR classes: < 1 · 1–2 · 2–4 · 4–8 · ≥ 8 */
 export const FAR_CUTS = [1, 2, 4, 8];
 
 export function density(c: Ctx): string {
   const { s, lang, R, v } = c, col = s.color, t = T[lang] as any;
-  c.site.roads.filter((f: any) => (f.level ?? 5) <= BLOCK_MAX_LEVEL && touchesDisc(f.geometry, R)).forEach((f: any) => c.used.add(f.source));
+  c.site.roads.filter((f: any) => (f.level ?? 5) <= BLOCK_MAX_LEVEL && touchesFrame(f.geometry, c.f)).forEach((f: any) => c.used.add(f.source));
   const inb = framed(c, true);
-  const all = blockUse(markIslands(blocks(c.site.roads, R), c.site.buildings), c.site.buildings);
+  const all = blockUse(markIslands(blocks(c.site.roads, c.f), c.site.buildings), c.site.buildings);
   const use = all.filter((u) => !u.block.island), isl = all.filter((u) => u.block.island);
   const CLS = (k: number) => col.far_band?.[k] ?? col.tier[k];
   const [open, close] = page(c, "density");
@@ -33,10 +34,10 @@ export function density(c: Ctx): string {
   o.push(blockLabels(c, "far-labels", use.filter((u) => u.n > 0).map((u) => ({ b: u.block, s: dec(u.floor / u.block.area, 1, lang) }))));
   o.push(close);
   o.push(frameAndHeader(c, t["density.kicker"], t["density.title"]));
-  const disc = Math.PI * R * R;
+  const disc = frameArea(c.f);
   const floor = use.reduce((a, u) => a + u.floor, 0), noH = use.reduce((a, u) => a + u.no_h, 0);
   // coverage = the Buildings tile's number (union of footprints inside the frame), so two tiles never disagree
-  const built = unionAreaInDisc(inb.map((b: any) => b.footprint), R);
+  const built = unionAreaInDisc(inb.map((b: any) => b.footprint), c.f);
   o.push(answer(c, [{ v: dec(floor / disc, 2, lang), k: t.ans.far_gross, color: CLS(3) }, { v: pct(built, disc, lang), k: t.ans.cover_gross }]));
   const items: any[] = groups.map((list, k) => list.length ? { id: `far${k}`, fill: CLS(k), label: t.far_band[k],
     sub: `${int(list.length, lang)} ${t.far_blocks}`, n: list.length } : null).filter(Boolean);

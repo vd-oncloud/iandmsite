@@ -20,7 +20,8 @@ export type PackSource = {
   /** Optional layer files (B5 round 2: facilities / trees / terrain) — false when the pack has none. */
   has?(name: string): boolean;
 };
-export type CutOptions = { id: string; name: { vi: string; en: string }; lat: number; lon: number; r: number };
+/** r = radius (circle) or half the side (square, sides along the local UTM grid axes, not rotated). */
+export type CutOptions = { id: string; name: { vi: string; en: string }; lat: number; lon: number; r: number; frame?: "circle" | "square" };
 export type CutStats = { bytes: Record<string, number>; rowGroups: Record<string, string>; rows: Record<string, number>; ms: number };
 
 const BUFFER = 0.1;
@@ -158,6 +159,9 @@ export function eastOfLimit(lat: number, lon: number, r: number): boolean {
   return lon + d > EAST_LIMIT_LON;
 }
 
+/** Square |x|, |y| ≤ h as shapely.box(-h, -h, h, h) builds it (same vertex order, so GEOS cuts the same way). */
+export const squareRing = (h: number): Geom => ({ type: "Polygon", coordinates: [[[h, -h], [h, h], [-h, h], [-h, -h], [h, -h]]] } as Geom);
+
 export async function cutSite(src: PackSource, geos: Geos, o: CutOptions): Promise<{ site: any; stats: CutStats }> {
   if (eastOfLimit(o.lat, o.lon, o.r)) throw new Error(EAST_LIMIT_MSG); // before any read
   const t0 = performance.now();
@@ -175,8 +179,9 @@ export async function cutSite(src: PackSource, geos: Geos, o: CutOptions): Promi
   const owned: G[] = [];
   const own = (g: G) => (owned.push(g), g);
   const origin = own(geos.point(0, 0));
-  const keep = own(geos.buffer(origin, r * (1 + BUFFER), 64)); // area kept (as chuan_bi.py)
-  const frame = own(geos.buffer(origin, r, 256));
+  const square = o.frame === "square";
+  const keep = own(square ? geos.fromGeom(squareRing(r * (1 + BUFFER))) : geos.buffer(origin, r * (1 + BUFFER), 64)); // area kept (as chuan_bi.py)
+  const frame = own(square ? geos.fromGeom(squareRing(r)) : geos.buffer(origin, r, 256));
   const deg = (r * (1 + BUFFER)) / 111320 * 1.05;
   const dl = deg / Math.cos(lat * (Math.PI / 180));
   const box = { x0: lon - dl, x1: lon + dl, y0: lat - deg, y1: lat + deg };
@@ -319,7 +324,7 @@ export async function cutSite(src: PackSource, geos: Geos, o: CutOptions): Promi
     const site = {
       kind: "site-context", schema_version: man.schema_version, id: o.id, name: o.name,
       anchor: { center: { lat, lon }, crs: { epsg, origin: [pyRound(ox, 2), pyRound(oy, 2)] }, units: "m" },
-      frame: { shape: "circle", radius_m: r, buffer_m: pyRound(r * BUFFER, 2) },
+      frame: { shape: square ? "square" : "circle", radius_m: r, buffer_m: pyRound(r * BUFFER, 2) },
       region_pack: { id: man.id, version: man.version },
       sources: man.sources.filter((s: any) => SITE_SOURCES.has(s.id) && (s.id !== "era5-open-meteo" || wind)
         && (s.id !== "meta-canopy-height" || trees) && (s.id !== "copernicus-dem-glo30" || terrain)),

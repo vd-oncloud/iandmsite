@@ -3,6 +3,7 @@
 // Ground: a grid of square cells inside the frame; each time step every building with a height casts the shadow of its
 // prism (footprint swept along the shadow vector h / tan(altitude)); a cell not covered gets the step's minutes.
 // Local metres are UTM grid metres: the sun azimuth is turned by the meridian convergence (grid north ≠ true north).
+import { asFrame, type Fr } from "../frame.ts";
 type Pt = [number, number];
 const rad = Math.PI / 180, deg = 180 / Math.PI;
 
@@ -79,16 +80,18 @@ const rings = (g: any): Pt[][] => (g.type === "Polygon" ? g.coordinates : g.type
 /** Hours of direct sun on every ground cell of the frame on date md (MM-DD). Cells under a building footprint are not ground.
  *  extra: more prisms (Proposal blocks, B6) as { rings, h }. */
 const memo = new WeakMap<object, Map<string, SunGrid>>(); // same site object + date + R → same grid (tile + app panel share it)
-export function sunHours(site: any, md: string, R: number, extra: { rings: Pt[][]; h: number }[] = []): SunGrid {
-  if (extra.length) return compute(site, md, R, extra);
-  const k = `${md}|${R}`;
+export function sunHours(site: any, md: string, fr: number | Fr, extra: { rings: Pt[][]; h: number }[] = []): SunGrid {
+  const f = asFrame(fr);
+  if (extra.length) return compute(site, md, f, extra);
+  const k = `${md}|${f.shape}|${f.R}`;
   let m = memo.get(site);
   if (!m) memo.set(site, (m = new Map()));
   let g = m.get(k);
-  if (!g) m.set(k, (g = compute(site, md, R, extra)));
+  if (!g) m.set(k, (g = compute(site, md, f, extra)));
   return g;
 }
-function compute(site: any, md: string, R: number, extra: { rings: Pt[][]; h: number }[]): SunGrid {
+function compute(site: any, md: string, f: Fr, extra: { rings: Pt[][]; h: number }[]): SunGrid {
+  const R = f.R, sq = f.shape === "square";
   const cell = SUN_CELL_M, n = Math.ceil((2 * R) / cell), x0 = -(n * cell) / 2;
   const ground = new Uint8Array(n * n), mask = new Uint8Array(n * n), hours = new Float32Array(n * n);
   // fill a polygon (even-odd over its rings) into a byte grid: cells whose centre is inside
@@ -112,7 +115,7 @@ function compute(site: any, md: string, R: number, extra: { rings: Pt[][]; h: nu
       }
     }
   };
-  // ground = inside the disc and not under a building (every building of the site, buffer included)
+  // ground = inside the frame (disc / square) and not under a building (every building of the site, buffer included)
   const foot = new Uint8Array(n * n);
   const bl = [...site.buildings].sort((a: any, b: any) => (a.id < b.id ? -1 : 1));
   for (const b of bl) fill(rings(b.footprint), foot);
@@ -120,7 +123,7 @@ function compute(site: any, md: string, R: number, extra: { rings: Pt[][]; h: nu
   for (let j = 0; j < n; j++)
     for (let i = 0; i < n; i++) {
       const x = x0 + (i + 0.5) * cell, y = x0 + (j + 0.5) * cell;
-      if (x * x + y * y <= R * R && !foot[j * n + i]) ground[j * n + i] = 1;
+      if ((sq ? Math.abs(x) <= R && Math.abs(y) <= R : x * x + y * y <= R * R) && !foot[j * n + i]) ground[j * n + i] = 1;
     }
   const prisms = [...bl.filter((b: any) => b.height_m > 0).map((b: any) => ({ rings: rings(b.footprint), h: b.height_m as number })), ...extra];
   const steps = sunSteps(site, md);

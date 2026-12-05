@@ -4,6 +4,8 @@
 // 3 drop dead ends (degree-1 nodes, repeatedly) · 4 trace the faces of the planar graph (left-hand rule)
 // 5 positive faces = blocks; a component not linked to the rest (closed loop inside a block) becomes a hole of the block around it.
 // Blocks that use a piece of the frame circle are "cut by the frame" (real block is bigger) — drawn, but kept out of the statistics.
+// Square frame (B10): segments clipped to the square, its 4 corners + the clipped ends are the frame edges.
+import { asFrame, clipBox, type Fr } from "../frame.ts";
 type Pt = [number, number];
 
 export const BLOCK_MAX_LEVEL = 4;
@@ -31,10 +33,12 @@ export function inRing(p: Pt, r: Pt[]): boolean {
 }
 export const inBlock = (p: Pt, b: Block) => inRing(p, b.ring) && !b.holes.some((h) => inRing(p, h));
 
-export function blocks(roads: any[], R: number): Block[] {
+export function blocks(roads: any[], fr: number | Fr): Block[] {
+  const f = asFrame(fr), R = f.R, sq = f.shape === "square";
   // 1 · segments inside the disc + where they leave it
   const segs: { a: Pt; b: Pt; circle: boolean }[] = [];
   const onCircle: number[] = []; // angles of clipped ends
+  const onSquare: Pt[] = []; // clipped ends on the square
   const list = roads.filter((f) => (f.level ?? 5) <= BLOCK_MAX_LEVEL).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   for (const f of list) {
     const lines: Pt[][] = f.geometry.type === "LineString" ? [f.geometry.coordinates] : f.geometry.type === "MultiLineString" ? f.geometry.coordinates : [];
@@ -43,6 +47,20 @@ export function blocks(roads: any[], R: number): Block[] {
         const [ax, ay] = l[i], [bx, by] = l[i + 1];
         const dx = bx - ax, dy = by - ay, A = dx * dx + dy * dy;
         if (!A) continue;
+        if (sq) {
+          const tt = clipBox(ax, ay, bx, by, R);
+          if (!tt || tt[1] - tt[0] <= EPS) continue;
+          const at = (t: number, cut: boolean): Pt => {
+            let x = ax + t * dx, y = ay + t * dy;
+            if (!cut) return [x, y];
+            if (Math.abs(Math.abs(x) - R) < 1e-6) x = Math.sign(x) * R; // exactly on the edge it crosses
+            if (Math.abs(Math.abs(y) - R) < 1e-6) y = Math.sign(y) * R;
+            onSquare.push([x, y]);
+            return [x, y];
+          };
+          segs.push({ a: at(tt[0], tt[0] > 0), b: at(tt[1], tt[1] < 1), circle: false });
+          continue;
+        }
         const B = 2 * (ax * dx + ay * dy), C = ax * ax + ay * ay - R * R, D = B * B - 4 * A * C;
         if (D <= 0) continue;
         const s = Math.sqrt(D), t0 = Math.max(0, (-B - s) / (2 * A)), t1 = Math.min(1, (-B + s) / (2 * A));
@@ -58,8 +76,10 @@ export function blocks(roads: any[], R: number): Block[] {
       }
   }
   // frame circle: regular vertices + the clipped ends, in angle order
-  const ang = [...Array.from({ length: CIRCLE_N }, (_, i) => -Math.PI + (2 * Math.PI * i) / CIRCLE_N), ...onCircle].sort((a, b) => a - b);
-  const cpts: Pt[] = ang.map((g) => [R * Math.cos(g), R * Math.sin(g)]);
+  // (square: 4 corners + clipped ends, in angle order — the angle runs monotonic round a convex frame)
+  const cpts: Pt[] = sq
+    ? [[-R, -R], [R, -R], [R, R], [-R, R], ...onSquare].map((p): [number, Pt] => [Math.atan2(p[1], p[0]), p]).sort((a, b) => a[0] - b[0]).map((x) => x[1])
+    : [...Array.from({ length: CIRCLE_N }, (_, i) => -Math.PI + (2 * Math.PI * i) / CIRCLE_N), ...onCircle].sort((a, b) => a - b).map((g): Pt => [R * Math.cos(g), R * Math.sin(g)]);
   cpts.forEach((p, i) => segs.push({ a: p, b: cpts[(i + 1) % cpts.length], circle: true }));
 
   // 2 · node: split every segment where another crosses or touches it (grid of 40 m cells to find candidates)

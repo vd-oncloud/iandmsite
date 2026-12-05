@@ -5,7 +5,9 @@ khung + đệm (R × 1,1) như thu-style/chuan_bi.py, rồi dựng đúng khuôn
 Khác B0: chiều cao, mức tin, bậc, tên đường, bề rộng đường lấy thẳng từ gói (M2/M3), không tính lại.
 
 Chạy (từ gốc repo):
-  py -3.12 pipeline/cut_site.py <thư mục gói> [--id hcm-ben-thanh --lat 10.7725 --lon 106.698 --r 400] [--out <file>]
+  py -3.12 pipeline/cut_site.py <thư mục gói> [--id hcm-ben-thanh --lat 10.7725 --lon 106.698 --r 400] [--frame square] [--out <file>]
+Khung: tròn (mặc định, R = bán kính) hoặc vuông (--frame square, R = nửa cạnh, cạnh theo trục Bắc–Nam / Đông–Tây
+của lưới UTM cục bộ, không xoay). Vùng giữ = cùng hình, R × 1,1.
 Mặc định ghi schema/samples/site-context.ben-thanh.json (mẫu npm test) + sao manifest gói vào schema/samples/.
 """
 import argparse, json, math, shutil, sys
@@ -98,6 +100,7 @@ def main():
     ap.add_argument("--name-vi", default="Chợ Bến Thành, Quận 1, TP.HCM"); ap.add_argument("--name-en", default="Ben Thanh Market, District 1, HCMC")
     ap.add_argument("--lat", type=float, default=10.7725); ap.add_argument("--lon", type=float, default=106.698)
     ap.add_argument("--r", type=float, default=400); ap.add_argument("--out")
+    ap.add_argument("--frame", choices=("circle", "square"), default="circle")
     a = ap.parse_args()
     pack = Path(a.pack); man = json.loads((pack / "manifest.json").read_text(encoding="utf-8"))
     r, lat, lon = a.r, a.lat, a.lon
@@ -105,8 +108,12 @@ def main():
     tf = Transformer.from_crs(4326, epsg, always_xy=True)
     ox, oy = tf.transform(lon, lat)
     to_loc = lambda gs: shapely.transform(gs, lambda xy: np.round(np.column_stack(tf.transform(xy[:, 0], xy[:, 1])) - [ox, oy], 2))
-    keep = Point(0, 0).buffer(r * (1 + BUFFER), 64)          # vùng giữ (như chuan_bi.py)
-    frame = Point(0, 0).buffer(r, 256)
+    if a.frame == "square":                                  # vuông: cùng thứ tự đỉnh với app/cut/cut.ts squareRing()
+        h = r * (1 + BUFFER)
+        keep, frame = shapely.box(-h, -h, h, h), shapely.box(-r, -r, r, r)
+    else:
+        keep = Point(0, 0).buffer(r * (1 + BUFFER), 64)      # vùng giữ (như chuan_bi.py)
+        frame = Point(0, 0).buffer(r, 256)
     deg = r * (1 + BUFFER) / 111320 * 1.05; dl = deg / math.cos(math.radians(lat))
     if lon + dl > EAST_LIMIT_LON:                            # không cắt khu đất phía đông 109,5°E
         raise SystemExit(EAST_LIMIT_MSG)
@@ -232,7 +239,7 @@ def main():
                    roads_named=sum(1 for x in roads if x["name"]))
     site = dict(kind="site-context", schema_version=SCHEMA_VERSION, id=a.id, name={"vi": a.name_vi, "en": a.name_en},
                 anchor=dict(center=dict(lat=lat, lon=lon), crs=dict(epsg=epsg, origin=[round(ox, 2), round(oy, 2)]), units="m"),
-                frame=dict(shape="circle", radius_m=r, buffer_m=round(r * BUFFER, 2)),
+                frame=dict(shape=a.frame, radius_m=r, buffer_m=round(r * BUFFER, 2)),
                 region_pack={"id": man["id"], "version": man["version"]},
                 sources=[s for s in SOURCES if s["id"] in SITE_SOURCES and (s["id"] != "era5-open-meteo" or wind)
                          and (s["id"] != "meta-canopy-height" or trees is not None) and (s["id"] != "copernicus-dem-glo30" or terrain)], buildings=buildings, roads=roads, green=green, water=water,

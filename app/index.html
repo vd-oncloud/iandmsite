@@ -40,6 +40,17 @@
     <div class="hint" id="hint">Bấm vào bản đồ, gõ tên đường / địa danh, hoặc kéo chấm đỏ để dời khu đất.</div>
     <button class="back" id="back" hidden>← <span data-u="back_set">Về bộ tấm đang xem</span></button>
   </section>
+  <!-- pick: a point outside every pack on this machine → how to build it (B10 session 7) -->
+  <section class="glass nd" id="nd" hidden aria-live="polite">
+    <b class="nd-t"><i></i><span data-u="nd_t">Khu này chưa có dữ liệu</span></b>
+    <p class="mut2" id="nd-p"></p>
+    <ol>
+      <li data-u="nd_1">Lần đầu: cài Python 3.12 và thư viện (xem hướng dẫn).</li>
+      <li><span class="nd-r"><span data-u="nd_2">Trong thư mục app, chạy:</span><button class="nd-cp" id="nd-cp" data-u="nd_copy">Chép lệnh</button></span><code id="nd-cmd"></code></li>
+      <li data-u="nd_3">Tải lại trang, vùng mới hiện trên bản đồ.</li>
+    </ol>
+    <a id="nd-a" target="_blank" rel="noopener" data-u="nd_link">Xem hướng dẫn chi tiết →</a>
+  </section>
   <div class="legal"><span id="pack"></span> · © <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></div>
 
   <!-- result: sidebar · sheet · panel -->

@@ -1,0 +1,81 @@
+# Build data for your own area
+
+*Tiếng Việt: [tu-dung-vung.md](tu-dung-vung.md)*
+
+The app ships with data for central Ho Chi Minh City only. When you click a place that has no data, the app shows the card **No data for this area yet** with the command that builds it. This page explains that command. Everything runs on your own computer from open data; nothing is uploaded.
+
+## 1. Install (once)
+
+You already have the app (Git + Node, see the [README](../README.md)). Building data also needs **Python 3.12**:
+
+1. Install Python 3.12 from [python.org](https://www.python.org/downloads/) (Windows: tick *Add python.exe to PATH*).
+2. In the app folder:
+
+```
+py -3.12 -m pip install -r pipeline/requirements.txt
+```
+
+On macOS / Linux use `python3.12` instead of `py -3.12` everywhere on this page.
+
+## 2. Build
+
+Pick one of these, in the app folder:
+
+```
+py -3.12 pipeline/run.py --tam 108.221,16.068          # the 0.1° cell (≈ 11 × 11 km) around a point: longitude,latitude
+py -3.12 pipeline/run.py --tinh "Đà Nẵng" --o 0.1      # one 0.1° cell at the centre of a province
+py -3.12 pipeline/run.py --tinh "Đà Nẵng" --o 0.2      # 2 × 2 cells (≈ 22 × 22 km)
+py -3.12 pipeline/run.py --tinh "Đà Nẵng"              # the whole province (large: hours and gigabytes)
+```
+
+- `--tam` is what the app card gives you: the point you clicked. The province is found from the point.
+- `--tinh` takes a province or city name with or without accents ("Da Nang", "Thành phố Đà Nẵng"). Names follow the 2025 reorganisation (34 provinces). A wrong name prints the full list.
+- `--o` is the size of the square in degrees, a multiple of 0.1.
+
+When it ends you see `gate: PASS …` and the folder of the new pack, for example `data/packs/vn-dn/v2026.Q4-e1082n160`.
+
+## 3. Open it in the app
+
+Run `npm run dev` (or reload the page if it is already running). The new area appears as a dashed frame on the map; click inside it and the app opens that pack. You can also open it directly: `http://localhost:5178/?pack=/packs/vn-dn/v2026.Q4-e1082n160`.
+
+## Time and size (measured)
+
+One 0.1° cell in Da Nang (`--tam 108.25,15.95`, 6 Dec 2026, 16 threads, fibre connection):
+
+| Step | Time | Download / disk |
+|---|---|---|
+| Province list (first run only) | ≈ 25 s | — |
+| M1 fetch: Overture vectors for 1 cell | ≈ 3.5 min | 15 MB |
+| M1 fetch: canopy-height rasters (4 tiles ≈ 78 km each) | ≈ 3 min | 1.6 GB, kept in `data/work/src` |
+| M1 fetch: terrain (2 tiles 1°) | ≈ 5 s | 36 MB |
+| M2 merge (Google 2.5D heights read over the network, wind) | 86 s | — |
+| M3 check + M3b layers | 102 s | — |
+| M4 pack + release gate | 5 s | **pack 21.7 MB** |
+| **Total** | **≈ 10–11 min** (9 min 10 s measured with one raster tile already on disk) | work files 45 MB |
+
+The cell had 116,474 buildings: confidence A (measured height) 15, B (estimated) 66,200, C 50,259. Opening a 400 m site of this pack in the app downloads ≈ 11 MB and cuts in ≈ 1.3 s.
+
+A second cell close by is faster: the raster tiles (canopy height covers ≈ 78 km, terrain 1°) are shared and kept in `data/work/src/`.
+
+## What the command does
+
+| Step | Does | Kept in |
+|---|---|---|
+| M1 fetch | province boundary, then buildings, roads, green, water, places, land use for each 0.1° cell from Overture Maps; canopy-height and terrain rasters | `data/work/<scope>/m1`, `data/work/src` |
+| M2 merge | building heights estimated from Google Open Buildings 2.5D where Overture has none; road widths; wind roses (ERA5, 10 years) | `m2` |
+| M3 check | repairs and de-duplicates footprints, sets the confidence level of every height | `m3` |
+| M3b layers | building use, public facilities, trees, terrain | `m3` |
+| M4 pack | GeoParquet + map tiles + manifest, then the release gate (schema + checksums) | `data/packs/<id>/<version>` |
+
+An interrupted run continues where it stopped: run the same command again. A pack is never overwritten; to rebuild, delete its folder in `data/packs/` and the matching `data/work/<scope>/`.
+
+## Limits of the sources
+
+- **Coverage is uneven.** Footprints come from OpenStreetMap, Google and Microsoft through Overture. Big cities are well covered; small towns and rural areas have fewer footprints and very few measured heights, so more buildings carry confidence B (estimated) or C.
+- **Heights estimated from Google Open Buildings 2.5D stop at 2023.** Newer buildings have no estimate.
+- **Tree canopy** (Meta & WRI, 1 m) comes from imagery of 2016 onwards; **terrain** is Copernicus GLO-30, a 30 m surface model that includes buildings and trees (ground level is estimated).
+- **Wind** is ERA5 on a 0.25° grid (≈ 28 km): one rose stands for a whole district.
+- **Landmarks** in the search box are hand-picked for Ho Chi Minh City only; elsewhere search finds road names.
+- **East of 109.5° E** (offshore islands) is refused, as everywhere in the app.
+- A cell on a province border is cut to the province; build the neighbouring province for the other side.
+- Building packs for commercial work: read [Open-Meteo's terms](https://open-meteo.com/en/terms) first. Licences of every source: [DATA-LICENSE.md](../DATA-LICENSE.md).

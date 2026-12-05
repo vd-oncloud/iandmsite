@@ -18,7 +18,7 @@ import shapely
 from shapely.geometry import shape
 
 sys.path.insert(0, str(Path(__file__).parent))
-from config import (DATA, ROOT, SCHEMA_VERSION, PIPELINE_VERSION, SOURCES, REGIONS, EPSG, ROAD_WIDTH, pack_version, duck)  # noqa: E402
+from config import (DATA, ROOT, SCHEMA_VERSION, PIPELINE_VERSION, SOURCES, REGIONS, EPSG, ROAD_WIDTH, pack_version, region_spec, duck)  # noqa: E402
 from m1_fetch import work, region  # noqa: E402
 
 ZMIN, ZMAX = 12, 15
@@ -121,7 +121,7 @@ def main(scope, quarter):
     t0 = time.perf_counter()
     con = duck()
     geom, props = region(scope, con)
-    reg = REGIONS[scope]; ver = pack_version(scope, quarter)
+    reg = region_spec(scope); ver = pack_version(scope, quarter)
     final = DATA / "packs" / reg["id"] / ver
     if final.exists():
         sys.exit(f"Gói {reg['id']} {ver} đã phát hành ({final}) — gói bất biến, không ghi đè. Đổi quý/hậu tố để ra bản mới.")
@@ -138,7 +138,9 @@ def main(scope, quarter):
     ntile = pmtiles(con, scope, st / "basemap.pmtiles", geom.bounds)
     timing["pmtiles_s"] = round(time.perf_counter() - t, 1)
 
-    lm_all = json.loads((Path(__file__).parent / "landmarks" / f"{reg['id']}.json").read_text(encoding="utf-8"))
+    lm_f = Path(__file__).parent / "landmarks" / f"{reg['id']}.json"   # địa danh chọn tay; vùng chưa có thì gói không có mục nào
+    lm_all = (json.loads(lm_f.read_text(encoding="utf-8")) if lm_f.exists() else
+              dict(source="overture-places", note="Chưa có địa danh chọn tay cho vùng này (pipeline/landmarks/<id>.json).", items=[]))
     shapely.prepare(geom)
     lm = [l for l in lm_all["items"] if geom.contains(shapely.Point(l["lon"], l["lat"]))]
     (st / "landmarks.json").write_text(json.dumps(dict(source=lm_all["source"], confidence="C", curated_by="lab", note=lm_all["note"], items=lm),

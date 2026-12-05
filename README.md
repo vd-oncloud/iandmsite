@@ -2,13 +2,14 @@
 
 # I&M Site
 
-Pick a site in **Ho Chi Minh City** → get a set of **site analysis diagrams** (buildings, height, roads, green, sun, shadow, wind, walking distance…), each stating its data source and confidence level, plus a **Rhino .3dm** massing model of the surroundings. Everything runs **on your own computer**, from open data only.
+Pick a site in **Ho Chi Minh City**, as a circle or a square → get a set of **site analysis diagrams** (buildings, height, roads, green, sun, shadow, wind, walking distance…), each stating its data source and confidence level, an **exploded layer diagram** you can export as vector SVG, and a **Rhino .3dm** massing model of the surroundings. Sketch your own massing and four sheets are recomputed with it. Everything runs **on your own computer**, from open data only.
 
-- **Today:** Ho Chi Minh City only. The download includes a **sample area of 3 × 3 km around Ben Thanh Market**; other areas need the [data pipeline](#build-data-for-another-area) (Python).
+- **Today:** Ho Chi Minh City. The download includes a **sample area of 3 × 3 km around Ben Thanh Market**; any other area in Vietnam you build yourself with one command, see [docs/build-your-area.md](docs/build-your-area.md) (Python, about 10–15 minutes per 11 × 11 km cell).
+- **Interface in English or Vietnamese**, light or dark, following your computer the first time.
 - **For:** the concept stage of architectural design. **Not a map, not a survey, not for permits.** Read [DISCLAIMER.md](DISCLAIMER.md) before use.
 - **AI is optional.** The app is complete on its own: you click, it draws. An AI assistant that supports MCP (Claude, Codex, Gemini…) can drive the same engine by chat, see [Use with AI](#use-with-ai-optional).
 
-![Diagrams of the site, with the sheet panel](docs/img/2-sheets.jpg)
+![The workspace: sidebar of sheets, the sheet, its panel](docs/img/sheets-en.jpg)
 
 Made at I&M lab.
 
@@ -59,25 +60,39 @@ When it prints `Local: http://localhost:5178/`, open that address in your browse
 
 ## Using the app
 
-![Pick a site](docs/img/1-pick.jpg)
+![Choose a site: circle or square frame](docs/img/pick-en.jpg)
 
-1. **Pick a site.** The map shows the **sample area: 3 × 3 km around Ben Thanh Market** (dashed frame, about 20,000 buildings). Click a point inside it, drag the red dot, or type a street / landmark name (accents optional) and press *Tìm*. A name search puts the dot on the road's centre line, so drag it onto your plot. Choose a radius of 200–800 m.
-2. **Tạo tấm phân tích** (create diagrams): about 1–2 seconds. Six key numbers appear under the site bar; the diagrams are listed below. Click one to open it: each states the question it answers, three numbers, its sources and confidence grades. Some have options (threshold, season, date, layers).
-3. **Download** (*Tải xuống ▾*): **Model .3dm** (Rhino 7/8, metres) · **SVG cả bộ** (all sheets, zip) · PNG of the sheet on screen · **Site JSON** (the cut data). Each sheet also has its own SVG / PNG buttons.
-4. **Proposal mode** (*Đề xuất*): draw a boundary (click points, click the first point again to close) and add masses (box or polygon; drag to move, corner to resize, handle to rotate; set floors). **Chốt khối** recomputes Site overview, Height, Sun hours, Density and Shadows with your masses; *So sánh* shows only what changed. The .3dm and the zip then include the Proposal. *Chép link* gives a link that reopens the same site and masses.
-5. **Paper / Dark** switches the sheet style; **VI / EN** switches the language printed on the sheets (the app interface itself is Vietnamese).
+1. **Choose a site.** The map shows the **sample area: 3 × 3 km around Ben Thanh Market** (dashed frame, about 20,000 buildings). Click a point inside it, drag the red dot, or type a street / landmark name (accents optional) and press *Search*. A name search puts the dot on the road's centre line, so drag it onto your plot. Pick the **Frame**: *Circle* (radius 200–800 m) or *Square* (side 400–1,600 m, north up).
+2. **Analyse site**: about 1–3 seconds. The workspace has three parts: the **sidebar** (left) lists the 18 sheets in six groups (*Search* or `Ctrl K`, *Collapse* to icons), the **sheet** in the middle, and the **panel** (right) with the sheet's question, three numbers, its sources, confidence grades and options (threshold, season, date, layers). *Change* in the sidebar goes back to the map.
+3. **Export set** (sidebar): all sheets, the sheet on screen or none; SVG or PNG; plus the **Rhino .3dm** model (Rhino 7/8, metres) and the **site JSON** (the cut data). One download.
+4. **Design → Exploded diagram**: the site as stacked plates, 4 layers by default (ground and site, green and water, streets, buildings) and 7 more to tick (building use, public facilities, high-rise, trees, sun hours, walking, your locked massing). Drag to reorder, view from the SW or SE, orbit in 3D. *Export image* gives a **vector SVG** (one group per layer; opens in Illustrator and Rhino) or a PNG; *Add to set* puts it in the export.
+5. **Design → Proposed massing**: *Sketch massing* first: draw a boundary (click points, click the first point again to close) and add masses (box or polygon; drag to move, corner to resize, handle to rotate; set floors), on the plan or in a 3D view you can orbit freely. **Lock massing → 4 sheets** recomputes Site overview, Height, Sun hours and Density with your masses, with shadows by hour; *Compare* shows only what changed. The .3dm then includes the Proposal; *Copy link* gives an address that reopens the same site, frame and masses.
+6. **Dark mode** and **VI | EN** at the foot of the sidebar switch the whole workspace and the sheets. The first time, the app follows your computer (light or dark, language); after you switch, it remembers your choice.
+7. **A place without data**: a click outside every data pack shows the card *No data for this area yet* with the one command that builds it, see [Build data for another area](#build-data-for-another-area).
 
-![Download menu](docs/img/3-download.jpg)
+![A sheet in dark mode, square frame](docs/img/sheets-dark-square-en.jpg)
 
-*Download menu: .3dm, all sheets as SVG, PNG, site data.*
+*Dark mode, square frame: the sheet follows the mode of the workspace.*
 
-![Proposal mode](docs/img/4-proposal.jpg)
+![Exploded diagram](docs/img/diagram-en.jpg)
 
-*Proposal mode: your masses drawn on every sheet, before / after.*
+*Exploded diagram: 4 default layers + 2 ticked (building use, sun hours); export as vector SVG.*
 
-![The .3dm opened in Rhino 8](docs/img/5-rhino.jpg)
+![Proposed massing, locked](docs/img/proposal-en.jpg)
 
-*The .3dm in Rhino 8: buildings by height tier, ground, roads, green and water as surfaces.*
+*Proposed massing after Lock: the 4 sheets recomputed with your masses, the numbers, the hour bar.*
+
+![Export set](docs/img/export-en.jpg)
+
+*Export set: sheets, format, model and data in one download.*
+
+![No data for this area yet](docs/img/no-data-en.jpg)
+
+*A point outside the data: the card gives the command to build that area on your computer.*
+
+![The .3dm with a Proposal opened in Rhino 8](docs/img/rhino.jpg)
+
+*The .3dm in Rhino 8: buildings by height tier, ground, roads, green and water as surfaces, the Proposal masses on their own layer.*
 
 **Internet:** needed for `npm install`, for the background map in the site picker (OpenFreeMap) and for the fonts. Cutting the site, the diagrams, the .3dm and the AI server work offline from the data on your disk.
 
@@ -90,8 +105,8 @@ When it prints `Local: http://localhost:5178/`, open that address in your browse
 | `npm error enoent … package.json` | The terminal is not in the right folder: go to the folder that contains `package.json` (step 2). |
 | `Port 5178 is already in use` | The app is already running in another terminal (use that one), or close it with `Ctrl + C` there. |
 | `npm install` fails with network errors | Check the internet connection / proxy, then run it again. |
-| "nằm ngoài gói … chọn trong khung" | The point is outside the data area. Pick inside the dashed frame, or [build data for another area](#build-data-for-another-area). |
-| Some district buttons say "ngoài gói" and are greyed | Those districts are outside the sample area. |
+| "No data at …" and the card *No data for this area yet* | The point is outside the data area. Pick inside the dashed frame, or build that area with the command on the card ([guide](docs/build-your-area.md)). |
+| Some district buttons say "outside pack" and are greyed | Those districts are outside the sample area. |
 | The map background is blank | No internet: the background map is online. You can still type a street name and create diagrams. |
 
 ## What you get
@@ -99,7 +114,7 @@ When it prints `Local: http://localhost:5178/`, open that address in your browse
 **18 diagrams** from open data: Site overview · Buildings · Height · High-rise · Low-rise · Building use · Public facilities · Density · City block · Roads · Walking 5/10/15′ · Green & water · Trees · Terrain · Sun hours · Shadows · Wind rose · Data confidence.
 Plus **4 "no open data in Vietnam" sheets** (Zoning, Special districts, Cadastral, Plot size) that say what to use instead, so the zip holds **22 sheets**.
 
-Each sheet comes in two styles (Paper / Dark) and two languages (Vietnamese / English). Every number printed on a sheet is computed from the data in the site file, and every sheet carries its sources, licences and confidence grades:
+Each sheet comes in two frames (Circle / Square), two styles (Paper / Dark) and two languages (Vietnamese / English). Every number printed on a sheet is computed from the data in the site file, and every sheet carries its sources, licences and confidence grades:
 
 | Grade | Meaning |
 |---|---|

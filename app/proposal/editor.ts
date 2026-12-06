@@ -1,4 +1,4 @@
-// M10 Proposal editor (B6, Q28–Q29; B10 one toolset shared with the 3D view) — 2D plan in SVG, no map library. The Proposal document is the only state; the editor
+// M10 Proposal editor (one toolset shared with the 3D view) — 2D plan in SVG, no map library. The Proposal document is the only state; the editor
 // draws it over a simple base (existing buildings one grey, roads white, green / water light) and edits it in place.
 // Geometry lives in one group in site metres (transform = pan / zoom, non-scaling strokes); handles and text are drawn in
 // screen pixels on top. "phac" = sketch (no calculation) · "chot" = locked map with shadows at one clock time
@@ -32,7 +32,7 @@ export function ringCentroid(r: Pt[]): Pt {
 }
 const close = (pts: Pt[]): Pt[] => [...pts, [pts[0][0], pts[0][1]]];
 
-/** Hover chip (v0.2.1, sketch 06.12 p1 / p3): a white dot on the roof and a dark label beside it — "Tháp · 20 tầng" /
+/** Hover chip (v0.2.1): a white dot on the roof and a dark label beside it — "Tháp · 20 tầng" /
  *  "mái +66,0 m". HTML in the view host, pointer-events off; flips to the left near the right edge. Shared by 2D and 3D. */
 export class Chip {
   private el = document.createElement("div"); private dot = document.createElement("div");

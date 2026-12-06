@@ -335,8 +335,8 @@
         {
           "path": "landmarks.json",
           "format": "json",
-          "bytes": 1436,
-          "sha256": "7e4c36bb7707aa96d19f034eb7157be98105ca6295323ac7a450ea896410fbe1"
+          "bytes": 1384,
+          "sha256": "b225a0364a177f2e3a47a475893db9af0ce5e7919067b6589e7d4c6b84cdef64"
         }
       ]
     },

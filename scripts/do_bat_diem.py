@@ -1,4 +1,4 @@
-"""Đo "trượt" khi bắt điểm ở mặt bằng Đề xuất (v0.2.1, Anh 06.12: "chọn các điểm để thay đổi thì hay trượt").
+"""Đo "trượt" khi bắt điểm ở mặt bằng Đề xuất (v0.2.1).
 py -3.12 scripts/do_bat_diem.py [out]   (dev server: IANDM_URL, mặc định http://localhost:5179)  → <out>/bat_diem.json + bang.md
 
 Khối mẫu = MAKE của b10_ui_check (ranh lô b0163 ×1,25 · đế đa giác · tháp hộp 22×22). Mỗi mức zoom (pip = mặt bằng nhỏ ở góc

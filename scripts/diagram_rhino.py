@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# B10 session 6: an exploded-diagram SVG (app "Export image -> SVG vector") imported into Rhino 8 the way a user does (_-Import).
+# An exploded-diagram SVG (app "Export image -> SVG vector") imported into Rhino 8 the way a user does (_-Import).
 # Run inside Rhino (scripts/diagram_rhino.sh): reads the path from the env var IANDM_SVG, writes <svg>_rhino.json next to it
 # (curves, hatches, other objects, layers and objects per layer, groups), then exits Rhino without saving.
 import json, os

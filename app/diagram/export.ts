@@ -1,4 +1,4 @@
-// Exploded diagram → SVG vector (B10 session 6). The axonometric view is a parallel projection, so a flat plate maps to the
+// Exploded diagram → SVG vector. The axonometric view is a parallel projection, so a flat plate maps to the
 // page by one affine transform: each tile fragment is baked through it (path / circle / rect / line / use → path data in
 // page pixels), no <image>, no transform left for an importer to get wrong. Prisms are drawn face by face, far to near
 // (painter's order), lit as the 3D view (hemisphere + sun). One top-level <g id> per layer (Illustrator / Rhino see the

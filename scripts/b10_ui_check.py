@@ -94,10 +94,10 @@ SCREENS = {
     "lon-toi-en": ("dark", "en", "kq", "height", "lightbox"),
     "doi-sang-en": ("paper", "en", "kq", "wind", "switch"),  # opens Vietnamese, then VI | EN → EN: everything repaints
     "chon-doi-en": ("dark", "en", "chon", None, "switch"),
-    "chon-vuong-sang-en": ("paper", "en", "chon", None, "square"),  # B10 session 4: frame toggle Tròn / Vuông
+    "chon-vuong-sang-en": ("paper", "en", "chon", None, "square"),  # frame toggle Tròn / Vuông
     "chon-vuong-toi-vi": ("dark", "vi", "chon", None, "square"),
     "kq-vuong-toi-en": ("dark", "en", "kq", "density", "square"),
-    "chua-co-toi-vi": ("dark", "vi", "chon", None, "nodata"),  # B10 session 7: a point outside every pack → card "No data for this area yet"
+    "chua-co-toi-vi": ("dark", "vi", "chon", None, "nodata"),  # a point outside every pack → card "No data for this area yet"
     "chua-co-sang-vi": ("paper", "vi", "chon", None, "nodata"),
     "chua-co-toi-en": ("dark", "en", "chon", None, "nodata"),
     "chua-co-sang-en": ("paper", "en", "chon", None, "nodata"),
@@ -110,13 +110,13 @@ SCREENS = {
     "toan-bo-sang-en": ("paper", "en", "kq", "height", "all"),
     "de-xuat-so-toi-vi": ("dark", "vi", "kq", "height", "dxs"),  # v0.2.1: step 3 Compare, orange button in the step-1 place
     "de-xuat-so-sang-en": ("paper", "en", "kq", "height", "dxs"),
-    "diagram-toi-vi": ("dark", "vi", "kq", "height", "dg"),  # Exploded diagram (B10 session 6): 4 default layers, labels on
+    "diagram-toi-vi": ("dark", "vi", "kq", "height", "dg"),  # Exploded diagram: 4 default layers, labels on
     "diagram-sang-vi": ("paper", "vi", "kq", "height", "dg"),
     "diagram-toi-en": ("dark", "en", "kq", "height", "dg"),
     "diagram-sang-en": ("paper", "en", "kq", "height", "dgx"),  # + 2 layers ticked, export menu open
     "diagram-vuong-toi-vi": ("dark", "vi", "kq", "height", "dgsq"),  # Square frame: square plates, "800 × 800 m"
 }
-# a Proposal as in the UX sketch 2c / mock scene3d.js: boundary = the lot b0163 scaled 1.25, podium 0.92 × 4 floors, tower 22 × 22 m × 20 floors
+# a Proposal as a user sketches it: boundary = the lot b0163 scaled 1.25, podium 0.92 × 4 floors, tower 22 × 22 m × 20 floors
 MAKE = """(en) => { const v = window.__iandm.pv(), s = window.__iandm.state.site;
   const lot = s.buildings.find((b) => b.id === 'b0163') || s.buildings.slice().sort((a, b) => Math.hypot(...a.footprint.coordinates[0][0]) - Math.hypot(...b.footprint.coordinates[0][0]))[0];
   const ring = (lot.footprint.type === 'Polygon' ? lot.footprint.coordinates[0] : lot.footprint.coordinates[0][0]).slice(0, -1);

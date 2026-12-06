@@ -1,4 +1,4 @@
-// Proposal mode (B6 flow, B10 session 5 screen): Phác (sketch, no calculation) → Chốt (4 reaction tiles + sun / shadows at
+// Proposal mode (flow and screen): Phác (sketch, no calculation) → Chốt (4 reaction tiles + sun / shadows at
 // one clock time) → So sánh (only what differs). One glass toolbar for every edit; the plan (2D, editor.ts) and the 3D
 // view (scene3d.ts, three.js) show the same document — one full-bleed, the other in the corner, ⇄ swaps them.
 // The glass card on the right holds the steps, the selected mass, the numbers and the results. Words: app/ui/chu.ts (Proposal).

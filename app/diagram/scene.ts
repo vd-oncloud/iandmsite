@@ -1,4 +1,4 @@
-// Exploded diagram, 3D (B10 session 6): the layers stacked as plates under a parallel (axonometric) camera, three.js 0.170.
+// Exploded diagram, 3D: the layers stacked as plates under a parallel (axonometric) camera, three.js 0.170.
 // Built the way the Proposal 3D view is (app/proposal/scene3d.ts): same prism / geometry helpers, Lambert + hemisphere +
 // one sun with soft shadows, drawn on demand. Plates are the tile's own map as a texture (unlit: colours as on the sheet);
 // prisms are lit; a shadow-only film over a plate catches the shadows of its buildings.

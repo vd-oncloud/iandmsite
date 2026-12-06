@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://iandmsite.app/schema/1/region-pack.json",
   "title": "I&M Site — Region pack manifest",
-  "description": "Manifest of one immutable, versioned Region pack in R2 (output of pipeline M4). Lists sources, licence per layer, files and the building confidence ratio. A pack whose manifest fails this schema must not be published (check B1).",
+  "description": "Manifest of one immutable, versioned Region pack, stored as a region pack folder (data/packs/<id>/<version>) (output of pipeline M4). Lists sources, licence per layer, files and the building confidence ratio. A pack whose manifest fails this schema must not be published (release gate: scripts/check-pack.ts).",
   "type": "object",
   "required": ["kind", "schema_version", "id", "version", "status", "name", "built_at", "pipeline", "extent", "sources", "layers", "confidence"],
   "properties": {

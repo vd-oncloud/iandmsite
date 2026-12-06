@@ -62,7 +62,7 @@ Khi hiện `Local: http://localhost:5178/` thì tự mở địa chỉ đó tron
 
 ![Chọn khu đất: khung Tròn hoặc Vuông](docs/img/pick-vi.jpg)
 
-1. **Chọn khu đất.** Bản đồ hiện **vùng mẫu 3 × 3 km quanh chợ Bến Thành** (khung nét đứt, khoảng 20.000 nhà). Bấm một điểm trong khung, kéo chấm đỏ, hoặc gõ tên đường / địa danh (không dấu cũng được) rồi bấm *Tìm*. Tìm theo tên đường thì chấm nằm trên tim đường, nên **kéo chấm vào đúng lô đất của bạn**. Chọn **Hình khung**: *Tròn* (bán kính 200–800 m) hoặc *Vuông* (cạnh 400–1.600 m, trục Bắc lên trên).
+1. **Chọn khu đất.** Bản đồ hiện **vùng mẫu 3 × 3 km quanh chợ Bến Thành** (khoảng 20.000 nhà), vẽ bằng viền cam; ngoài vùng bản đồ tối đi. Bấm một điểm trong viền, kéo chấm đỏ, hoặc gõ tên đường / địa danh (không dấu cũng được) rồi bấm *Tìm*. Tìm theo tên đường thì chấm nằm trên tim đường, nên **kéo chấm vào đúng lô đất của bạn**. Chọn **Hình khung**: *Tròn* (bán kính 200–800 m) hoặc *Vuông* (cạnh 400–1.600 m, trục Bắc lên trên).
 2. **Phân tích khu đất:** khoảng 1–3 giây. Bàn làm việc có ba phần: **thanh bên** (trái) liệt kê 18 tấm theo 6 nhóm (*Tìm tấm* hoặc `Ctrl K`, *Thu gọn* còn biểu tượng), **tấm** ở giữa, và **bảng** (phải) ghi câu hỏi tấm trả lời, 3 con số, nguồn, mức tin và tuỳ chọn (ngưỡng, mùa, ngày, lớp nền). *Đổi* ở thanh bên để quay về bản đồ.
 3. **Xuất bộ tấm** (thanh bên): tất cả tấm, tấm đang xem hoặc bỏ chọn; SVG hoặc PNG; kèm **model .3dm** (Rhino 7/8, đơn vị mét) và **Site JSON** (dữ liệu đã cắt). Một lần tải.
 4. **Thiết kế → Diagram tách lớp:** khu đất thành các tấm xếp chồng, 4 lớp mặc định (nền và vị trí khu đất, cây xanh và mặt nước, mạng lưới đường, công trình) và 7 lớp tích thêm (công năng nhà, công trình công cộng, cao tầng, cây, giờ nắng, đi bộ, khối đã chốt). Kéo để đổi thứ tự, nhìn hướng Tây Nam / Đông Nam, xoay 3D. *Xuất ảnh* ra **SVG vector** (mỗi lớp một nhóm; mở được trong Illustrator và Rhino) hoặc PNG; *Vào bộ tấm* để đưa vào lần xuất.
@@ -105,7 +105,7 @@ Khi hiện `Local: http://localhost:5178/` thì tự mở địa chỉ đó tron
 | `npm error enoent … package.json` | Cửa sổ lệnh chưa ở đúng thư mục: vào thư mục có file `package.json` (bước 2). |
 | `Port 5178 is already in use` | App đang chạy ở cửa sổ lệnh khác (dùng cửa sổ đó), hoặc tắt nó bằng `Ctrl + C`. |
 | `npm install` lỗi mạng | Kiểm tra mạng / proxy rồi chạy lại. |
-| "Chưa có dữ liệu tại …" và thẻ *Khu này chưa có dữ liệu* | Điểm nằm ngoài vùng có dữ liệu: chọn trong khung nét đứt, hoặc tự dựng khu đó bằng lệnh trên thẻ ([hướng dẫn](docs/tu-dung-vung.md)). |
+| "Chưa có dữ liệu tại …" và thẻ *Khu này chưa có dữ liệu* | Điểm nằm ngoài vùng có dữ liệu: chọn trong viền cam, hoặc tự dựng khu đó bằng lệnh trên thẻ ([hướng dẫn](docs/tu-dung-vung.md)). |
 | Nút khu vực ghi "ngoài gói", bị mờ | Khu đó nằm ngoài vùng mẫu. |
 | Nền bản đồ trắng | Mất mạng: nền bản đồ lấy online. Vẫn gõ tên đường và tạo tấm được. |
 
@@ -169,8 +169,8 @@ Các app này đổi giao diện thường xuyên: nếu bước nào khác đi,
 
 | Công cụ | Đầu vào | Đầu ra |
 |---|---|---|
-| `coverage` | — | các gói có sẵn: phạm vi, số nhà, mức tin, nguồn + giấy phép |
-| `find_site` | `query` (tên đường / địa danh) hoặc `lat` + `lon`; `r` 200–800 bước 50 | `site_id`, số nhà theo mức tin, cảnh báo (vùng trống, khung chạm mép gói, tâm nằm trên đường) |
+| `coverage` | — | các gói có sẵn: ranh thật của vùng có dữ liệu (km², số phường), số nhà, mức tin, nguồn + giấy phép |
+| `find_site` | `query` (tên đường / địa danh) hoặc `lat` + `lon`; `r` 200–800 bước 50 | `site_id`, số nhà theo mức tin, cảnh báo (vùng trống, khung chạm mép vùng có dữ liệu, tâm nằm trên đường); điểm ngoài ranh bị từ chối (`OUTSIDE_PACK`) |
 | `list_tiles` | — | 22 tấm, trạng thái, câu hỏi từng tấm trả lời, tham số |
 | `create_tile` | `tile`, `style`, `lang`, `params`, `use_proposal` | file SVG + các số chính của tấm |
 | `describe_site` | `lang`, `use_proposal`, `date` | số liệu tổng quan kèm nguồn, cách tính, mức tin; gió theo mùa (hướng = **thổi tới từ**) |
@@ -200,12 +200,39 @@ Giới hạn cứng: pipeline, bộ cắt và app từ chối mọi vùng **phí
 
 ## Cho người phát triển
 
-`npm test` kiểm khuôn dữ liệu, mọi tấm so với bản vàng đã duyệt, .3dm, bộ cắt và MCP. Cấu trúc thư mục, sơ đồ hệ thống: [README tiếng Anh](README.md#for-developers). Góp ý mã: [CONTRIBUTING.md](CONTRIBUTING.md). Ghi chú phát triển và số đo: [docs/dev-notes.md](docs/dev-notes.md).
+`npm test` kiểm khuôn dữ liệu, mọi tấm so với bản vàng đã duyệt, .3dm, bộ cắt và MCP.
+
+![Sơ đồ hệ thống](docs/architecture.png)
+
+| Thư mục | Nội dung |
+|---|---|
+| `schema/` | JSON Schema cho Gói vùng · Bối cảnh khu đất · Đề xuất, bộ kiểm có luật ngữ nghĩa, mẫu ([docs/schemas.md](docs/schemas.md)) |
+| `pipeline/` | pipeline Python M1–M4, bộ cắt gói mẫu, bộ cắt khu đất (bản Python đối chiếu) |
+| `app/core/` | lõi dùng chung: `renderTile(site, options) → SVG`, `export3dm(site) → .3dm`; không I/O, cùng đầu vào → cùng byte |
+| `app/cut/` | cắt khu đất tròn hoặc vuông từ gói (TypeScript, GEOS qua WebAssembly); `pick.ts`: mã khu, tìm tên, điểm trong ranh gói |
+| `app/` | web app (Vite + MapLibre GL + PMTiles) |
+| `mcp/` | MCP server |
+| `tests/` | `npm test` |
+| `scripts/` | công cụ dòng lệnh (`render`, `cut`, `export3dm`, `check-pack`) và các script tính số đối chiếu độc lập trong `tests/` (shapely, networkx, Ladybug, Rhino) |
+| `data/packs/` | các gói vùng; chỉ gói mẫu nằm trong git |
+
+Góp ý mã: [CONTRIBUTING.md](CONTRIBUTING.md). Ghi chú phát triển và số đo: [docs/dev-notes.md](docs/dev-notes.md).
 
 ## Giấy phép và ghi nguồn dữ liệu
 
 - **Mã nguồn:** [MIT](LICENSE). Thư viện bên thứ ba: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
-- **Dữ liệu:** không theo MIT. Mỗi lớp giữ giấy phép của nguồn; các lớp từ Overture / OpenStreetMap theo **ODbL 1.0**. Bảng đầy đủ và ý nghĩa với tấm, model, file khu đất bạn tạo ra: [DATA-LICENSE.md](DATA-LICENSE.md). Khi dùng lại tấm, giữ nguyên dòng ghi nguồn in ở chân tấm.
+- **Dữ liệu:** không theo MIT. Mỗi lớp giữ giấy phép của nguồn; các lớp từ Overture / OpenStreetMap theo **ODbL 1.0**. Bảng đầy đủ và ý nghĩa với tấm, model, file khu đất bạn tạo ra: [DATA-LICENSE.md](DATA-LICENSE.md). 
+
+| Nguồn | Giấy phép | Ghi nguồn |
+|---|---|---|
+| Overture Maps: buildings, transportation, base, divisions | ODbL 1.0 | © OpenStreetMap contributors (ODbL 1.0) · © Overture Maps Foundation |
+| Overture Maps: places | CDLA Permissive 2.0 | © Overture Maps Foundation |
+| Google Open Buildings 2.5D Temporal (2023) | CC BY 4.0 | Google Open Buildings 2.5D |
+| High Resolution Canopy Height Maps, 1 m | CC BY 4.0 | Meta & World Resources Institute · ảnh gốc © 2016 Maxar |
+| Copernicus DEM GLO-30 | Copernicus DEM licence | © DLR e.V. 2010–2014, © Airbus Defence and Space GmbH 2014–2018, cung cấp theo COPERNICUS bởi EU và ESA |
+| ERA5 reanalysis qua Open-Meteo (gió 2016–2025) | CC BY 4.0 | Copernicus ERA5 via Open-Meteo.com |
+
+Bản đồ nền của web app là OpenFreeMap (© OpenMapTiles, dữ liệu © OpenStreetMap contributors). Khi dùng lại tấm, giữ nguyên dòng ghi nguồn in ở chân tấm.
 
 ## Liên hệ
 

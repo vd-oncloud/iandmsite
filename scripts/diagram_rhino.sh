@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# B10 session 6: import an exploded-diagram SVG into Rhino 8 (headless as B7: Start-Process + /runscript), count what arrives.
+# Import an exploded-diagram SVG into Rhino 8 (headless as scripts/b6_a4_rhino.sh: Start-Process + /runscript), count what arrives.
 #   bash scripts/diagram_rhino.sh file.svg   → file_rhino.json (objects, curves, hatches, layers, objects per layer)
 set -e
 F="$1"; WIN_F="$(cygpath -w "$(realpath "$F")")"

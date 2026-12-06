@@ -19,7 +19,7 @@ macOS / Linux: thay `py -3.12` bằng `python3.12` ở mọi lệnh trong trang 
 
 ## 2. Dựng
 
-Chọn một trong các lệnh sau, chạy trong thư mục app:
+Chọn một trong các lệnh sau, chạy trong thư mục app. Trong app, nút *＋ Thêm vùng khác* ở thẻ chọn khu (hoặc bấm ra ngoài mọi vùng) hiện sẵn lệnh `--tam` cho tâm bản đồ (hoặc điểm vừa bấm) để chép.
 
 ```
 py -3.12 pipeline/run.py --tam 108.221,16.068          # ô 0,1° (≈ 11 × 11 km) quanh một điểm: kinh độ,vĩ độ
@@ -36,7 +36,7 @@ Chạy xong bạn thấy dòng `gate: PASS …` và thư mục gói mới, ví d
 
 ## 3. Mở trong app
 
-Chạy `npm run dev` (hoặc tải lại trang nếu app đang mở). Vùng mới hiện thành khung nét đứt trên bản đồ; bấm vào trong khung là app mở gói đó. Mở thẳng cũng được: `http://localhost:5178/?pack=/packs/vn-dn/v2026.Q4-e1082n160`.
+Chạy `npm run dev` (hoặc tải lại trang nếu app đang mở). Vùng mới hiện trên bản đồ với viền cam và tên vùng, và trong ô *Vùng có dữ liệu trên máy* ở thẻ chọn khu (*Xem ↗* để tới vùng); bấm vào trong viền là app mở gói đó. Mở thẳng cũng được: `http://localhost:5178/?pack=/packs/vn-dn/v2026.Q4-e1082n160`.
 
 ## Thời gian và dung lượng (đo thật)
 

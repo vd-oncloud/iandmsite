@@ -1,5 +1,5 @@
 // Tile "Height" — buildings in the frame filled by 5 floor tiers, dot screen on buildings with a height,
-// confidence C hatched in the accent colour (Q24), "no height" in its own colour. Legend lists only what is drawn.
+// confidence C hatched in the accent colour, "no height" in its own colour. Legend lists only what is drawn.
 import { T } from "../i18n.ts";
 import { answer, baseShown, footer, frameAndHeader, MAP_BOTTOM, page, text, type Ctx } from "../chrome.ts";
 import { int, pathD, pct, tag } from "../svg.ts";

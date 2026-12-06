@@ -14,6 +14,7 @@ Manifest của một gói vùng bất biến (`data/packs/<vùng>/<phiên bản>
 | `confidence` | tỉ lệ nhà A/B/C (D nếu công cụ ước) trên toàn gói; tổng = total, ratio = count/total (điểm kiểm B2) |
 | `building_merge` | số nhà trước/sau khi bù Open Buildings, số trùng bị loại (điểm kiểm B4) |
 | `gazetteer` | chỉ mục tên đường / địa danh để tìm kiếm |
+| `extent` | `bbox_wgs84` [tây, nam, đông, bắc], `epsg` (UTM dùng cho toạ độ mét); tuỳ chọn `coverage_wgs84` = **ranh thật của vùng có dữ liệu** (GeoJSON Polygon / MultiPolygon, rút gọn ≈ 9 m), `coverage_km2`, `coverage_wards` (số phường ghép). Ranh phải nằm trong bbox (luật ngữ nghĩa). App và MCP chỉ nhận tâm khu đất **trong ranh**; gói không có ranh thì dùng bbox |
 
 ## 2 · Site context model — `site-context.schema.json`
 Mọi thứ biết về một khu đất, cắt từ Region pack quanh một tâm (M6). Đầu vào của bộ tính, thư viện tấm, xuất file và MCP.
@@ -47,8 +48,8 @@ Concept của User (hoặc AI qua MCP): một ranh đa giác + khối cơ bản.
 
 Khối được phép chồng trên mặt bằng. Diện tích sàn cho A3b = Σ(diện tích × số tầng), không trừ phần chồng (số tính tay ở `tests/a3b-expected.json`, có ghi cả diện tích hợp để B6 quyết nếu cần).
 
-## Mẫu Bến Thành (B0)
-Chuyển từ `thu-style` bằng `pipeline/convert_sample.py`. Tâm 10.7725 N 106.698 E, khung tròn R 400 m, vùng đệm 40 m.
+## Mẫu Bến Thành
+Mẫu Site context đầu tiên, chuyển từ một bản thử trước (ngoài repo) bằng `pipeline/convert_sample.py`. Tâm 10.7725 N 106.698 E, khung tròn R 400 m, vùng đệm 40 m.
 - 1.067 nhà trong R 440 m (A 7 · B 807 · C 253); **trong khung R 400 m: 935 nhà** (A 6 · B 721 · C 208), 904 có chiều cao.
 - 352 đoạn đường, 162 đoạn gắn được tên (khớp ≥ 80 % chiều dài với 49 đường có tên); 35 vùng xanh, 4 mặt nước.
 - 4 địa danh chọn tạm từ Overture places (mức C, **chưa duyệt danh sách**).

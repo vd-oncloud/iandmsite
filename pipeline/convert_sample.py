@@ -1,17 +1,17 @@
-"""B0 · Chuyển dữ liệu thử Bến Thành (thu-style) sang mẫu đúng schema I&M Site.
+"""Chuyển dữ liệu thử Bến Thành (từ một bản thử nghiệm trước đó, ngoài repo) sang mẫu đúng schema I&M Site.
 
-LỊCH SỬ (B0). Từ B3 mẫu site-context.ben-thanh.json được cắt từ gói thật bằng pipeline/cut_site.py; chạy file này sẽ
+LỊCH SỬ. Mẫu site-context.ben-thanh.json hiện được cắt từ gói thật bằng pipeline/cut_site.py; chạy file này sẽ
 ghi đè mẫu bằng dữ liệu B0 (lệch nửa điểm ảnh raster, thiếu nhà vùng đệm 420–440 m) → phải thêm cờ --b0 mới chạy.
 
-Đầu vào : ../thu-style/hcm_ben_thanh.json (nhà, đường, xanh, nước — gom bằng thu-style/chuan_bi.py)
-          ../thu-style/hcm_ben_thanh_nhan.json (tên đường + Overture places — gom bằng thu-style/lay_nhan.py)
+Đầu vào : <thư mục thử>/hcm_ben_thanh.json (nhà, đường, xanh, nước — gom từ bản thử nghiệm trước đó)
+          <thư mục thử>/hcm_ben_thanh_nhan.json (tên đường + Overture places)
 Đầu ra  : schema/samples/site-context.ben-thanh.json
           schema/samples/region-pack.hcm-sample.json
 
 Mức tin nhà theo: A = chiều cao có số trong Overture · B = ước từ Google 2.5D, nhà ≥ 30 m² · C = còn lại.
 Bậc chiều cao Q25: 1 < 7 · 2 7–14 · 3 14–28 · 4 28–55 · 5 > 55 m.
 
-Chạy (từ gốc repo): py -3.12 pipeline/convert_sample.py [thu_muc_thu_style]
+Chạy (từ gốc repo): py -3.12 pipeline/convert_sample.py [thu_muc_du_lieu_thu]
 Cần: shapely ≥ 2, pyproj.
 """
 import hashlib, json, sys
@@ -26,7 +26,7 @@ SRC = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT.parent / "thu-style"
 OUT = ROOT / "schema" / "samples"
 SCHEMA_VERSION = "1.0.0"
 PACK = {"id": "vn-hcm", "version": "v2026.Q4-sample"}
-BUFFER = 0.1  # chuan_bi.py giữ nhà / đường trong R × 1,1
+BUFFER = 0.1  # bản thử nghiệm giữ nhà / đường trong R × 1,1
 
 SOURCES = [
     dict(id="overture-buildings", name="Overture Maps — buildings", release="2026-11-18.0", license="ODbL-1.0",

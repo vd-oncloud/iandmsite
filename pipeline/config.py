@@ -81,7 +81,7 @@ def utm_epsg(lon):
 MIN_AREA_B = 30.0                                       # Q24: B = ước Google 2.5D và nhà ≥ 30 m²
 FLOOR_H = 3.3                                           # nhà có num_floors mà không có height → cao = số tầng × 3,3 m, mức B
 FLOOR_METHOD = "num-floors-x3.3"                        # height_method của các nhà đó (bản TS ở schema/index.ts)
-MIN_EST_HEIGHT = 2.0                                    # ước < 2 m coi như không có số (giống thu-style)
+MIN_EST_HEIGHT = 2.0                                    # ước < 2 m coi như không có số (như bản thử nghiệm trước đó)
 MIN_FOOTPRINT = 2.0                                     # M3: footprint < 2 m² là rác số hoá → loại
 SUSPECT_A = 2.5                                         # M3: nhà mức A cao < 2,5 m → cờ "khả nghi"
 DUP_OVERLAP = 0.8                                       # M3: phần chồng ≥ 80 % diện tích nhà LỚN → trùng (B3: theo nhà nhỏ thì xoá nhầm khối đế Saigon Centre), giữ nhà có chiều cao/nguồn tốt hơn

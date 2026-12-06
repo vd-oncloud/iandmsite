@@ -1,4 +1,4 @@
-// Interface words, VI / EN (approved word table, UX round 5). Phase 2 of B10 moves every app string here.
+// Interface words, VI / EN (approved word table). Every app string lives here.
 // Rule: descriptions are noun phrases (no verbs, no sentences); button labels 1–3 words.
 // GROUPS: [icon, [name VI, name EN], tiles: [core id, name VI, name EN, description VI, description EN][]]
 // Names and descriptions come from the core (app/core/names.ts) so the sidebar, the tile and the MCP never differ.
@@ -26,7 +26,6 @@ export const UI: Record<string, [string, string]> = {
   tiles: ["tấm", "sheets"],
   collapse: ["Thu gọn", "Collapse"], expand: ["Mở rộng", "Expand"],
   prev: ["Tấm trước", "Previous sheet"], next: ["Tấm sau", "Next sheet"],
-  soon: ["Đang dựng", "Coming soon"],
   // chọn khu đất
   pick_title: ["Chọn khu đất", "Choose a site"],
   pick_sub: ["Bấm lên bản đồ hoặc gõ tên đường, địa danh.", "Click the map or type a street or place name."],
@@ -37,12 +36,11 @@ export const UI: Record<string, [string, string]> = {
   on_sheet: ["Hiện trên tấm", "Show on sheet"],
   t_hatch: ["Đánh dấu nhà thiếu số liệu", "Mark missing heights"],
   t_base: ["Đường, cây xanh, mặt nước", "Roads, green, water"],
-  t_floors: ["Ghi số tầng", "Floor labels"],
   date: ["Ngày", "Date"],
   add_layer: ["Thêm lớp", "Add layer"],
   test_mass: ["Thử khối", "Test massing"],
   // diagram
-  tpl: ["Mẫu", "Template"], tpl_v: ["Các lớp hiện trạng", "Existing layers"],
+  tpl: ["Mẫu", "Template"],
   active: ["Lớp đang dùng", "Active layers"], auto_order: ["tự xếp: khối trên, nền dưới", "auto: massing on top, ground below"],
   avail: ["Lớp có sẵn", "Available layers"], need_lock: ["cần chốt khối", "needs locked massing"],
   by_height: ["theo tầng cao", "by height"],
@@ -51,12 +49,9 @@ export const UI: Record<string, [string, string]> = {
   legend: ["Nhãn và chú giải", "Labels and legend"],
   add_set: ["Vào bộ tấm", "Add to set"], export_img: ["Xuất ảnh", "Export image"],
   art_t: ["Lê Lợi, TP.HCM: lớp hiện trạng", "Le Loi, HCMC: existing layers"],
-  art_s: ["Axo hướng Tây Nam · R 400 m", "Southwest axonometric · R 400 m"],
   L_bld: ["Công trình", "Buildings"], L_road: ["Mạng lưới đường", "Street network"],
   L_gw: ["Cây xanh và mặt nước", "Green and water"], L_gr: ["Nền và vị trí khu đất", "Ground and site"],
   lg_ramp: ["thấp tầng → cao tầng", "low-rise → high-rise"],
-  lg_major: ["đường chính", "major"], lg_minor: ["đường nhánh", "minor"],
-  lg_park: ["công viên", "park"], lg_tree: ["tán cây", "canopy"], lg_water: ["mặt nước", "water"],
   lg_site: ["tâm khu đất, vòng R 400 m", "site centre, R 400 m ring"],
   // chọn khu đất: ô tìm, gợi ý, chip quận
   q_ph: ["Lê Lợi, Pasteur, chợ Bến Thành", "Le Loi, Pasteur, Ben Thanh Market"],
@@ -65,7 +60,7 @@ export const UI: Record<string, [string, string]> = {
   picked: ["Điểm đã chọn", "Selected point"],
   city: ["TP.HCM", "HCMC"],
   pack: ["Gói", "Pack"],
-  out_pack: ["ngoài gói", "outside pack"],
+  out_pack: ["chưa có dữ liệu", "no data"],
   hit_landmark: ["địa danh", "landmark"],
   // thanh bên, xuất
   close: ["Đóng", "Close"],
@@ -91,8 +86,7 @@ export const UI: Record<string, [string, string]> = {
 };
 /** Messages with values: {name} is filled in by tf(). */
 export const MSG: Record<string, [string, string]> = {
-  out_pack: ["Điểm {p} nằm ngoài gói {v} (khung nét đứt) — chọn trong khung.", "Point {p} is outside pack {v} (dashed frame); pick inside the frame."],
-  chip_out: ["Gói {v} chỉ có khu lõi; {n} sẽ có khi dựng gói toàn TP", "Pack {v} covers the core area only; {n} comes with the full-city pack"],
+  chip_out: ["{n} nằm ngoài vùng có dữ liệu của gói {v}: tự dựng vùng đó bằng ＋ Thêm vùng khác", "{n} is outside the data area of pack {v}: build it with ＋ Add another area"],
   hit_road: ["đường · cấp {l}", "road · level {l}"],
   on_road: ["Chấm đỏ đang nằm trên tim đường {n} — kéo chấm vào đúng lô đất của bạn (hoặc bấm vào lô) rồi mới Phân tích khu đất.",
     "The red dot is on the centre line of {n}; drag it onto your plot (or click the plot) before Analyse site."],
@@ -143,7 +137,8 @@ Object.assign(MSG, {
   nd_p: ["Máy này chỉ có dữ liệu {a}. Khu khác bạn tự dựng được, mỗi ô 11 × 11 km mất khoảng {m} phút:",
     "This computer only has data for {a}. You can build other areas yourself, about {m} minutes per 11 × 11 km cell:"],
   out_any: ["Chưa có dữ liệu tại {p}.", "No data at {p}."],
-  cov_n: ["{n} vùng", "{n} area(s)"],
+  cov_n: ["{n} vùng", "{n} areas"],
+  cov_n1: ["1 vùng", "1 area"],
   cov_wards: ["{n} phường", "{n} wards"],
   nd_p_add: ["Dời bản đồ tới khu cần thêm: lệnh dưới đây lấy tâm bản đồ, dựng một ô 11 × 11 km quanh đó, khoảng {m} phút.",
     "Move the map to the area you need: the command below takes the map centre and builds an 11 × 11 km cell around it, about {m} minutes."],
@@ -185,19 +180,19 @@ export const PRO: Record<string, [string, string]> = {
   none_m: ["Đặt Hộp hoặc Đa giác trong ranh.", "Place a Box or Polygon inside the boundary."],
   f_label: ["Tên", "Name"], f_shape: ["Hình", "Shape"], box: ["Hộp", "Box"], poly: ["Đa giác", "Polygon"],
   f_len: ["Dài (m)", "Length (m)"], f_wid: ["Rộng (m)", "Width (m)"], f_rot: ["Xoay (°)", "Rotation (°)"],
-  f_fl: ["Số tầng", "Floors"], f_hm: ["Cao (m)", "Height (m)"], f_area: ["Diện tích", "Area"], f_vtx: ["Đỉnh", "Corners"],
+  f_vtx: ["Đỉnh", "Corners"],
   u_fl: ["Tầng", "Floors"], u_m: ["m", "m"],
   del_m: ["Xoá khối", "Delete mass"], del_r: ["Xoá ranh", "Delete boundary"], ranh: ["Ranh", "Boundary"],
   hide: ["Ẩn nhà hiện trạng trong ranh", "Hide existing buildings inside"],
   k_cov: ["mật độ xây dựng", "site coverage"], k_far: ["hệ số SDĐ", "FAR"], k_max: ["cao nhất", "tallest"], k_gfa: ["m² sàn (trừ chồng)", "m² floor area (overlap once)"],
-  k_site: ["m² ranh", "m² boundary"], k_sun: ["giờ nắng TB, vành 60 m", "mean sun hours, 60 m ring"],
+  k_sun: ["giờ nắng TB, vành 60 m", "mean sun hours, 60 m ring"],
   lock: ["Chốt khối → 4 tấm", "Lock massing → 4 sheets"],
   why_ranh: ["Cần ranh để tính hệ số SDĐ, mật độ và giờ nắng quanh ranh.", "A boundary is needed for FAR, coverage and sun hours around it."],
   why_m: ["Đặt ít nhất một khối.", "Place at least one mass."],
   save: ["Lưu .json", "Save .json"], load: ["Nạp .json", "Load .json"], link: ["Chép link", "Copy link"],
   // card, locked
   computing: ["Đang tính", "Computing"], locking: ["Chốt khối…", "Locking massing…"],
-  t_of: ["Tấm {i} / 04 · phản ứng với khối", "Sheet {i} / 04 · reacting to the massing"], new_t: ["mới", "new"],
+  t_of: ["Tấm {i} / 04 · phản ứng với khối", "Sheet {i} / 04 · reacting to the massing"],
   q_over: ["Khối đề xuất lớn cỡ nào so với khu đất?", "How big is the proposed massing against the site?"],
   dl_svg: ["Tải SVG", "Download SVG"], big: ["Xem lớn", "View large"], dl_3dm: [".3dm có khối", ".3dm with massing"],
   dl_shadow: ["Bóng đổ SVG", "Shadows SVG"], edit: ["Sửa khối", "Edit massing"],

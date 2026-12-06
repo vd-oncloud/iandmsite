@@ -1,4 +1,4 @@
-"""Screenshots of the Export set dialog (paper VI, dark EN) for the B10 review. Needs the dev server.
+"""Screenshots of the Export set dialog (paper VI, dark EN) for review. Needs the dev server.
 
     py -3.12 scripts/xuat_shot.py <outDir>      (IANDM_URL, default http://localhost:5178/)
 """

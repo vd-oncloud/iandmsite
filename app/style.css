@@ -1,4 +1,4 @@
-/* I&M Site app — workbench, 3 zones (B10, approved UX round 5: duyet/ux/v5.html).
+/* I&M Site app — workbench, 3 zones.
    Grid 8 px, margin 24 · sidebar 272 (64 collapsed) · sheet zone · panel 320 · radii 20 / 14 / 10.
    Glass only on the control layer (sidebar, panel, arrows, pick card); the sheet is content, solid.
    Glass is neutral (Apple HIG Materials): it adds no colour of its own, it only shows the real map underneath.
@@ -58,7 +58,7 @@ body[data-st="cat"] #map, body[data-st="kq"] #map { pointer-events: none; filter
 body:not([data-st="chon"]) .maplibregl-ctrl-bottom-right, body:not([data-st="chon"]) .ck-dot { display: none; }
 .ck-dot { width: 16px; height: 16px; border-radius: 50%; background: var(--acc); border: 3px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .25); cursor: grab; }
 .legal { position: fixed; right: 16px; bottom: 12px; z-index: 2; font-size: 11px; color: var(--gl-mut); padding: 2px 8px; border-radius: 6px;
-  background: rgba(255, 255, 255, .78); backdrop-filter: blur(6px); } /* pill: legible over any map colour (B10 contrast check) */
+  background: rgba(255, 255, 255, .78); backdrop-filter: blur(6px); } /* pill: legible over any map colour (contrast check: scripts/b10_ui_check.py) */
 :root.dark .legal { color: rgba(255, 255, 255, .72); background: rgba(16, 16, 18, .62); }
 .legal a { color: inherit; }
 body[data-st="kq"] .legal, body[data-st="cat"] .legal { display: none; }
@@ -81,13 +81,13 @@ body:not([data-st="chon"]) #pick { display: none; }
 .chips button.on { background: var(--gl-on); font-weight: 600; box-shadow: inset 0 0 0 1px var(--acc-ui); }
 .chips button:disabled { opacity: .45; cursor: not-allowed; }
 .cov { --cov-ink: #a8381a; margin: 8px 0 12px; padding: 10px 12px; border-radius: var(--r3); border: 1px solid var(--gl-line); font-size: 12.5px; color: var(--gl-ink); }
-:root.dark .cov { --cov-ink: var(--acc-ink); } /* light: a darker accent so 12.5 px links pass 4.5:1 on the glass (B10 contrast check) */
+:root.dark .cov { --cov-ink: var(--acc-ink); } /* light: a darker accent so 12.5 px links pass 4.5:1 on the glass (contrast check: scripts/b10_ui_check.py) */
 .cov-h { display: flex; align-items: center; gap: 8px; }
 .cov-h i { width: 12px; height: 12px; border: 2px solid var(--acc-ink); border-radius: 3px; background: color-mix(in srgb, var(--acc) 18%, transparent); flex: none; }
 .cov-h b { font-weight: 600; }
 .cov-h span { margin-left: auto; color: var(--gl-mut); }
 .cov-it { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
-.cov-it .mono { color: var(--gl-mut); font-size: 11.5px; }
+.cov-it .mono { color: var(--gl-mut); font-size: 11.5px; white-space: nowrap; }
 .cov-it button { margin-left: auto; color: var(--cov-ink); font-weight: 600; font-size: 12.5px; flex: none; }
 .cov-add { margin-top: 8px; width: 100%; height: 30px; border-radius: 9px; border: 1px dashed color-mix(in srgb, var(--cov-ink) 60%, transparent); color: var(--cov-ink); font-weight: 600; font-size: 12.5px; }
 .cov-add:hover, .cov-it button:hover { text-decoration: underline; }
@@ -110,7 +110,7 @@ body:not([data-st="chon"]) #pick { display: none; }
 .hint.err { color: var(--acc-ink); }
 .back { margin-top: 12px; font-size: 13px; font-weight: 600; color: var(--acc-ink); }
 
-/* ---------- card "No data for this area yet" (under the pick card; B10 session 7) ---------- */
+/* ---------- card "No data for this area yet" (under the pick card) ---------- */
 body:not([data-st="chon"]) #nd { display: none; }
 :root.dark .nd { --gl: linear-gradient(140deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, .03)), rgba(16, 16, 18, .35); --gl-mut: #d2cbc0; }
 /* orange words on the dark pick / no-data glass over a lit map: #ff9470 measured 4.1–4.3 → the sketch's link colour (≥ 5) */
@@ -243,7 +243,7 @@ body.sb-mini { --sbw: 64px; }
 .prog .t { font: 12px var(--mono); color: var(--gl-mut); }
 body[data-st="cat"] #prog + #info h2 { margin-bottom: 16px; }
 
-/* ---------- Proposal mode (B10 session 5): full-bleed 3D / plan under glass controls (app/proposal/proposal.css) ---------- */
+/* ---------- Proposal mode: full-bleed 3D / plan under glass controls (app/proposal/proposal.css) ---------- */
 .pro { position: fixed; inset: 0; z-index: 1; color: var(--gl-ink); }
 body[data-mode="dx"] .zone, body[data-mode="dx"] .info { display: none; }
 

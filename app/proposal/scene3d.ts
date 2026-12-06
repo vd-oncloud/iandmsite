@@ -1,4 +1,4 @@
-// 3D view of the Proposal (B10 session 5): the site (ground, roads, green, water, existing buildings) and the proposed
+// 3D view of the Proposal: the site (ground, roads, green, water, existing buildings) and the proposed
 // masses in one three.js scene, turned freely with the mouse (left drag orbit, right drag pan, wheel zoom).
 // World axes: x = site east, y = up, z = −site north (metres). Existing buildings are one merged mesh; buildings hidden by
 // the boundary leave its index buffer (no rebuild). Masses are rebuilt on each edit (a few prisms). Drawn on demand only.
@@ -241,7 +241,7 @@ export class Scene3D {
     for (const [x, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
     return { c: [(x0 + x1) / 2, (y0 + y1) / 2], span: Math.max(x1 - x0, y1 - y0, 60) };
   }
-  /** Default view: from the south-west-ish (az 35° from south, 36° up), framed on the boundary + masses; at least 620 m away as mock 2c. */
+  /** Default view: from the south-west-ish (az 35° from south, 36° up), framed on the boundary + masses; at least 620 m away. */
   home() {
     const { c, span } = this.focus();
     const d = Math.max(620, span * 7), az = this.az * rad, el = this.el * rad;

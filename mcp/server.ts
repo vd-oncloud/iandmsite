@@ -45,13 +45,13 @@ const pt = z.tuple([z.number(), z.number()]);
 
 server.registerTool("coverage", {
   title: "Vùng có dữ liệu",
-  description: "Gói vùng đang có trên máy: tên, khung toạ độ, số nhà, mức tin, nguồn + giấy phép, các khu gợi ý (chip), giới hạn phía đông 109,5°E. Gọi khi người dùng hỏi 'có dữ liệu ở đâu'.",
+  description: "Gói vùng đang có trên máy: tên, khung toạ độ, ranh thật của vùng có dữ liệu (coverage: km², số phường, đa giác), số nhà, mức tin, nguồn + giấy phép, các khu gợi ý (chip), giới hạn phía đông 109,5°E. Gọi khi người dùng hỏi 'có dữ liệu ở đâu'.",
   inputSchema: {}, annotations: RO,
 }, () => run(() => S.coverage()));
 
 server.registerTool("find_site", {
   title: "Tìm / cắt khu đất",
-  description: `Chọn khu đất tròn bán kính R (hoặc vuông cạnh 2R, frame: square) quanh một điểm và cắt dữ liệu từ gói (như bấm Tạo trong app). Vào: query (tên đường / địa danh / chip, gõ không dấu được) hoặc lat + lon (WGS84), R ${R_MIN}–${R_MAX} m bước ${R_STEP} (mặc định 400); hoặc site_file = file Site context JSON đã có. Ra: site_id, số nhà theo mức tin, cảnh báo (0 nhà trong gói, chạm mép gói). Từ chối: ngoài gói (OUTSIDE_PACK), phía đông 109,5°E (EAST_LIMIT), không thấy tên (NOT_FOUND).`,
+  description: `Chọn khu đất tròn bán kính R (hoặc vuông cạnh 2R, frame: square) quanh một điểm và cắt dữ liệu từ gói (như bấm Tạo trong app). Vào: query (tên đường / địa danh / chip, gõ không dấu được) hoặc lat + lon (WGS84), R ${R_MIN}–${R_MAX} m bước ${R_STEP} (mặc định 400); hoặc site_file = file Site context JSON đã có. Ra: site_id, số nhà theo mức tin, cảnh báo (0 nhà trong gói, chạm mép vùng có dữ liệu). Từ chối: ngoài gói (OUTSIDE_PACK), phía đông 109,5°E (EAST_LIMIT), không thấy tên (NOT_FOUND).`,
   inputSchema: {
     query: z.string().optional().describe("tên: 'Bến Thành', 'Nguyễn Huệ', 'Thao Dien'…"),
     lat: z.number().min(-90).max(90).optional(), lon: z.number().min(-180).max(180).optional(),

@@ -1,4 +1,4 @@
-// Sheet names, VI / EN: the approved word table (UX round 5). One source for the app sidebar and panel
+// Sheet names, VI / EN: the approved word table. One source for the app sidebar and panel
 // (app/ui/chu.ts), the name printed on each tile (i18n.ts titles) and the MCP catalogue (TILE_INFO).
 // Rule: descriptions are noun phrases, about 6 Vietnamese words / 5 English words, never repeating the sheet name.
 export type Bi = [vi: string, en: string];

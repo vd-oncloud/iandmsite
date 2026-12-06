@@ -5,7 +5,7 @@ Steps: 01 open · 02 point outside the pack · 03 search by name · 04 site chos
 08 Export set dialog (+ zip / png / 3dm / json saved as the browser saves them) · 09 Đề xuất sketch · 10 Chốt khối (+ 3dm
 with the Proposal layer) · 10b Diagram (open, tick a layer, drag to reorder, export SVG: parses, no raster, one group per
 layer) · 11 Dark + EN (0 Vietnamese left).
-Square frame, a second user (B10 session 8): 12 pick Vuông + Analyse (square sheets) · 13 Đề xuất on the square: sketch →
+Square frame, a second user: 12 pick Vuông + Analyse (square sheets) · 13 Đề xuất on the square: sketch →
 Chốt (4 sheets) → "Link" button (&frame=square) · 14 the link opened in a new tab: same frame, masses, 4 sheets and link,
 byte for byte · 15 Diagram on the square (SVG: square plates, one group per layer) · 16 VI → EN half way (diagram, a
 sheet, Đề xuất): 0 Vietnamese left on screen. Step 02 also checks the card "Khu này chưa có dữ liệu".
@@ -142,7 +142,7 @@ with sync_playwright() as p:
     pg.wait_for_timeout(500)
     rep["so_tam_chi_muc"] = pg.eval_on_selector_all("#idx .ix", "els => els.length")
     pg.screenshot(path=str(out / "06_chi-muc.png"))
-    # 06b the last two sheets (B6 Tổng quan, Bóng đổ) clicked in the index as a user would
+    # 06b the last two sheets (Tổng quan, Bóng đổ) clicked in the index as a user would
     for t_id in ["overview", "shadow"]:
         n_err = len(errors)
         tile(pg, t_id)

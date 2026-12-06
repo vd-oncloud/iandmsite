@@ -130,11 +130,23 @@ Object.assign(UI, {
   nd_copied: ["Đã chép lệnh.", "Command copied."],
   nd_copy_err: ["Không chép được, hãy bôi đen lệnh để chép.", "Could not copy; select the command instead."],
   nd_link: ["Xem hướng dẫn chi tiết →", "Read the full guide →"],
+  // v0.2.1: areas with data (pick card row + map outline) and the "add another area" guide
+  cov_t: ["Vùng có dữ liệu trên máy", "Areas with data on this computer"],
+  cov_has: ["có dữ liệu", "has data"],
+  cov_view: ["Xem", "View"],
+  cov_add: ["Thêm vùng khác", "Add another area"],
+  nd_t_add: ["Thêm vùng khác", "Add another area"],
+  nd_tinh: ["Hoặc cả một tỉnh:", "Or a whole province:"],
+  nd_tinh_ph: ["<tên tỉnh>", "<province name>"],
 } satisfies Record<string, [string, string]>);
 Object.assign(MSG, {
   nd_p: ["Máy này chỉ có dữ liệu {a}. Khu khác bạn tự dựng được, mỗi ô 11 × 11 km mất khoảng {m} phút:",
     "This computer only has data for {a}. You can build other areas yourself, about {m} minutes per 11 × 11 km cell:"],
   out_any: ["Chưa có dữ liệu tại {p}.", "No data at {p}."],
+  cov_n: ["{n} vùng", "{n} area(s)"],
+  cov_wards: ["{n} phường", "{n} wards"],
+  nd_p_add: ["Dời bản đồ tới khu cần thêm: lệnh dưới đây lấy tâm bản đồ, dựng một ô 11 × 11 km quanh đó, khoảng {m} phút.",
+    "Move the map to the area you need: the command below takes the map centre and builds an 11 × 11 km cell around it, about {m} minutes."],
   pack_open: ["Đang mở gói {v}…", "Opening pack {v}…"],
 } satisfies Record<string, [string, string]>);
 /** Self-build guide (docs/, VI + EN). */

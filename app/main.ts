@@ -26,7 +26,8 @@ type Lang = "vi" | "en";
 const params = new URLSearchParams(location.search);
 declare const __DEFAULT_PACK__: string; // vite.config.ts: core pack if built here, else the sample pack in the repo
 let PACK = params.get("pack") ?? __DEFAULT_PACK__;
-type PackRef = { url: string; id: string; version: string; status?: string; name: { vi: string; en: string }; bbox: number[] };
+type PackRef = { url: string; id: string; version: string; status?: string; name: { vi: string; en: string }; bbox: number[];
+  coverage?: { type: string; coordinates: any }; km2?: number; wards?: number };
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const n2 = (i: number) => String(i + 1).padStart(2, "0");
@@ -78,12 +79,14 @@ const setHint = (msg?: string | (() => string), err = false) => {
 let src = await urlSource(PACK);
 let man = src.manifest;
 const PACKS: PackRef[] = await fetch("/packs/index.json").then((r) => (r.ok ? r.json() : [])).catch(() => []);
-if (!PACKS.some((p) => p.url === PACK)) PACKS.push({ url: PACK, id: man.id, version: man.version, status: man.status, name: man.name, bbox: man.extent.bbox_wgs84 });
+if (!PACKS.some((p) => p.url === PACK)) PACKS.push({ url: PACK, id: man.id, version: man.version, status: man.status, name: man.name, bbox: man.extent.bbox_wgs84,
+  coverage: man.extent.coverage_wgs84, km2: man.extent.coverage_km2, wards: man.extent.coverage_wards });
 const inside = (lon: number, lat: number) => insideExtent(man, lon, lat);
 const inBox = (b: number[], lon: number, lat: number) => lon >= b[0] && lon <= b[2] && lat >= b[1] && lat <= b[3];
 const boxArea = (b: number[]) => (b[2] - b[0]) * (b[3] - b[1]);
-/** Pack for a point: released before sample, then the smallest extent (the most detailed). */
-const packAt = (lon: number, lat: number) => PACKS.filter((p) => inBox(p.bbox, lon, lat))
+/** Pack for a point inside its real outline (coverage; bbox when a pack has none): released before sample, then the smallest
+ *  area (the most detailed). */
+const packAt = (lon: number, lat: number) => PACKS.filter((p) => insideExtent(p, lon, lat))
   .sort((a, b) => Number(a.status !== "release") - Number(b.status !== "release") || boxArea(a.bbox) - boxArea(b.bbox))[0];
 const [bx0, by0, bx1, by1] = man.extent.bbox_wgs84;
 const HOME: [number, number] = inBox(man.extent.bbox_wgs84, 106.698, 10.7725) ? [106.698, 10.7725] : [(bx0 + bx1) / 2, (by0 + by1) / 2];
@@ -119,12 +122,55 @@ const square = (lon: number, lat: number, r: number) => {
 /** Frame size as the card shows it: radius (round) or side (square). */
 const sizeText = () => `${state.frame === "square" ? 2 * state.r : state.r} m`;
 const frameText = (r = state.r) => (state.frame === "square" ? `${2 * r} × ${2 * r} m` : `R ${r} m`);
-const extent = { type: "FeatureCollection", features: PACKS.map(({ bbox: [x0, y0, x1, y1] }) => ({ type: "Feature", properties: {},
-  geometry: { type: "LineString", coordinates: [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]] } })) };
+// ---------- areas with data (v0.2.1): the real outline of every pack on this machine ----------
+// Outside the outlines the map is dimmed; a click there gets the card "No data for this area yet".
+const boxPoly = (b: number[]) => ({ type: "Polygon", coordinates: [[[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]], [b[0], b[1]]]] });
+const outline = (p: PackRef) => p.coverage ?? boxPoly(p.bbox);
+/** Areas shown and listed: a pack lying inside a bigger pack (the Bến Thành sample inside the core pack) is not a second area. */
+const AREAS = PACKS.filter((p) => !PACKS.some((q) => q !== p && boxArea(q.bbox) > boxArea(p.bbox)
+  && insideExtent(q, (p.bbox[0] + p.bbox[2]) / 2, (p.bbox[1] + p.bbox[3]) / 2)));
+/** Short area name: "TP.HCM khu lõi" from "TP.HCM — khu lõi (24 phường, 7 quận cũ)". */
+const areaName = (p: PackRef) => p.name[state.lang].split(" (")[0].replace(/ — |: /, " ");
+/** A label point inside the outline, near its top (clear of the street names in the middle): the inside grid point nearest
+ *  to the top-centre of the bbox. */
+function labelAt(p: PackRef): [number, number] {
+  const [x0, y0, x1, y1] = p.bbox, cx = (x0 + x1) / 2, cy = y1;
+  let best: [number, number] = [cx, cy], d = Infinity;
+  for (let i = 0; i <= 12; i++) for (let j = 0; j <= 12; j++) {
+    const x = x0 + ((x1 - x0) * i) / 12, y = y0 + ((y1 - y0) * j) / 12, dd = (x - cx) ** 2 + (y - cy) ** 2;
+    if (dd < d && insideExtent(p, x, y)) (best = [x, y]), (d = dd);
+  }
+  return best;
+}
+const WORLD = [[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]];
+const covData = () => ({ type: "FeatureCollection", features: AREAS.map((p) => ({ type: "Feature", properties: {}, geometry: outline(p) })) });
+const maskData = () => ({ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [WORLD,
+  ...AREAS.flatMap((p) => { const g = outline(p); return g.type === "Polygon" ? [g.coordinates[0]] : g.coordinates.map((q: any) => q[0]); })] } });
+const labData = () => ({ type: "FeatureCollection", features: AREAS.map((p) => ({ type: "Feature",
+  properties: { t: `${areaName(p)} · ${W("cov_has")}` }, geometry: { type: "Point", coordinates: labelAt(p) } })) });
+/** Outline paint per theme: dark dims the outside (black veil), light fades it (paper veil) — a dark veil on the light map
+ *  greys the glass cards over it below 4.5:1 (B10 contrast check). */
+function paintCov() {
+  if (!map.getLayer("cov-mask")) return;
+  const dark = state.style === "dark";
+  map.setPaintProperty("cov-mask", "fill-color", dark ? "#0b0b0d" : "#f4f2ee");
+  map.setPaintProperty("cov-mask", "fill-opacity", dark ? 0.55 : 0.6);
+  map.setPaintProperty("cov-line", "line-color", dark ? "#ffb08a" : "#e4572e");
+  map.setPaintProperty("cov-lab", "text-color", dark ? "#ffd3bf" : "#b8401f");
+  map.setPaintProperty("cov-lab", "text-halo-color", dark ? "#141416" : "#ffffff");
+  (map.getSource("cov-pt") as any).setData(labData());
+}
 map.on("load", () => {
-  map.addSource("extent", { type: "geojson", data: extent as any });
+  map.addSource("cov", { type: "geojson", data: covData() as any });
+  map.addSource("cov-hole", { type: "geojson", data: maskData() as any });
+  map.addSource("cov-pt", { type: "geojson", data: labData() as any });
   map.addSource("site", { type: "geojson", data: empty });
-  map.addLayer({ id: "extent", type: "line", source: "extent", paint: { "line-color": "#6f6b64", "line-width": 1, "line-dasharray": [3, 3] } });
+  map.addLayer({ id: "cov-mask", type: "fill", source: "cov-hole", paint: { "fill-color": "#0b0b0d", "fill-opacity": 0.55 } });
+  map.addLayer({ id: "cov-line", type: "line", source: "cov", paint: { "line-color": "#ffb08a", "line-width": 2 } });
+  map.addLayer({ id: "cov-lab", type: "symbol", source: "cov-pt", maxzoom: 15,
+    layout: { "text-field": ["get", "t"], "text-size": 13, "text-font": ["Noto Sans Bold"], "text-max-width": 14, "text-anchor": "top", "text-offset": [0, 0.6] },
+    paint: { "text-color": "#ffd3bf", "text-halo-color": "#141416", "text-halo-width": 1.6 } });
+  paintCov();
   map.addLayer({ id: "site-fill", type: "fill", source: "site", paint: { "fill-color": "#ff7a50", "fill-opacity": 0.18 } });
   map.addLayer({ id: "site-ring", type: "line", source: "site", paint: { "line-color": "#e4572e", "line-width": 2.5, "line-dasharray": [2, 1.5] } });
   // stage under the workbench: OSM buildings of the same tiles, extruded (shown only once the map is tilted)
@@ -195,7 +241,7 @@ async function openPack(p: PackRef) {
 }
 /** Point outside every pack: ring where the user clicked, Analyse locked, the card with the build command. */
 function noData(lon: number, lat: number) {
-  state.point = null; ndAt = [lon, lat];
+  state.point = null; ndAt = [lon, lat]; ndAdd = false;
   marker.setLngLat([lon, lat]).addTo(map);
   drawRing(lon, lat);
   $("tag").hidden = true;
@@ -207,17 +253,54 @@ function noData(lon: number, lat: number) {
 }
 const PY = /win/i.test(navigator.platform || navigator.userAgent) ? "py -3.12" : "python3.12";
 const BUILD_MIN = "10–15"; // measured: docs/build-your-area.md (one 0.1° cell, fresh machine)
+/** "＋ Thêm vùng khác": the same card as a general guide — the command takes the map centre (follows the map), or a whole province. */
+let ndAdd = false;
+function addArea() {
+  ndAdd = true; ndAt = null;
+  paintNd();
+  $("nd").hidden = false;
+}
+map.on("moveend", () => { if (ndAdd && !$("nd").hidden) paintNd(); });
 function paintNd() {
-  const [lon, lat] = ndAt ?? [0, 0];
-  const areas = PACKS.map((p) => (p.id === "vn-hcm" ? W("city") : p.name[state.lang].split(/:| \(| —/)[0]));
-  $("nd-p").textContent = F("nd_p", { a: areas.filter((v, i) => areas.indexOf(v) === i).join(", "), m: BUILD_MIN });
+  const c = map.getCenter(), [lon, lat] = ndAdd ? [c.lng, c.lat] : ndAt ?? [0, 0];
+  const areas = AREAS.map(areaName);
+  $("nd-tt").textContent = W(ndAdd ? "nd_t_add" : "nd_t");
+  $("nd-p").textContent = ndAdd ? F("nd_p_add", { m: BUILD_MIN }) : F("nd_p", { a: areas.filter((v, i) => areas.indexOf(v) === i).join(", "), m: BUILD_MIN });
+  $("nd-tinh").hidden = !ndAdd;
   $("nd-cmd").textContent = `${PY} pipeline/run.py --tam ${lon.toFixed(3)},${lat.toFixed(3)}`;
+  $("nd-cmd2").textContent = `${PY} pipeline/run.py --tinh "${W("nd_tinh_ph")}"`;
   $<HTMLAnchorElement>("nd-a").href = GUIDE_URL[state.lang];
 }
 $("nd-cp").addEventListener("click", () => navigator.clipboard?.writeText($("nd-cmd").textContent ?? "")
   .then(() => say(W("nd_copied")), () => say(W("nd_copy_err"), true)));
-// the card sits under the pick card, whatever height that has
-new ResizeObserver(() => ($("nd").style.top = `${$("pick").offsetTop + $("pick").offsetHeight + 16}px`)).observe($("pick"));
+$("nd-x").addEventListener("click", () => { $("nd").hidden = true; ndAdd = false; });
+
+// pick card row "Areas with data on this computer": each area (name, km², wards) + View ↗ (fit) + "＋ Add another area"
+function paintCovRow() {
+  const nf = (x: number) => x.toLocaleString(state.lang === "vi" ? "vi-VN" : "en-US", { maximumFractionDigits: 1 });
+  $("cov-n").textContent = F("cov_n", { n: AREAS.length });
+  $("cov-list").innerHTML = AREAS.map((p, i) => {
+    const sz = [p.km2 != null ? `${nf(p.km2)} km²` : "", p.wards ? F("cov_wards", { n: p.wards }) : ""].filter(Boolean).join(" · ");
+    return `<div class="cov-it"><span>${esc(areaName(p))}</span><span class="mono">${sz}</span><button data-i="${i}">${W("cov_view")} ↗</button></div>`;
+  }).join("");
+}
+$("cov-list").addEventListener("click", (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-i]");
+  if (!b) return;
+  const p = AREAS[Number(b.dataset.i)], w = $("pick").offsetWidth + 48;
+  map.fitBounds(p.bbox as any, { padding: { left: w, top: 40, right: 40, bottom: 40 }, duration: 700 });
+});
+$("cov-add").addEventListener("click", addArea);
+// the card sits under the pick card, whatever height that has — or beside it when it would run off the bottom of the window
+function placeNd() {
+  const pk = $("pick"), nd = $("nd"), below = pk.offsetTop + pk.offsetHeight + 16;
+  const fits = below + nd.offsetHeight <= innerHeight - 16;
+  nd.style.top = `${fits ? below : pk.offsetTop}px`;
+  nd.style.left = fits ? "" : `${pk.offsetLeft + pk.offsetWidth + 16}px`;
+}
+const ro = new ResizeObserver(placeNd);
+ro.observe($("pick")); ro.observe($("nd"));
+addEventListener("resize", placeNd);
 const rIn = $<HTMLInputElement>("r");
 rIn.addEventListener("input", () => ((state.r = Number(rIn.value)), ($("rv").textContent = sizeText()), drawRing()));
 // frame toggle Tròn / Vuông: the slider keeps R (radius / half side), the card shows the radius or the side
@@ -567,6 +650,7 @@ function paintSettings() {
   $("pack").textContent = `${W("pack")} ${man.id} ${man.version}`;
   $("chips").hidden = man.id !== "vn-hcm";
   if (!$("nd").hidden) paintNd();
+  paintCovRow(); paintCov();
   document.querySelectorAll<HTMLButtonElement>("#chips button").forEach((b) => {
     const nm = en() ? CHIP_EN[b.dataset.name!] ?? b.dataset.name! : b.dataset.name!;
     b.textContent = b.disabled ? `${nm} · ${W("out_pack")}` : nm;

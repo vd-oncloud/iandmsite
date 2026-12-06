@@ -137,8 +137,11 @@ if (existsSync(join(DEFAULT_PACK, "manifest.json"))) {
     }
     ok(`C3 ${q}`, n === tl.length * 2, `${f.site_id} · nhà ${f.summary.buildings_in_frame} · ${n}/${tl.length * 2} giống byte · cắt ${f.cut_ms} ms`);
   }
-  const tt = DEFAULT_PACK.endsWith("-core") ? await call("find_site", { query: "Thủ Thiêm" }) : { summary: { buildings_in_frame: 0 }, warnings: ["không có nhà (bỏ qua: gói mẫu)"] } as any;
-  ok("Thủ Thiêm: 0 nhà → warned", !tt.err && tt.summary.buildings_in_frame === 0 && tt.warnings.some((w: string) => w.includes("không có nhà")), tt.err ? tt.err.message : `nhà ${tt.summary.buildings_in_frame} · ${tt.warnings.length} cảnh báo`);
+  // inside the bbox but outside the real outline (v0.2.1: was a cut with 0 buildings) → refused like the app
+  const tt = await call("find_site", { query: "Thủ Thiêm" });
+  ok("Thủ Thiêm: outside the outline", tt.err?.error === "OUTSIDE_PACK", tt.err ? tt.err.error : `cut, nhà ${tt.summary?.buildings_in_frame}`);
+  const tq = await call("find_site", { lat: 10.75089, lon: 106.7346 });
+  ok("10.75089, 106.73460 (Tân Thuận) outside", tq.err?.error === "OUTSIDE_PACK", tq.err ? tq.err.error : `cut, nhà ${tq.summary?.buildings_in_frame}`);
 } else console.log("SKIP  pack parts (no pack in data/packs/vn-hcm/)");
 
 await client.close();

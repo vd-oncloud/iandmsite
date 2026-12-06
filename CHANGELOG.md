@@ -2,7 +2,13 @@
 
 ## v0.2.1 — 2026-12-06
 
-Faster to find a sheet, easier to pick and snap on the Proposal plan, and roof levels on hover.
+Faster to find a sheet, easier to pick and snap on the Proposal plan, roof levels on hover, and a clear map of where there is data.
+
+### Pick a site
+- **Areas with data shown by their real outline:** each area on this computer is drawn by its own boundary (the 24 wards of the HCMC core pack, 52.4 km²), not its bounding box; outside it the map is dimmed (dark mode) or faded (light mode).
+- A click outside every outline now opens the card **No data for this area yet** with the build command, instead of cutting an empty site (e.g. Tân Thuận, Thủ Thiêm, Thảo Điền lie inside the old box but outside the core wards). The district chips outside the outline lock themselves.
+- New row **Areas with data on this computer** under the chips: name, km², wards, **View ↗** (fits the map to the area) and **＋ Add another area** (the build guide, with a command for the map centre or a whole province).
+- The no-data card has a close button and moves beside the pick card when there is no room below it.
 
 ### Workspace
 - **All sheets** board: the sheets pinned up in two rows with their group number; a click opens the sheet.
@@ -19,6 +25,8 @@ Faster to find a sheet, easier to pick and snap on the Proposal plan, and roof l
 - Layers order themselves: massing on top, ground below (by tier, then catalogue order), whatever order they are ticked in.
 
 ### Developers
+- Region pack manifest: optional `extent.coverage_wgs84` (GeoJSON Polygon / MultiPolygon, WGS84, simplified ~9 m), `extent.coverage_km2`, `extent.coverage_wards`; the semantic check keeps the outline inside `bbox_wgs84`. `pipeline/m4_pack.py` writes them from the region boundary, `pipeline/sample_pack.py` from box ∩ source outline. Packs without an outline fall back to the bbox.
+- `insideExtent` (`app/cut/pick.ts`) tests the outline; the app, `/packs/index.json` and the MCP server (`find_site` → `OUTSIDE_PACK`, `coverage`, the frame-edge warning) all use it.
 - `scripts/do_bat_diem.py` measures picking and snapping in the browser (hit rate at 6–10 px off a handle: 0–58 % before, 100 % after).
 
 ## v0.2.0 — 2026-12-06

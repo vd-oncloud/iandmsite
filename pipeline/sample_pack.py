@@ -7,11 +7,12 @@ sha256) rồi qua cổng `node scripts/check-pack.ts` như M4. Gói đích đã 
 Chạy: py -3.12 pipeline/sample_pack.py data/packs/vn-hcm/v2026.Q4-core [--lat 10.7725 --lon 106.698 --half 1500 --suffix sample]
 """
 import argparse, gzip, json, math, shutil, subprocess, sys
+import shapely, shapely.geometry
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from config import ROOT, duck  # noqa: E402
-from m4_pack import sha  # noqa: E402
+from m4_pack import sha, coverage  # noqa: E402
 
 GEO = ("buildings", "roads", "green", "water", "facilities", "trees", "terrain")
 
@@ -93,7 +94,12 @@ def main():
     man["version"] = ver
     man["name"] = {"vi": f"Gói mẫu: quanh chợ Bến Thành ({2 * a.half / 1000:g} × {2 * a.half / 1000:g} km), cắt từ {src.name}",
                    "en": f"Sample pack: around Ben Thanh Market ({2 * a.half / 1000:g} × {2 * a.half / 1000:g} km), cut from {src.name}"}
-    man["extent"] = dict(man["extent"], bbox_wgs84=list(box))
+    # ranh có dữ liệu = khung ∩ ranh gói nguồn (gói nguồn chưa có ranh thì là khung)
+    cov = shapely.box(*box)
+    if "coverage_wgs84" in man["extent"]:
+        cov = cov.intersection(shapely.geometry.shape(man["extent"]["coverage_wgs84"]))
+    man["extent"] = dict({k: v for k, v in man["extent"].items() if not k.startswith("coverage")}, bbox_wgs84=list(box),
+                         **coverage(cov, man["extent"]["epsg"]))
     man["gazetteer"] = dict(man["gazetteer"], entries=len(gz))
     man["notes"] = (f"Gói mẫu cắt bằng pipeline/sample_pack.py từ {man['id']} {src.name} (giữ nhà / đường / lớp chạm khung "
                     f"{list(box)}, {ntile} ô PMTiles chạm khung; building_merge.duplicates_dropped là số của gói nguồn). "

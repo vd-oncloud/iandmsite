@@ -80,6 +80,20 @@ body:not([data-st="chon"]) #pick { display: none; }
 .chips button { display: inline-flex; height: 28px; align-items: center; padding: 0 10px; border-radius: 14px; background: var(--gl-hov); border: 1px solid var(--gl-line); font-size: 12.5px; margin: 0 6px 6px 0; }
 .chips button.on { background: var(--gl-on); font-weight: 600; box-shadow: inset 0 0 0 1px var(--acc-ui); }
 .chips button:disabled { opacity: .45; cursor: not-allowed; }
+.cov { --cov-ink: #a8381a; margin: 8px 0 12px; padding: 10px 12px; border-radius: var(--r3); border: 1px solid var(--gl-line); font-size: 12.5px; color: var(--gl-ink); }
+:root.dark .cov { --cov-ink: var(--acc-ink); } /* light: a darker accent so 12.5 px links pass 4.5:1 on the glass (B10 contrast check) */
+.cov-h { display: flex; align-items: center; gap: 8px; }
+.cov-h i { width: 12px; height: 12px; border: 2px solid var(--acc-ink); border-radius: 3px; background: color-mix(in srgb, var(--acc) 18%, transparent); flex: none; }
+.cov-h b { font-weight: 600; }
+.cov-h span { margin-left: auto; color: var(--gl-mut); }
+.cov-it { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.cov-it .mono { color: var(--gl-mut); font-size: 11.5px; }
+.cov-it button { margin-left: auto; color: var(--cov-ink); font-weight: 600; font-size: 12.5px; flex: none; }
+.cov-add { margin-top: 8px; width: 100%; height: 30px; border-radius: 9px; border: 1px dashed color-mix(in srgb, var(--cov-ink) 60%, transparent); color: var(--cov-ink); font-weight: 600; font-size: 12.5px; }
+.cov-add:hover, .cov-it button:hover { text-decoration: underline; }
+.nd-x { margin-left: auto; font-size: 18px; line-height: 1; color: var(--gl-mut); padding: 0 2px; }
+#nd-tinh { display: block; margin-top: 6px; }
+#nd-tinh[hidden] { display: none; }
 .tag { display: flex; gap: 8px; align-items: center; font-size: 12.5px; padding: 4px 0 10px; color: var(--gl-ink); }
 .tag i { width: 8px; height: 8px; border-radius: 50%; background: var(--acc); flex: none; }
 .tag .mono { color: var(--gl-mut); font-size: 11.5px; margin-left: auto; }

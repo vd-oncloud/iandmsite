@@ -14,6 +14,7 @@ import { cutSite, EAST_LIMIT_LON, EAST_LIMIT_MSG, type PackSource } from "../app
 import { loadGeos } from "../app/cut/geos.ts";
 import { pyDumps } from "../app/cut/pyjson.ts";
 import { validate } from "../schema/index.ts";
+import { insideExtent } from "../app/cut/pick.ts";
 
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 const PACK = here("../data/packs/vn-hcm/v2026.Q4-core");
@@ -82,14 +83,15 @@ async function vsPython(sample: string, tag: string) {
 await vsPython("site-context.ben-thanh.json", "Ben Thanh");
 await vsPython("site-context.ben-thanh-square.json", "Ben Thanh square");
 
-// 2 · random points (seeded) across the pack extent
+// 2 · random points (seeded) inside the area with data (bbox draw, kept when inside the real outline — as the app accepts them)
 const [x0, y0, x1, y1] = src.manifest.extent.bbox_wgs84;
 let seed = 20261204;
 const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
 const bad: string[] = [];
 let n = 0, nb = 0, t = 0;
 for (let i = 0; i < 12; i++) {
-  const lat = Number((y0 + rnd() * (y1 - y0)).toFixed(5)), lon = Number((x0 + rnd() * (x1 - x0)).toFixed(5));
+  let lat = 0, lon = 0;
+  do { lat = Number((y0 + rnd() * (y1 - y0)).toFixed(5)); lon = Number((x0 + rnd() * (x1 - x0)).toFixed(5)); } while (!insideExtent(src.manifest, lon, lat));
   const r = 200 + 50 * Math.floor(rnd() * 13);
   const frame = i % 2 ? "square" : "circle";
   const out = await cutSite(src, geos, { id: `t-${i}`, name: { vi: `điểm ${i}` }, lat, lon, r, frame } as any);

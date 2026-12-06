@@ -80,6 +80,14 @@ function checkRegionPack(d: any, c: Checker) {
   });
   const [w, s, e, n] = d.extent.bbox_wgs84;
   if (!(w < e && s < n)) c.fail("/extent/bbox_wgs84", "bbox must be [west < east, south < north]");
+  const cov = d.extent.coverage_wgs84;
+  if (cov) {
+    const rings: number[][][] = cov.type === "Polygon" ? cov.coordinates : cov.coordinates.flat();
+    const eps = 1e-4;
+    const out = rings.flat().find(([x, y]) => !(x >= w - eps && x <= e + eps && y >= s - eps && y <= n + eps));
+    if (out) c.fail("/extent/coverage_wgs84", `outline point ${out} lies outside bbox_wgs84`);
+    if (rings.some((r) => r.length < 4)) c.fail("/extent/coverage_wgs84", "every ring needs ≥ 4 points (closed)");
+  }
   const cf = d.confidence;
   const lv = (["A", "B", "C", "D"] as const).filter((k) => cf[k]);
   const sum = lv.reduce((a, k) => a + cf[k].count, 0);

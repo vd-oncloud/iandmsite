@@ -15,10 +15,25 @@ export const siteIdOf = (lat: number, lon: number, r: number, frame: "circle" | 
 /** Name of a point picked on the map without a gazetteer name. */
 export const pointName = (lat: number, lon: number) => ({ vi: `Điểm ${ll(lat, lon)}`, en: `Point ${ll(lat, lon)}` });
 
-/** Inside the pack extent (bbox_wgs84 of the manifest). */
+/** Point in a GeoJSON Polygon / MultiPolygon (even-odd over all rings, so holes count). */
+export function inPolygon(g: { type: string; coordinates: any }, lon: number, lat: number): boolean {
+  const polys: number[][][][] = g.type === "Polygon" ? [g.coordinates] : g.coordinates;
+  let inside = false;
+  for (const poly of polys) for (const ring of poly)
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [xi, yi] = ring[i], [xj, yj] = ring[j];
+      if ((yi > lat) !== (yj > lat) && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+  return inside;
+}
+
+/** Inside the area that has data: the pack's real outline (extent.coverage_wgs84); a pack without one falls back to its bbox.
+ *  Takes a manifest ({extent}) or a pack index entry ({bbox, coverage}). */
 export const insideExtent = (man: any, lon: number, lat: number) => {
-  const [bx0, by0, bx1, by1] = man.extent.bbox_wgs84;
-  return lon >= bx0 && lon <= bx1 && lat >= by0 && lat <= by1;
+  const [bx0, by0, bx1, by1] = man.extent?.bbox_wgs84 ?? man.bbox;
+  if (!(lon >= bx0 && lon <= bx1 && lat >= by0 && lat <= by1)) return false;
+  const cov = man.extent ? man.extent.coverage_wgs84 : man.coverage;
+  return cov ? inPolygon(cov, lon, lat) : true;
 };
 
 /** Accent-free, lower-case key for search ("Bến Thành" → "ben thanh"). */

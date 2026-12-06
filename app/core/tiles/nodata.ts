@@ -16,10 +16,10 @@ function nodata(c: Ctx, id: Id): string {
   // card in the middle of the frame
   const cw = 520, ch = 250, x = v.ox - cw / 2, y = v.oy - ch / 2;
   const lines = [
-    text(c, x + 28, y + 42, t.nodata, { mono: true, size: 13, ls: 1.5, weight: 600 }),
-    text(c, x + 28, y + 82, t.nodata_why, { mono: true, size: 11, muted: true, ls: 1 }),
+    text(c, x + 28, y + 42, t.nodata, { size: 13, weight: 600 }),
+    text(c, x + 28, y + 82, t.nodata_why, { size: 11, muted: true }),
     ...t[`${id}.why`].map((l: string, i: number) => text(c, x + 28, y + 102 + i * 19, l, { size: 14 })),
-    text(c, x + 28, y + 162, t.nodata_alt, { mono: true, size: 11, muted: true, ls: 1 }),
+    text(c, x + 28, y + 162, t.nodata_alt, { size: 11, muted: true }),
     ...t[`${id}.alt`].map((l: string, i: number) => text(c, x + 28, y + 182 + i * 19, l, { size: 14 })),
   ];
   o.push(tag("g", { id: "nodata", "data-status": "no-open-data" },

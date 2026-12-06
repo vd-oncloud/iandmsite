@@ -1,7 +1,7 @@
 {
   "name": "iandmsite",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "I&M Site — site analysis diagrams for Vietnam from open data (I&M lab)",
   "type": "module",
   "engines": {
@@ -12,7 +12,7 @@
     "test": "node tests/validate.ts && node tests/gate.ts && node tests/tiles.ts && node tests/export3dm.ts && node tests/cut.ts && node tests/link.ts && node tests/mcp.ts",
     "tiles": "node tests/tiles.ts",
     "render": "node scripts/render.ts",
-    "golden": "node scripts/render.ts tests/golden",
+    "golden": "node scripts/render.ts tests/golden && node scripts/render.ts tests/golden --square",
     "3dm": "node scripts/export3dm.ts",
     "dev": "vite",
     "build": "vite build",
@@ -29,6 +29,7 @@
     "pmtiles": "4.5.0",
     "proj4": "2.23.0",
     "rhino3dm": "8.35.0",
+    "three": "0.170.0",
     "zod": "4.6.7"
   },
   "devDependencies": {

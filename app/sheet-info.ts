@@ -1,4 +1,4 @@
-// Panel beside each tile (PA2 "Sổ tấm"): the question the tile answers, its group, and three numbers.
+// Panel beside each tile (PA2 "Sổ tấm"): three numbers + the old question (MCP list_tiles; the panel shows the description from core/names.ts).
 // Numbers come from the same Shared core helpers the tile draws with (framed, unionAreaInDisc, lengthInDisc, wind roses),
 // so the panel and the tile never disagree (A3). UI only — nothing here changes a tile.
 import { context } from "./core/chrome.ts";
@@ -12,17 +12,10 @@ import { blockUse, markIslands } from "./core/m7/density.ts";
 import { walk, WALK_M_PER_MIN } from "./core/m7/walk.ts";
 import { sunHours, SUN_DATES } from "./core/m7/sun.ts";
 import { median } from "./core/tiles/block.ts";
+import { frameArea, insideK, touchesFrame } from "./core/frame.ts";
 
 export type Lang = "vi" | "en";
 export type Num = { v: string; sub?: string; k: string };
-export const GROUP: Record<TileId, string> = {
-  buildings: "HÌNH KHỐI", height: "HÌNH KHỐI", highrise: "HÌNH KHỐI", lowrise: "HÌNH KHỐI",
-  green: "HẠ TẦNG & MÔI TRƯỜNG", roads: "HẠ TẦNG & MÔI TRƯỜNG", wind: "HẠ TẦNG & MÔI TRƯỜNG",
-  confidence: "DỮ LIỆU", zoning: "", special: "", cadastral: "", plot: "",
-  use: "SỬ DỤNG ĐẤT", facilities: "SỬ DỤNG ĐẤT", trees: "HẠ TẦNG & MÔI TRƯỜNG", terrain: "HẠ TẦNG & MÔI TRƯỜNG",
-  density: "HÌNH KHỐI", block: "HẠ TẦNG & MÔI TRƯỜNG", walking: "TIẾP CẬN", sun: "KHÍ HẬU",
-  overview: "TỔNG QUAN", shadow: "KHÍ HẬU",
-};
 export const QUESTION: Record<TileId, string> = {
   buildings: "Nhà dày hay thưa, khoảng trống nằm ở đâu?",
   height: "Khu nào cao, khu nào thấp?",
@@ -44,6 +37,28 @@ export const QUESTION: Record<TileId, string> = {
   shadow: "Ở một giờ trong ngày, bóng nhà phủ mặt đất tới đâu?",
   zoning: "", special: "", cadastral: "", plot: "",
 };
+export const QUESTION_EN: Record<TileId, string> = {
+  buildings: "Dense or sparse, and where is the open space?",
+  height: "Which parts are tall, which are low?",
+  highrise: "Where do the high-rise buildings cluster?",
+  lowrise: "How much low-rise fabric is left, and where?",
+  green: "Where are green and water, and how much?",
+  roads: "Which roads are main, and how does the alley network run?",
+  wind: "Where does the prevailing wind come from, and how strong?",
+  confidence: "How far can the height numbers on the sheets be trusted?",
+  use: "What is the ground floor around the site used for?",
+  facilities: "Which schools, clinics, markets and places of worship are in the area?",
+  trees: "How much real canopy (street trees included) is there, and where?",
+  terrain: "Sloped or flat, and by how much?",
+  density: "How dense is the area — which blocks are full, which are sparse?",
+  block: "Large or small blocks, dense or sparse street grid?",
+  walking: "Where can you walk to from the site in 5 minutes?",
+  sun: "On the darkest day, where does the ground get sun and where is it shaded?",
+  overview: "What does this site look like in a few numbers?",
+  shadow: "At one hour of the day, how far do building shadows reach?",
+  zoning: "", special: "", cadastral: "", plot: "",
+};
+export const question = (id: TileId, lang: Lang) => (lang === "en" ? QUESTION_EN : QUESTION)[id];
 /** No open data in VN (Q21): what to use instead. */
 export const NODATA_HOW: Partial<Record<TileId, string>> = {
   zoning: "Quy hoạch phân khu 1/2000 — xin ở Sở QH-KT hoặc tra cổng thông tin quy hoạch TP, vẽ tay lên tấm Nhà.",
@@ -53,12 +68,14 @@ export const NODATA_HOW: Partial<Record<TileId, string>> = {
 };
 
 const C16 = ["B", "BĐB", "ĐB", "ĐĐB", "Đ", "ĐĐN", "ĐN", "NĐN", "N", "NTN", "TN", "TTN", "T", "TTB", "TB", "BTB"];
-const km = (m: number) => `${(m / 1000).toFixed(2).replace(".", ",")} km`;
+const C16_EN = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
+const km = (m: number, lang: Lang = "vi") => `${lang === "vi" ? (m / 1000).toFixed(2).replace(".", ",") : (m / 1000).toFixed(2)} km`;
 
 /** Three numbers for the tile panel, computed with the core helpers. */
 export function tileNumbers(site: any, tile: TileId, p: Params, lang: Lang = "vi"): Num[] {
   const c = context(site, STYLES.paper, lang, p);
-  const R = c.R, disc = Math.PI * R * R;
+  const w = (vi: string, en: string) => (lang === "en" ? en : vi);
+  const R = c.f, disc = frameArea(c.f);
   const inb = framed(c);
   const hasH = inb.filter((b: any) => b.height_m != null);
   const maxH = hasH.reduce((a: number, b: any) => Math.max(a, b.height_m), 0);
@@ -66,92 +83,92 @@ export function tileNumbers(site: any, tile: TileId, p: Params, lang: Lang = "vi
   switch (tile) {
     case "buildings": {
       const built = unionAreaInDisc(inb.map((b: any) => b.footprint), R);
-      return [{ v: int(inb.length, lang), k: "nhà trong khung" }, { v: pct(built, disc, lang), k: "mật độ xây dựng" }, { v: `${int(built, lang)} m²`, k: "diện tích nền nhà" }];
+      return [{ v: int(inb.length, lang), k: w("nhà trong khung", "buildings in frame") }, { v: pct(built, disc, lang), k: w("mật độ xây dựng", "site coverage") }, { v: `${int(built, lang)} m²`, k: w("diện tích nền nhà", "footprint area") }];
     }
     case "height":
-      return [{ v: int(hasH.length, lang), sub: `/${int(inb.length, lang)}`, k: "nhà có số chiều cao" }, { v: `${n(maxH, 0)} m`, k: "cao nhất" }, { v: pct(C, inb.length, lang), k: "nhà mức tin C" }];
+      return [{ v: int(hasH.length, lang), sub: `/${int(inb.length, lang)}`, k: w("nhà có số chiều cao", "buildings with a height") }, { v: `${n(maxH, 0)} m`, k: w("cao nhất", "tallest") }, { v: pct(C, inb.length, lang), k: w("nhà mức tin C", "rating C buildings") }];
     case "highrise":
     case "lowrise": {
       const th = p.threshold_m ?? RISE_DEFAULT[tile];
       const sel = hasH.filter((b: any) => (tile === "highrise" ? b.height_m >= th : b.height_m < th));
       const area = unionAreaInDisc(sel.map((b: any) => b.footprint), R);
       return [
-        { v: int(sel.length, lang), k: tile === "highrise" ? `nhà ≥ ${n(th, 1)} m` : `nhà < ${n(th, 1)} m` },
-        { v: pct(sel.length, hasH.length, lang), k: "trong số nhà có số" },
-        tile === "highrise" ? { v: `${n(maxH, 0)} m`, k: "cao nhất" } : { v: pct(area, disc, lang), k: "nền nhà / khu đất" },
+        { v: int(sel.length, lang), k: tile === "highrise" ? w(`nhà ≥ ${n(th, 1)} m`, `buildings ≥ ${n(th, 1)} m`) : w(`nhà < ${n(th, 1)} m`, `buildings < ${n(th, 1)} m`) },
+        { v: pct(sel.length, hasH.length, lang), k: w("trong số nhà có số", "of buildings with a height") },
+        tile === "highrise" ? { v: `${n(maxH, 0)} m`, k: w("cao nhất", "tallest") } : { v: pct(area, disc, lang), k: w("nền nhà / khu đất", "footprint / site") },
       ];
     }
     case "green": {
-      const g = site.green.filter((f: any) => touchesDisc(f.geometry, R));
-      const w = site.water.filter((f: any) => touchesDisc(f.geometry, R));
+      const g = site.green.filter((f: any) => touchesFrame(f.geometry, R));
+      const wt = site.water.filter((f: any) => touchesFrame(f.geometry, R));
       const ga = g.length ? unionAreaInDisc(g.map((f: any) => f.geometry), R) : 0;
-      const wa = w.length ? unionAreaInDisc(w.map((f: any) => f.geometry), R) : 0;
-      return [{ v: pct(ga, disc, lang), k: "cây xanh / khu đất" }, { v: pct(wa, disc, lang), k: "mặt nước / khu đất" }, { v: int(g.length + w.length, lang), k: "mảng xanh + nước" }];
+      const wa = wt.length ? unionAreaInDisc(wt.map((f: any) => f.geometry), R) : 0;
+      return [{ v: pct(ga, disc, lang), k: w("cây xanh / khu đất", "green / site") }, { v: pct(wa, disc, lang), k: w("mặt nước / khu đất", "water / site") }, { v: int(g.length + wt.length, lang), k: w("mảng xanh + nước", "green + water patches") }];
     }
     case "roads": {
-      const rs = site.roads.filter((f: any) => touchesDisc(f.geometry, R));
+      const rs = site.roads.filter((f: any) => touchesFrame(f.geometry, R));
       const lv = (f: any) => Math.min(5, Math.max(1, f.level ?? 5));
       const L = (k: (x: number) => boolean) => rs.filter((f: any) => k(lv(f))).reduce((a: number, f: any) => a + lengthInDisc(f.geometry, R), 0);
-      return [{ v: km(L(() => true)), k: "tổng chiều dài đường" }, { v: km(L((x) => x <= 2)), k: "đường chính (cấp 1–2)" }, { v: km(L((x) => x === 5)), k: "lối đi / hẻm" }];
+      return [{ v: km(L(() => true), lang), k: w("tổng chiều dài đường", "total road length") }, { v: km(L((x) => x <= 2), lang), k: w("đường chính (cấp 1–2)", "main roads (level 1–2)") }, { v: km(L((x) => x === 5), lang), k: w("lối đi / hẻm", "paths / alleys") }];
     }
     case "wind": {
       const W = site.wind, rose = W?.roses?.[p.season ?? "year"];
-      if (!rose) return [{ v: "—", k: "không có số gió" }];
+      if (!rose) return [{ v: "—", k: w("không có số gió", "no wind data") }];
       const tot = rose.freq.map((r: number[]) => r.reduce((a, b) => a + b, 0));
       const i = tot.indexOf(Math.max(...tot));
-      const d = W.directions === 16 ? C16[i] : `${n((i * 360) / W.directions, 0)}°`;
-      return [{ v: d, sub: ` ${pct(tot[i], 1, lang)}`, k: "gió thổi từ hướng này nhiều giờ nhất" }, { v: `${String(rose.mean_speed).replace(".", ",")} m/s`, k: "tốc độ trung bình" }, { v: pct(rose.calm_ratio, 1, lang), k: "lặng gió" }];
+      const d = W.directions === 16 ? (lang === "en" ? C16_EN : C16)[i] : `${n((i * 360) / W.directions, 0)}°`;
+      return [{ v: d, sub: ` ${pct(tot[i], 1, lang)}`, k: w("gió thổi từ hướng này nhiều giờ nhất", "most frequent wind direction") }, { v: `${lang === "vi" ? String(rose.mean_speed).replace(".", ",") : rose.mean_speed} m/s`, k: w("tốc độ trung bình", "mean speed") }, { v: pct(rose.calm_ratio, 1, lang), k: w("lặng gió", "calm") }];
     }
     case "confidence": {
       const k = (x: string) => inb.filter((b: any) => b.confidence === x).length;
-      return [{ v: pct(k("A"), inb.length, lang), k: "mức A · đo / khai báo" }, { v: pct(k("B"), inb.length, lang), k: "mức B · ước từ dữ liệu mở" }, { v: pct(C, inb.length, lang), k: "mức C · nhà nhỏ / không số" }];
+      return [{ v: pct(k("A"), inb.length, lang), k: w("mức A · đo / khai báo", "rating A · measured / declared") }, { v: pct(k("B"), inb.length, lang), k: w("mức B · ước từ dữ liệu mở", "rating B · estimated from open data") }, { v: pct(C, inb.length, lang), k: w("mức C · nhà nhỏ / không số", "rating C · small / no number") }];
     }
     case "use": {
       const known = inb.filter((b: any) => b.use);
       const k = (g: string) => known.filter((b: any) => b.use === g).length;
-      return [{ v: pct(known.length, inb.length, lang), k: "nhà có dữ liệu công năng" }, { v: pct(k("commercial"), known.length, lang), k: "thương mại / nhà biết công năng" },
-        { v: pct(k("residential"), known.length, lang), k: "ở / nhà biết công năng" }];
+      return [{ v: pct(known.length, inb.length, lang), k: w("nhà có dữ liệu chức năng", "buildings with use data") }, { v: pct(k("commercial"), known.length, lang), k: w("thương mại / nhà biết chức năng", "commercial / known use") },
+        { v: pct(k("residential"), known.length, lang), k: w("ở / nhà biết chức năng", "residential / known use") }];
     }
     case "facilities": {
-      const f = (site.facilities ?? []).filter((x: any) => Math.hypot(x.position[0], x.position[1]) <= R);
+      const f = (site.facilities ?? []).filter((x: any) => insideK(R, x.position[0], x.position[1], 1));
       const k = (g: string) => f.filter((x: any) => x.kind === g).length;
-      return [{ v: int(f.length, lang), k: "công trình công cộng" }, { v: int(k("education"), lang), k: "trường học" }, { v: int(k("health"), lang), k: "y tế" }];
+      return [{ v: int(f.length, lang), k: w("công trình công cộng", "public facilities") }, { v: int(k("education"), lang), k: w("trường học", "schools") }, { v: int(k("health"), lang), k: w("y tế", "health") }];
     }
     case "trees": {
       const t = (site.trees ?? []).filter((x: any) => touchesDisc(x.geometry, R));
       const a = t.length ? unionAreaInDisc(t.map((x: any) => x.geometry), R) : 0;
       const tall = t.filter((x: any) => x.band === 3);
-      return [{ v: pct(a, disc, lang), k: "tán cây / khu đất" }, { v: `${int(a, lang)} m²`, k: "diện tích tán" }, { v: `${int(tall.length ? unionAreaInDisc(tall.map((x: any) => x.geometry), R) : 0, lang)} m²`, k: "tán cao ≥ 20 m" }];
+      return [{ v: pct(a, disc, lang), k: w("tán cây / khu đất", "canopy / site") }, { v: `${int(a, lang)} m²`, k: w("diện tích tán", "canopy area") }, { v: `${int(tall.length ? unionAreaInDisc(tall.map((x: any) => x.geometry), R) : 0, lang)} m²`, k: w("tán cao ≥ 20 m", "tall canopy ≥ 20 m") }];
     }
     case "terrain": {
       const st = terrainStats(site, R);
-      if (!st) return [{ v: "—", k: "không có dữ liệu địa hình" }];
-      return [{ v: st.flat ? "Phẳng" : `${n(st.relief, 0)} m`, k: st.flat ? "chênh cao < 15 m" : "chênh cao trong khung" }, { v: `${n(st.p5, 0)}–${n(st.p95, 0)} m`, k: "cao độ mặt đất ước" }, { v: "D", k: "mức tin (suy từ DSM 30 m)" }];
+      if (!st) return [{ v: "—", k: w("không có dữ liệu địa hình", "no terrain data") }];
+      return [{ v: st.flat ? w("Phẳng", "Flat") : `${n(st.relief, 0)} m`, k: st.flat ? w("chênh cao < 15 m", "relief < 15 m") : w("chênh cao trong khung", "relief in frame") }, { v: `${n(st.p5, 0)}–${n(st.p95, 0)} m`, k: w("cao độ mặt đất ước", "estimated ground level") }, { v: "D", k: w("mức tin (suy từ DSM 30 m)", "rating (from 30 m DSM)") }];
     }
     case "density": {
       const use = blockUse(markIslands(blocks(site.roads, R), site.buildings), site.buildings).filter((u) => !u.block.island);
       const floor = use.reduce((a, u) => a + u.floor, 0);
       const built = unionAreaInDisc(inb.map((b: any) => b.footprint), R);
-      return [{ v: dec(floor / disc, 2, lang), k: "hệ số SDĐ cả khung" }, { v: pct(built, disc, lang), k: "mật độ xây dựng" }, { v: `${int(floor, lang)} m²`, k: "tổng sàn ước" }];
+      return [{ v: dec(floor / disc, 2, lang), k: w("hệ số SDĐ cả khung", "FAR, whole frame") }, { v: pct(built, disc, lang), k: w("mật độ xây dựng", "site coverage") }, { v: `${int(floor, lang)} m²`, k: w("tổng sàn ước", "estimated floor area") }];
     }
     case "block": {
       const whole = markIslands(blocks(site.roads, R), site.buildings).filter((b) => !b.cut && !b.island).map((b) => b.area / 1e4);
-      if (!whole.length) return [{ v: "—", k: "không có ô phố đủ trong khung" }];
-      return [{ v: `${dec(median(whole), 2, lang)} ha`, k: "ô phố trung vị" }, { v: int(whole.length, lang), k: "ô phố đủ" }, { v: `${dec(Math.max(...whole), 2, lang)} ha`, k: "ô lớn nhất" }];
+      if (!whole.length) return [{ v: "—", k: w("không có ô phố đủ trong khung", "no whole block in frame") }];
+      return [{ v: `${dec(median(whole), 2, lang)} ha`, k: w("ô phố trung vị", "median block") }, { v: int(whole.length, lang), k: w("ô phố đủ", "whole blocks") }, { v: `${dec(Math.max(...whole), 2, lang)} ha`, k: w("ô lớn nhất", "largest block") }];
     }
     case "walking": {
-      const w = walk(site.roads, R);
-      const L = [0, 1, 2, 3].map((k) => w.pieces.filter((x) => x.band === k).reduce((a, x) => a + lengthInDisc({ type: "LineString", coordinates: x.pts }, R), 0));
+      const wk = walk(site.roads, R);
+      const L = [0, 1, 2, 3].map((k) => wk.pieces.filter((x) => x.band === k).reduce((a, x) => a + lengthInDisc({ type: "LineString", coordinates: x.pts }, R), 0));
       const all = L.reduce((a, b) => a + b, 0);
-      return [{ v: pct(L[0], all, lang), k: "đường trong khung < 5 phút" }, { v: `${dec(w.max_in_R / WALK_M_PER_MIN, 1, lang)} phút`, k: "đi xa nhất trong khung" }, { v: km(L[0]), k: "đường < 5 phút" }];
+      return [{ v: pct(L[0], all, lang), k: w("đường trong khung < 5 phút", "roads in frame < 5 min") }, { v: `${dec(wk.max_in_R / WALK_M_PER_MIN, 1, lang)} ${w("phút", "min")}`, k: w("đi xa nhất trong khung", "longest walk in frame") }, { v: km(L[0], lang), k: w("đường < 5 phút", "roads < 5 min") }];
     }
     case "sun": {
       const md = SUN_DATES.includes(p.date as any) ? (p.date as string) : "12-21";
       const g = sunHours(site, md, R);
       const hs: number[] = [];
       for (let q = 0; q < g.n * g.n; q++) if (g.ground[q]) hs.push(Math.round(g.hours[q] * 60) / 60);
-      if (!hs.length) return [{ v: "—", k: "không có mặt đất" }];
-      return [{ v: `${dec(median(hs), 1, lang)} giờ`, k: "nắng trung vị trên mặt đất" }, { v: pct(hs.filter((h) => h < 2).length, hs.length, lang), k: "mặt đất < 2 giờ nắng" }, { v: `${dec(g.day_h, 1, lang)} giờ`, k: "mặt trời trên đường chân trời" }];
+      if (!hs.length) return [{ v: "—", k: w("không có mặt đất", "no ground") }];
+      return [{ v: `${dec(median(hs), 1, lang)} ${w("giờ", "h")}`, k: w("nắng trung vị trên mặt đất", "median ground sunlight") }, { v: pct(hs.filter((h) => h < 2).length, hs.length, lang), k: w("mặt đất < 2 giờ nắng", "ground < 2 h of sun") }, { v: `${dec(g.day_h, 1, lang)} ${w("giờ", "h")}`, k: w("mặt trời trên đường chân trời", "sun above the horizon") }];
     }
     default:
       return [];
@@ -160,19 +177,21 @@ export function tileNumbers(site: any, tile: TileId, p: Params, lang: Lang = "vi
 const dec = (x: number, d: number, lang: Lang) => (lang === "vi" ? x.toFixed(d).replace(".", ",") : x.toFixed(d));
 
 /** Six site facts under the sticky bar. */
-export function siteFacts(site: any): Num[] {
-  const c = context(site, STYLES.paper, "vi", {});
-  const R = c.R, disc = Math.PI * R * R;
+export function siteFacts(site: any, lang: Lang = "vi"): Num[] {
+  const c = context(site, STYLES.paper, lang, {});
+  const w = (vi: string, en: string) => (lang === "en" ? en : vi);
+  const R = c.f, disc = frameArea(c.f);
   const inb = framed(c);
   const built = unionAreaInDisc(inb.map((b: any) => b.footprint), R);
   const maxH = inb.reduce((a: number, b: any) => (b.height_m != null ? Math.max(a, b.height_m) : a), 0);
   // green + water, as the Site overview tile and MCP describe_site count it (same number on the same screen)
-  const g = [...site.green, ...site.water].filter((f: any) => touchesDisc(f.geometry, R));
+  const g = [...site.green, ...site.water].filter((f: any) => touchesFrame(f.geometry, R));
   const ga = g.length ? unionAreaInDisc(g.map((f: any) => f.geometry), R) : 0;
-  const roads = site.roads.filter((f: any) => touchesDisc(f.geometry, R)).reduce((a: number, f: any) => a + lengthInDisc(f.geometry, R), 0);
+  const roads = site.roads.filter((f: any) => touchesFrame(f.geometry, R)).reduce((a: number, f: any) => a + lengthInDisc(f.geometry, R), 0);
   const C = inb.filter((b: any) => b.confidence === "C").length;
   return [
-    { v: int(inb.length, "vi"), k: "Nhà trong khung" }, { v: pct(built, disc, "vi"), k: "Mật độ xây dựng" }, { v: `${n(maxH, 0)} m`, k: "Cao nhất" },
-    { v: pct(ga, disc, "vi"), k: "Cây xanh & nước" }, { v: km(roads), k: "Đường (tổng dài)" }, { v: pct(C, inb.length, "vi"), k: "Nhà mức tin C" },
+    { v: int(inb.length, lang), k: w("Nhà trong khung", "Buildings in frame") }, { v: pct(built, disc, lang), k: w("Mật độ xây dựng", "Site coverage") },
+    { v: `${n(maxH, 0)} m`, k: w("Cao nhất", "Tallest") }, { v: pct(ga, disc, lang), k: w("Cây xanh & nước", "Green & water") },
+    { v: km(roads, lang), k: w("Đường (tổng dài)", "Roads (total length)") }, { v: pct(C, inb.length, lang), k: w("Nhà mức tin C", "Rating C buildings") },
   ];
 }

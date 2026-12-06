@@ -51,11 +51,12 @@ server.registerTool("coverage", {
 
 server.registerTool("find_site", {
   title: "Tìm / cắt khu đất",
-  description: `Chọn khu đất tròn bán kính R quanh một điểm và cắt dữ liệu từ gói (như bấm Tạo trong app). Vào: query (tên đường / địa danh / chip, gõ không dấu được) hoặc lat + lon (WGS84), R ${R_MIN}–${R_MAX} m bước ${R_STEP} (mặc định 400); hoặc site_file = file Site context JSON đã có. Ra: site_id, số nhà theo mức tin, cảnh báo (0 nhà trong gói, chạm mép gói). Từ chối: ngoài gói (OUTSIDE_PACK), phía đông 109,5°E (EAST_LIMIT), không thấy tên (NOT_FOUND).`,
+  description: `Chọn khu đất tròn bán kính R (hoặc vuông cạnh 2R, frame: square) quanh một điểm và cắt dữ liệu từ gói (như bấm Tạo trong app). Vào: query (tên đường / địa danh / chip, gõ không dấu được) hoặc lat + lon (WGS84), R ${R_MIN}–${R_MAX} m bước ${R_STEP} (mặc định 400); hoặc site_file = file Site context JSON đã có. Ra: site_id, số nhà theo mức tin, cảnh báo (0 nhà trong gói, chạm mép gói). Từ chối: ngoài gói (OUTSIDE_PACK), phía đông 109,5°E (EAST_LIMIT), không thấy tên (NOT_FOUND).`,
   inputSchema: {
     query: z.string().optional().describe("tên: 'Bến Thành', 'Nguyễn Huệ', 'Thao Dien'…"),
     lat: z.number().min(-90).max(90).optional(), lon: z.number().min(-180).max(180).optional(),
-    r: z.number().int().optional().describe(`bán kính m, ${R_MIN}–${R_MAX} bước ${R_STEP}, mặc định 400`),
+    r: z.number().int().optional().describe(`bán kính m (khung vuông: nửa cạnh), ${R_MIN}–${R_MAX} bước ${R_STEP}, mặc định 400`),
+    frame: z.enum(["circle", "square"]).optional().describe("khung: circle (tròn, mặc định) | square (vuông, cạnh Bắc–Nam / Đông–Tây)"),
     site_file: z.string().optional().describe("đường dẫn tuyệt đối tới *.site-context.json (tải từ app hoặc get_file)"),
   },
   annotations: { ...RO, idempotentHint: true },

@@ -2,13 +2,14 @@
 
 # I&M Site
 
-Chọn một khu đất ở **TP.HCM** → nhận bộ **tấm phân tích khu đất** (nhà, chiều cao, đường, cây xanh, nắng, bóng đổ, gió, đi bộ…), tấm nào cũng ghi rõ nguồn dữ liệu và mức tin cậy, cùng file **.3dm** khối hiện trạng mở trong Rhino. Chạy hoàn toàn **trên máy của bạn**, chỉ dùng dữ liệu mở.
+Chọn một khu đất ở **TP.HCM**, khung tròn hoặc vuông → nhận bộ **tấm phân tích khu đất** (nhà, chiều cao, đường, cây xanh, nắng, bóng đổ, gió, đi bộ…), tấm nào cũng ghi rõ nguồn dữ liệu và mức tin cậy, một **diagram tách lớp** xuất được SVG vector, cùng file **.3dm** khối hiện trạng mở trong Rhino. Phác khối của bạn là 4 tấm được tính lại theo khối đó. Chạy hoàn toàn **trên máy của bạn**, chỉ dùng dữ liệu mở.
 
-- **Hiện tại:** chỉ có TP.HCM. Bản tải về kèm **vùng mẫu 3 × 3 km quanh chợ Bến Thành**; vùng khác phải tự dựng gói bằng [pipeline dữ liệu](#dựng-dữ-liệu-cho-vùng-khác) (Python).
+- **Hiện tại:** TP.HCM. Bản tải về kèm **vùng mẫu 3 × 3 km quanh chợ Bến Thành**; vùng khác ở Việt Nam bạn tự dựng bằng một lệnh, xem [docs/tu-dung-vung.md](docs/tu-dung-vung.md) (Python, khoảng 10–15 phút cho mỗi ô 11 × 11 km).
+- **Giao diện tiếng Việt hoặc tiếng Anh**, sáng hoặc tối, lần đầu theo máy của bạn.
 - **Dùng cho:** giai đoạn ý tưởng của thiết kế kiến trúc. **Không phải bản đồ, không phải sản phẩm đo đạc, không dùng cho hồ sơ xin phép.** Đọc [DISCLAIMER.md](DISCLAIMER.md) trước khi dùng.
 - **AI không bắt buộc.** App tự đủ: bấm chuột là ra tấm. Trợ lý AI có hỗ trợ MCP (Claude, Codex, Gemini…) có thể điều khiển cùng bộ máy bằng lời, xem [Dùng kèm AI](#dùng-kèm-ai-không-bắt-buộc).
 
-![Các tấm phân tích của khu đất, với bảng chọn tấm](docs/img/2-sheets.jpg)
+![Bàn làm việc: thanh bên các tấm, tấm, bảng của tấm](docs/img/sheets-vi.jpg)
 
 Làm tại I&M lab.
 
@@ -59,25 +60,39 @@ Khi hiện `Local: http://localhost:5178/` thì tự mở địa chỉ đó tron
 
 ## Dùng app
 
-![Chọn khu đất](docs/img/1-pick.jpg)
+![Chọn khu đất: khung Tròn hoặc Vuông](docs/img/pick-vi.jpg)
 
-1. **Chọn khu đất.** Bản đồ hiện **vùng mẫu 3 × 3 km quanh chợ Bến Thành** (khung nét đứt, khoảng 20.000 nhà). Bấm một điểm trong khung, kéo chấm đỏ, hoặc gõ tên đường / địa danh (không dấu cũng được) rồi bấm *Tìm*. Tìm theo tên đường thì chấm nằm trên tim đường, nên **kéo chấm vào đúng lô đất của bạn**. Chọn bán kính 200–800 m.
-2. **Tạo tấm phân tích:** khoảng 1–2 giây. Dưới thanh khu đất có 6 số chính; bên dưới là danh sách tấm. Bấm vào tấm để xem: mỗi tấm ghi câu hỏi nó trả lời, 3 con số, nguồn và mức tin; một số tấm có tuỳ chọn (ngưỡng, mùa, ngày, lớp nền).
-3. **Tải xuống ▾:** **Model .3dm** (Rhino 7/8, đơn vị mét) · **SVG cả bộ** (mọi tấm, file zip) · PNG tấm đang xem · **Site JSON** (dữ liệu đã cắt). Mỗi tấm còn có nút SVG / PNG riêng.
-4. **Đề xuất:** vẽ ranh (bấm các đỉnh, bấm lại đỉnh đầu để khép) và thêm khối (hộp / đa giác; kéo để dời, kéo góc để đổi cỡ, kéo nút xoay; nhập số tầng). **Chốt khối** tính lại 5 tấm Tổng quan, Chiều cao, Giờ nắng, Mật độ, Bóng đổ có khối của bạn; *So sánh* chỉ hiện phần thay đổi. Sau khi chốt, .3dm và file zip kèm cả Đề xuất. *Chép link* cho đường link mở lại đúng khu đất + khối.
-5. **Paper / Dark** đổi nền tấm; **VI / EN** đổi ngôn ngữ chữ trên tấm (giao diện app là tiếng Việt).
+1. **Chọn khu đất.** Bản đồ hiện **vùng mẫu 3 × 3 km quanh chợ Bến Thành** (khung nét đứt, khoảng 20.000 nhà). Bấm một điểm trong khung, kéo chấm đỏ, hoặc gõ tên đường / địa danh (không dấu cũng được) rồi bấm *Tìm*. Tìm theo tên đường thì chấm nằm trên tim đường, nên **kéo chấm vào đúng lô đất của bạn**. Chọn **Hình khung**: *Tròn* (bán kính 200–800 m) hoặc *Vuông* (cạnh 400–1.600 m, trục Bắc lên trên).
+2. **Phân tích khu đất:** khoảng 1–3 giây. Bàn làm việc có ba phần: **thanh bên** (trái) liệt kê 18 tấm theo 6 nhóm (*Tìm tấm* hoặc `Ctrl K`, *Thu gọn* còn biểu tượng), **tấm** ở giữa, và **bảng** (phải) ghi câu hỏi tấm trả lời, 3 con số, nguồn, mức tin và tuỳ chọn (ngưỡng, mùa, ngày, lớp nền). *Đổi* ở thanh bên để quay về bản đồ.
+3. **Xuất bộ tấm** (thanh bên): tất cả tấm, tấm đang xem hoặc bỏ chọn; SVG hoặc PNG; kèm **model .3dm** (Rhino 7/8, đơn vị mét) và **Site JSON** (dữ liệu đã cắt). Một lần tải.
+4. **Thiết kế → Diagram tách lớp:** khu đất thành các tấm xếp chồng, 4 lớp mặc định (nền và vị trí khu đất, cây xanh và mặt nước, mạng lưới đường, công trình) và 7 lớp tích thêm (công năng nhà, công trình công cộng, cao tầng, cây, giờ nắng, đi bộ, khối đã chốt). Kéo để đổi thứ tự, nhìn hướng Tây Nam / Đông Nam, xoay 3D. *Xuất ảnh* ra **SVG vector** (mỗi lớp một nhóm; mở được trong Illustrator và Rhino) hoặc PNG; *Vào bộ tấm* để đưa vào lần xuất.
+5. **Thiết kế → Khối đề xuất:** *Phác khối* trước: vẽ ranh (bấm các đỉnh, bấm lại đỉnh đầu để khép) và thêm khối (hộp / đa giác; kéo để dời, kéo góc để đổi cỡ, kéo nút xoay; nhập số tầng), trên mặt bằng hoặc trong khung 3D xoay tự do. **Chốt khối → 4 tấm** tính lại Tổng quan, Chiều cao, Giờ nắng, Mật độ có khối của bạn, kèm bóng đổ theo giờ; *So sánh* chỉ hiện phần thay đổi. Sau khi chốt, .3dm kèm cả Đề xuất; *Chép link* cho đường link mở lại đúng khu đất, khung và khối.
+6. **Chế độ tối** và **VI | EN** ở chân thanh bên đổi cả bàn làm việc lẫn chữ trên tấm. Lần đầu app theo máy của bạn (sáng / tối, ngôn ngữ); đổi rồi thì app nhớ lựa chọn.
+7. **Chỗ chưa có dữ liệu:** bấm ra ngoài mọi gói dữ liệu sẽ hiện thẻ *Khu này chưa có dữ liệu* kèm đúng một lệnh để dựng khu đó, xem [Dựng dữ liệu cho vùng khác](#dựng-dữ-liệu-cho-vùng-khác).
 
-![Menu tải xuống](docs/img/3-download.jpg)
+![Một tấm ở chế độ tối, khung Vuông](docs/img/sheets-dark-square-vi.jpg)
 
-*Menu tải xuống: .3dm, SVG cả bộ, PNG, dữ liệu khu đất.*
+*Chế độ tối, khung Vuông: tấm theo chế độ của bàn làm việc.*
 
-![Chế độ Đề xuất](docs/img/4-proposal.jpg)
+![Diagram tách lớp](docs/img/diagram-vi.jpg)
 
-*Chế độ Đề xuất: khối của bạn hiện trên mọi tấm, trước / sau.*
+*Diagram tách lớp: 4 lớp mặc định + 2 lớp tích thêm (công năng, giờ nắng); xuất SVG vector.*
 
-![File .3dm mở trong Rhino 8](docs/img/5-rhino.jpg)
+![Khối đề xuất đã chốt](docs/img/proposal-vi.jpg)
 
-*File .3dm trong Rhino 8: nhà theo bậc chiều cao; nền, đường, cây xanh, mặt nước là mặt phẳng.*
+*Khối đề xuất sau khi Chốt: 4 tấm tính lại có khối của bạn, các con số, thanh giờ.*
+
+![Xuất bộ tấm](docs/img/export-vi.jpg)
+
+*Xuất bộ tấm: tấm, định dạng, mô hình và dữ liệu trong một lần tải.*
+
+![Khu này chưa có dữ liệu](docs/img/no-data-vi.jpg)
+
+*Điểm ngoài vùng dữ liệu: thẻ ghi lệnh để tự dựng khu đó trên máy bạn.*
+
+![File .3dm có Đề xuất mở trong Rhino 8](docs/img/rhino.jpg)
+
+*File .3dm trong Rhino 8: nhà theo bậc chiều cao; nền, đường, cây xanh, mặt nước là mặt phẳng; khối Đề xuất ở layer riêng.*
 
 **Mạng internet:** cần cho `npm install`, cho nền bản đồ lúc chọn khu đất (OpenFreeMap) và phông chữ. Cắt khu đất, vẽ tấm, xuất .3dm và phần AI chạy không cần mạng, đọc dữ liệu trên máy.
 
@@ -90,7 +105,7 @@ Khi hiện `Local: http://localhost:5178/` thì tự mở địa chỉ đó tron
 | `npm error enoent … package.json` | Cửa sổ lệnh chưa ở đúng thư mục: vào thư mục có file `package.json` (bước 2). |
 | `Port 5178 is already in use` | App đang chạy ở cửa sổ lệnh khác (dùng cửa sổ đó), hoặc tắt nó bằng `Ctrl + C`. |
 | `npm install` lỗi mạng | Kiểm tra mạng / proxy rồi chạy lại. |
-| "nằm ngoài gói … chọn trong khung" | Điểm nằm ngoài vùng có dữ liệu: chọn trong khung nét đứt, hoặc [tự dựng gói vùng khác](#dựng-dữ-liệu-cho-vùng-khác). |
+| "Chưa có dữ liệu tại …" và thẻ *Khu này chưa có dữ liệu* | Điểm nằm ngoài vùng có dữ liệu: chọn trong khung nét đứt, hoặc tự dựng khu đó bằng lệnh trên thẻ ([hướng dẫn](docs/tu-dung-vung.md)). |
 | Nút khu vực ghi "ngoài gói", bị mờ | Khu đó nằm ngoài vùng mẫu. |
 | Nền bản đồ trắng | Mất mạng: nền bản đồ lấy online. Vẫn gõ tên đường và tạo tấm được. |
 
@@ -99,7 +114,7 @@ Khi hiện `Local: http://localhost:5178/` thì tự mở địa chỉ đó tron
 **18 tấm** từ dữ liệu mở: Tổng quan · Nền nhà · Chiều cao · Cao tầng · Thấp tầng · Công năng nhà · Công trình công cộng · Mật độ · Ô phố · Đường · Đi bộ 5/10/15′ · Cây xanh & mặt nước · Cây · Địa hình · Giờ nắng · Bóng đổ · Hoa gió · Mức tin dữ liệu.
 Thêm **4 tấm "Việt Nam chưa có dữ liệu mở"** (Quy hoạch, Khu đặc biệt, Địa chính, Kích thước lô) ghi nên dùng nguồn nào thay, nên file zip có **22 tấm**.
 
-Mỗi tấm có 2 kiểu nền (Paper / Dark) và 2 ngôn ngữ (Việt / Anh). Mọi con số in trên tấm đều tính từ dữ liệu trong file khu đất; tấm nào cũng ghi nguồn, giấy phép và mức tin:
+Mỗi tấm có 2 khung (Tròn / Vuông), 2 kiểu nền (Paper / Dark) và 2 ngôn ngữ (Việt / Anh). Mọi con số in trên tấm đều tính từ dữ liệu trong file khu đất; tấm nào cũng ghi nguồn, giấy phép và mức tin:
 
 | Mức | Nghĩa |
 |---|---|
@@ -164,11 +179,18 @@ Các app này đổi giao diện thường xuyên: nếu bước nào khác đi,
 
 ## Dựng dữ liệu cho vùng khác
 
-Dành cho người làm phát triển; **dùng app thì không cần**. Gói mẫu được cắt từ một gói do pipeline dựng. Muốn dựng gói lõi TP.HCM đầy đủ (24 phường, ≈ 134.000 nhà, 28 MB) hay chỉnh cho vùng khác thì cần **Python 3.12** và mạng internet (Overture Maps trên S3, Google Open Buildings, Open-Meteo, Copernicus DEM, Meta canopy height). Lệnh dưới đây cho Windows; macOS / Linux thay `py -3.12` bằng `python3.12`.
+**Tự dựng khu của bạn, từng bước: [docs/tu-dung-vung.md](docs/tu-dung-vung.md).** Bấm vào chỗ chưa có dữ liệu trong app sẽ ra lệnh; một ô 0,1° (≈ 11 × 11 km) mất khoảng 10–15 phút:
+
+```
+py -3.12 pipeline/run.py --tam 108.221,16.068          # ô quanh một điểm (kinh độ,vĩ độ)
+py -3.12 pipeline/run.py --tinh "Đà Nẵng" --o 0.1      # một ô ở trung tâm tỉnh (tên theo năm 2025)
+```
+
+Phần còn lại của mục này dành cho người làm phát triển; **dùng app thì không cần**. Gói mẫu được cắt từ một gói do pipeline dựng. Muốn dựng gói lõi TP.HCM đầy đủ (24 phường, ≈ 134.000 nhà, 28 MB) hay chỉnh cho vùng khác thì cần **Python 3.12** và mạng internet (Overture Maps trên S3, Google Open Buildings, Open-Meteo, Copernicus DEM, Meta canopy height). Lệnh dưới đây cho Windows; macOS / Linux thay `py -3.12` bằng `python3.12`.
 
 ```
 py -3.12 -m pip install -r pipeline/requirements.txt
-py -3.12 pipeline/run.py core                                      # M1 tải → M2 ghép → M3 kiểm → M4 đóng gói (+ cổng phát hành)
+py -3.12 pipeline/run.py core                                      # M1 tải → M2 ghép → M3 kiểm → M3b lớp → M4 đóng gói (+ cổng phát hành)
 py -3.12 pipeline/sample_pack.py data/packs/vn-hcm/v2026.Q4-core   # cắt gói mẫu nhỏ từ gói đó
 ```
 

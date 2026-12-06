@@ -2,6 +2,7 @@
 // Pure and deterministic like the rest of the core (fixed order, numbers through n()).
 import { MAP, MAP_BOTTOM, text, W, type Ctx } from "./chrome.ts";
 import { int, pathD, tag } from "./svg.ts";
+import { asFrame, frameDist, halfAt, lengthIn, zoneOf, type Fr } from "./frame.ts";
 
 type Pt = [number, number];
 export const byId = (a: any, b: any) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -37,7 +38,7 @@ export type LegendItem = { id: string; fill: string; under?: string; label: stri
 export function legend(c: Ctx, title: string, items: LegendItem[], notes: string[] = []): string {
   const lx = 330, ly = MAP_BOTTOM + 34, span = W - 70 - lx;
   const cw = Math.min(150, Math.floor(span / Math.max(1, items.length)));
-  const o = [text(c, lx, ly, title, { mono: true, size: 11, ls: 1.5, muted: true })];
+  const o = [text(c, lx, ly, title, { size: 11, muted: true })];
   items.forEach((it, i) => {
     const x = lx + i * cw;
     const sw = it.line
@@ -64,22 +65,23 @@ const pctOf = (p: number, t: number, lang: "vi" | "en") => {
   return lang === "vi" ? `${s.replace(".", ",")} %` : `${s}%`;
 };
 
-// ---------- geometry inside the round frame (local metres) ----------
+// ---------- geometry inside the frame (local metres; R = a radius or a frame) ----------
 
 const rings = (g: any): Pt[][] =>
   g.type === "Polygon" ? g.coordinates : g.type === "MultiPolygon" ? g.coordinates.flat() : [];
 
 /** Area of the union of polygons inside the disc of radius R (scan lines every `dy` m, even-odd per polygon,
  *  intervals merged across polygons) — overlapping features (park over grass) are counted once. */
-export function unionAreaInDisc(geoms: any[], R: number, dy = 0.25): number {
+export function unionAreaInDisc(geoms: any[], R: number | Fr, dy = 0.25): number {
+  const f = asFrame(R);
   const polys = geoms.map(rings).filter((r) => r.length).map((rs) => {
     let y0 = Infinity, y1 = -Infinity;
     for (const r of rs) for (const p of r) (y0 = Math.min(y0, p[1])), (y1 = Math.max(y1, p[1]));
     return { rs, y0, y1 };
   });
   let area = 0;
-  for (let y = -R + dy / 2; y < R; y += dy) {
-    const half = Math.sqrt(Math.max(0, R * R - y * y));
+  for (let y = -f.R + dy / 2; y < f.R; y += dy) {
+    const half = halfAt(f, y);
     const iv: Pt[] = [];
     for (const p of polys) {
       if (y < p.y0 || y > p.y1) continue;
@@ -109,22 +111,8 @@ export function unionAreaInDisc(geoms: any[], R: number, dy = 0.25): number {
   return area;
 }
 
-/** Length of a line geometry inside the disc of radius R (exact segment–circle clipping). */
-export function lengthInDisc(g: any, R: number): number {
-  const lines: Pt[][] = g.type === "LineString" ? [g.coordinates] : g.type === "MultiLineString" ? g.coordinates : [];
-  let L = 0;
-  for (const l of lines)
-    for (let i = 0; i < l.length - 1; i++) {
-      const [ax, ay] = l[i], [bx, by] = l[i + 1];
-      const dx = bx - ax, dy = by - ay, a = dx * dx + dy * dy;
-      if (!a) continue;
-      const b = 2 * (ax * dx + ay * dy), cc = ax * ax + ay * ay - R * R, disc = b * b - 4 * a * cc;
-      if (disc <= 0) continue;
-      const s = Math.sqrt(disc), t0 = Math.max(0, (-b - s) / (2 * a)), t1 = Math.min(1, (-b + s) / (2 * a));
-      if (t1 > t0) L += (t1 - t0) * Math.sqrt(a);
-    }
-  return L;
-}
+/** Length of a line geometry inside the frame (exact clipping; frame.ts lengthIn). */
+export const lengthInDisc = (g: any, R: number | Fr): number => lengthIn(g, asFrame(R));
 
 /** Area-weighted centroid of the outer ring of a (Multi)Polygon, local metres. */
 export function centroid(g: any): Pt {
@@ -147,14 +135,13 @@ export function mainZone(c: Ctx, geoms: any[], areaOf: (g: any) => number): { zo
     const a = areaOf(g);
     if (!(a > 0)) continue;
     const [x, y] = centroid(g);
-    const d = Math.hypot(x, y);
-    const z = d < c.R / 3 ? 8 : Math.round(((Math.atan2(x, y) * 180) / Math.PI + 360) / 45) % 8;
+    const z = zoneOf(c.f, x, y);
     A[z] += a; tot += a;
   }
   if (!tot) return null;
   let best = 0;
   for (let z = 1; z < 9; z++) if (A[z] > A[best] + 1e-9) best = z;
-  // the 9 zones have the same area (centre disc R/3 = 1/9 of the frame), so an even spread is ~11 % each:
+  // the 9 zones have the same area (centre disc R/3 = 1/9 of the round frame; 3 × 3 equal cells of the square), so an even spread is ~11 % each:
   // below 2.25 × that (25 %) no zone stands out → zone -1 "spread out"
   return { zone: A[best] / tot >= SPREAD ? best : -1, share: A[best] / tot };
 }
@@ -179,7 +166,7 @@ export function spread<T>(c: Ctx, list: T[], at: (x: T) => Pt, max: number, gap:
     if (out.length >= max) break;
     const [mx, my] = at(it);
     const x = c.v.ox + mx * c.v.k, y = c.v.oy - my * c.v.k;
-    if (Math.hypot(mx, my) * c.v.k > MAP / 2 - 26) continue; // a label cut by the frame reads as a different number
+    if (frameDist(c.f, mx, my) * c.v.k > c.hp - 26) continue; // a label cut by the frame reads as a different number
     if (out.some((p) => Math.hypot(p.x - x, p.y - y) < gap)) continue;
     out.push({ it, x, y });
   }

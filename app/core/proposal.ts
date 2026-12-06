@@ -5,6 +5,7 @@ import { tierOf } from "../../schema/index.ts";
 import { inRing } from "./m7/blocks.ts";
 import { convergence, sunHours, sunPos } from "./m7/sun.ts";
 import { centroid } from "./parts.ts";
+import { frameOf, inside } from "./frame.ts";
 
 type Pt = [number, number];
 /** Vietnam clock = UTC+7 (no daylight saving). */
@@ -110,11 +111,11 @@ export function applyProposal(site: any, p: any): any {
   if (!m) merged.set(site, (m = new Map()));
   const hit = m.get(key);
   if (hit) return hit;
-  const st = proposalStats(p), hid = new Set(hiddenIds(site, p)), R = site.frame.radius_m;
+  const st = proposalStats(p), hid = new Set(hiddenIds(site, p)), f = frameOf(site);
   const massB = st.masses.map((x) => ({
     id: `P-${x.id}`, footprint: { type: "Polygon", coordinates: [x.ring] }, area_m2: r2(x.area_m2), height_m: r2(x.height_m), tier: tierOf(x.height_m),
     confidence: "U", height_source: "proposal", height_method: "proposal", footprint_source: "proposal",
-    in_frame: x.ring.some(([a, b]) => a * a + b * b <= R * R), gfa_m2: x.gfa_m2, foot_m2: x.foot_m2, floors: x.floors, label: x.label, proposal: true,
+    in_frame: x.ring.some(([a, b]) => inside(f, a, b)), gfa_m2: x.gfa_m2, foot_m2: x.foot_m2, floors: x.floors, label: x.label, proposal: true,
   }));
   const out = {
     ...site, buildings: [...site.buildings.filter((b: any) => !hid.has(b.id)), ...massB],
@@ -186,10 +187,10 @@ export function roofShadows(casters: Prism[], receivers: Prism[], vec: Pt): { re
   return out;
 }
 
-/** Ground shadow difference at one time, on a cell grid over the frame disc: ground = outside every footprint of both
+/** Ground shadow difference at one time, on a cell grid over the frame (disc / square): ground = outside every footprint of both
  *  sites. added = shadowed after but sunlit before; lost = the other way. m². */
 export function shadowDiff(before: any, after: any, vec: Pt, cell = 1): { added_m2: number; lost_m2: number; ground_m2: number; shade_m2: number } {
-  const R = before.frame.radius_m, n = Math.ceil((2 * R) / cell), x0 = -(n * cell) / 2;
+  const f = frameOf(before), R = f.R, n = Math.ceil((2 * R) / cell), x0 = -(n * cell) / 2;
   const fill = (rs: Pt[][], into: Uint8Array) => {
     const [, y0, , y1] = bbox(rs);
     const j0 = Math.max(0, Math.ceil((y0 - x0) / cell - 0.5)), j1 = Math.min(n - 1, Math.floor((y1 - x0) / cell - 0.5));
@@ -212,7 +213,7 @@ export function shadowDiff(before: any, after: any, vec: Pt, cell = 1): { added_
   let add = 0, lost = 0, gr = 0, sh = 0;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = x0 + (i + 0.5) * cell, y = x0 + (j + 0.5) * cell, k = j * n + i;
-    if (x * x + y * y > R * R || foot[k]) continue;
+    if (!inside(f, x, y) || foot[k]) continue;
     gr++; if (s1[k]) sh++;
     if (s1[k] && !s0[k]) add++;
     else if (s0[k] && !s1[k]) lost++;
@@ -236,7 +237,7 @@ function outside(p: Pt, ring: Pt[]): number {
 export function sunAround(site: any, after: any, md: string): { before: number; after: number; cells: number } | null {
   const b = after.proposal?.boundary;
   if (!b) return null;
-  const R = site.frame.radius_m, ring: Pt[] = b.coordinates[0];
+  const R = frameOf(site), ring: Pt[] = b.coordinates[0];
   const g0 = sunHours(site, md, R), g1 = sunHours(after, md, R);
   let s0 = 0, s1 = 0, n = 0;
   for (let j = 0; j < g1.n; j++) for (let i = 0; i < g1.n; i++) {

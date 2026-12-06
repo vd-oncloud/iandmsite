@@ -1,7 +1,9 @@
-// I&M Site — app, "sheet book" layout.
-// chon: pick a site on the map (OpenFreeMap bright, search pill, district chips, black ring + draggable red dot, R 200–800)
-// → cat: 5-stage progress, empty sheet where the hero will be → kq: sticky site bar, 6 facts, hero sheet on the desk + panel
-// (question, 3 numbers, tile options), 4-column index, lightbox. Logic unchanged: M6 cut (app/cut) → Shared core renderTile.
+// I&M Site — app, workbench in 3 zones (B10, approved UX round 5).
+// chon: full-bleed map + glass pick card (search, district chips, ring + draggable dot, R 200–800)
+// → cat: workbench at once, 5-stage progress in the panel, empty sheet → kq: glass sidebar (groups of sheets, export,
+// dark mode, VI | EN, site) · solid sheet in the middle · glass panel (group, description, what can be changed).
+// The map stays underneath as the stage: tilted, 3D buildings, blurred. Light / dark and VI / EN open as the machine
+// is set, then follow the user's last choice (localStorage). Logic unchanged: M6 cut (app/cut) → Shared core renderTile.
 import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { renderTile, export3dm, TILES, TILE_INFO, type TileId, type Params } from "./core/index.ts";
@@ -13,15 +15,18 @@ import { urlSource } from "./cut/http.ts";
 import { CHIPS, hitName, indexGazetteer, insideExtent, ll, pointName, roundPoint, searchGazetteer, siteIdOf } from "./cut/pick.ts";
 import type { Geos } from "./cut/geos.ts";
 import { pyDumps } from "./cut/pyjson.ts";
-import { GROUP, NODATA_HOW, QUESTION, siteFacts, tileNumbers } from "./sheet-info.ts";
+import { question, siteFacts } from "./sheet-info.ts";
 import { ProposalView, PRO_TILES } from "./proposal/view.ts";
 import { decodeLink, encodeLink } from "./proposal/link.ts";
+import { CHIP_EN, GROUPS, UI, tf, dw, df, GUIDE_URL } from "./ui/chu.ts";
+import type { DiagramView } from "./diagram/view.ts";
 
 type Style = "paper" | "dark";
 type Lang = "vi" | "en";
 const params = new URLSearchParams(location.search);
 declare const __DEFAULT_PACK__: string; // vite.config.ts: core pack if built here, else the sample pack in the repo
-const PACK = params.get("pack") ?? __DEFAULT_PACK__;
+let PACK = params.get("pack") ?? __DEFAULT_PACK__;
+type PackRef = { url: string; id: string; version: string; status?: string; name: { vi: string; en: string }; bbox: number[] };
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const n2 = (i: number) => String(i + 1).padStart(2, "0");
@@ -30,11 +35,21 @@ const frame = () => new Promise<void>((r) => requestAnimationFrame(() => setTime
 const ALL = Object.keys(TILES) as TileId[];
 const DATA = ALL.filter((k) => TILE_INFO[k].status !== "no_open_data");
 const NOD = ALL.filter((k) => TILE_INFO[k].status === "no_open_data");
-document.querySelector('#menu [data-dl="zip"] small')!.textContent = `${ALL.length} tấm`;
+// first open follows the machine (prefers-color-scheme, navigator.language); a choice the user makes is remembered.
+// ?theme= / ?lang= override for one visit without being remembered (checks, screenshots).
+const store = {
+  get: (k: string) => { try { return localStorage.getItem(`iandm.${k}`); } catch { return null; } },
+  set: (k: string, v: string) => { try { localStorage.setItem(`iandm.${k}`, v); } catch { /* private mode */ } },
+};
+const pref = <T extends string>(k: string, ok: readonly T[], fallback: () => T): T => {
+  const v = params.get(k) ?? store.get(k);
+  return (ok as readonly string[]).includes(v ?? "") ? (v as T) : fallback();
+};
 const state = {
-  style: "paper" as Style, lang: "vi" as Lang,
+  style: (pref("theme", ["dark", "paper"] as const, () => (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "paper"))) as Style,
+  lang: pref("lang", ["vi", "en"] as const, () => (/^vi\b/i.test(navigator.language) ? "vi" : "en")) as Lang,
   point: null as null | { lat: number; lon: number; name?: { vi: string; en: string } },
-  r: 400, site: null as any, tile: (params.get("tile") ?? "height") as TileId,
+  r: 400, frame: (params.get("frame") === "square" ? "square" : "circle") as "circle" | "square", site: null as any, tile: (params.get("tile") ?? "height") as TileId,
   params: {} as Partial<Record<TileId, Params>>,
 };
 if (!DATA.includes(state.tile)) state.tile = "height";
@@ -46,34 +61,44 @@ function say(msg: string, err = false, ms = 3500) {
   clearTimeout(toastT);
   if (msg && !err) toastT = window.setTimeout(() => (el.hidden = true), ms);
 }
-const hint = $("hint"), HINT0 = hint.textContent!;
-const setHint = (msg?: string, err = false) => ((hint.textContent = msg ?? HINT0), hint.classList.toggle("err", err));
+const en = () => state.lang === "en";
+const W = (k: string) => UI[k][en() ? 1 : 0];
+const F = (k: string, v: Record<string, string | number> = {}) => tf(k, en(), v);
+const hint = $("hint");
+let hintMsg: (() => string) | null = null; // a message is a function so it re-reads in the other language
+const setHint = (msg?: string | (() => string), err = false) => {
+  hintMsg = msg == null ? null : typeof msg === "string" ? () => msg : msg;
+  hint.textContent = hintMsg ? hintMsg() : W("hint0"); hint.classList.toggle("err", err);
+};
 
-// ---------- pack ----------
-const src = await urlSource(PACK);
-const man = src.manifest;
-const [bx0, by0, bx1, by1] = man.extent.bbox_wgs84;
-const nB = man.layers.find((l: any) => l.id === "buildings").feature_count;
-$("pack").textContent = `Gói ${man.id} ${man.version}`;
-$("m-n").textContent = nB >= 1e6 ? `${(nB / 1e6).toFixed(2).replace(".", ",")} tr` : nB.toLocaleString("vi");
-$("m-v").textContent = man.version.replace(/^v/, "");
+// ---------- packs ----------
+// Every pack on this machine: the dev server lists data/packs/*/*/manifest.json at /packs/index.json (vite.config.ts).
+// A point inside another pack opens that pack; a point outside every pack shows the card "No data for this area yet"
+// with the command that builds it (pipeline/run.py --tam lon,lat).
+let src = await urlSource(PACK);
+let man = src.manifest;
+const PACKS: PackRef[] = await fetch("/packs/index.json").then((r) => (r.ok ? r.json() : [])).catch(() => []);
+if (!PACKS.some((p) => p.url === PACK)) PACKS.push({ url: PACK, id: man.id, version: man.version, status: man.status, name: man.name, bbox: man.extent.bbox_wgs84 });
 const inside = (lon: number, lat: number) => insideExtent(man, lon, lat);
+const inBox = (b: number[], lon: number, lat: number) => lon >= b[0] && lon <= b[2] && lat >= b[1] && lat <= b[3];
+const boxArea = (b: number[]) => (b[2] - b[0]) * (b[3] - b[1]);
+/** Pack for a point: released before sample, then the smallest extent (the most detailed). */
+const packAt = (lon: number, lat: number) => PACKS.filter((p) => inBox(p.bbox, lon, lat))
+  .sort((a, b) => Number(a.status !== "release") - Number(b.status !== "release") || boxArea(a.bbox) - boxArea(b.bbox))[0];
+const [bx0, by0, bx1, by1] = man.extent.bbox_wgs84;
+const HOME: [number, number] = inBox(man.extent.bbox_wgs84, 106.698, 10.7725) ? [106.698, 10.7725] : [(bx0 + bx1) / 2, (by0 + by1) / 2];
+/** Place name after the site name: "TP.HCM" for the HCMC packs, else the pack name up to ":" ("Đà Nẵng: ô 0,1° …"). */
+const city = () => (man.id === "vn-hcm" ? W("city") : man.name[state.lang].split(/:| \(| —/)[0]);
 
-// samples under the picker: Bến Thành tiles from đợt 1 (assets/mau)
-const MAU = import.meta.glob("./assets/mau/*.svg", { query: "?url", import: "default", eager: true }) as Record<string, string>;
-function drawStrip() {
-  $("strip5").innerHTML = ["buildings", "height", "green", "roads", "wind"]
-    .map((id) => MAU[`./assets/mau/${id}__${state.style}__vi.svg`]).filter(Boolean).map((u) => `<img src="${u}" alt="">`).join("");
-}
-drawStrip();
-
-// ---------- map (OpenFreeMap bright) ----------
+// ---------- map (OpenFreeMap bright): picker, then the stage under the workbench ----------
+// Attribution is our own line (.legal, bottom right) so it reads in dark mode too.
 const map = new maplibregl.Map({
   container: "map",
   style: "https://tiles.openfreemap.org/styles/bright",
-  center: [106.698, 10.7725], zoom: 14.5,
-  maxBounds: [bx0 - 0.06, by0 - 0.05, Math.min(bx1 + 0.06, EAST_LIMIT_LON), by1 + 0.05], minZoom: 11, maxZoom: 18.5,
-  attributionControl: { compact: false },
+  center: HOME, zoom: 14.5,
+  // the whole country west of the hard limit: a click anywhere either opens a pack or explains how to build one
+  maxBounds: [101.5, 7.6, EAST_LIMIT_LON, 23.8], minZoom: 5, maxZoom: 18.5,
+  attributionControl: false, maxPitch: 60,
   canvasContextAttributes: { preserveDrawingBuffer: true },
 } as any);
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
@@ -86,22 +111,53 @@ const circle = (lon: number, lat: number, r: number, n = 128) => {
   });
   return { type: "Polygon", coordinates: [ring] };
 };
-const extent = { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [[bx0, by0], [bx1, by0], [bx1, by1], [bx0, by1], [bx0, by0]] } };
+/** Square frame on the map: half side r, sides north–south / east–west (the cut uses the local UTM grid: ≤ 0,3° apart here). */
+const square = (lon: number, lat: number, r: number) => {
+  const dx = r / (111320 * Math.cos((lat * Math.PI) / 180)), dy = r / 110574;
+  return { type: "Polygon", coordinates: [[[lon - dx, lat - dy], [lon + dx, lat - dy], [lon + dx, lat + dy], [lon - dx, lat + dy], [lon - dx, lat - dy]]] };
+};
+/** Frame size as the card shows it: radius (round) or side (square). */
+const sizeText = () => `${state.frame === "square" ? 2 * state.r : state.r} m`;
+const frameText = (r = state.r) => (state.frame === "square" ? `${2 * r} × ${2 * r} m` : `R ${r} m`);
+const extent = { type: "FeatureCollection", features: PACKS.map(({ bbox: [x0, y0, x1, y1] }) => ({ type: "Feature", properties: {},
+  geometry: { type: "LineString", coordinates: [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]] } })) };
 map.on("load", () => {
   map.addSource("extent", { type: "geojson", data: extent as any });
   map.addSource("site", { type: "geojson", data: empty });
   map.addLayer({ id: "extent", type: "line", source: "extent", paint: { "line-color": "#6f6b64", "line-width": 1, "line-dasharray": [3, 3] } });
-  map.addLayer({ id: "site-fill", type: "fill", source: "site", paint: { "fill-color": "#3c465a", "fill-opacity": 0.1 } });
-  map.addLayer({ id: "site-ring", type: "line", source: "site", paint: { "line-color": "#111111", "line-width": 1.5 } });
+  map.addLayer({ id: "site-fill", type: "fill", source: "site", paint: { "fill-color": "#ff7a50", "fill-opacity": 0.18 } });
+  map.addLayer({ id: "site-ring", type: "line", source: "site", paint: { "line-color": "#e4572e", "line-width": 2.5, "line-dasharray": [2, 1.5] } });
+  // stage under the workbench: OSM buildings of the same tiles, extruded (shown only once the map is tilted)
+  if (map.getSource("openmaptiles")) map.addLayer({
+    id: "b3d", type: "fill-extrusion", source: "openmaptiles", "source-layer": "building", minzoom: 14, layout: { visibility: "none" },
+    paint: { "fill-extrusion-color": "#d9d4cc", "fill-extrusion-height": ["coalesce", ["get", "render_height"], 6], "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0], "fill-extrusion-opacity": 0.95 },
+  }, "site-fill");
   drawRing();
+  stage(document.body.dataset.st !== "chon");
 });
+/** Map as picker (flat, interactive) or as the stage under the workbench (tilted, 3D, still — CSS blurs it). */
+function stage(on: boolean) {
+  if (map.getLayer("b3d")) map.setLayoutProperty("b3d", "visibility", on ? "visible" : "none");
+  const c = state.point ? [state.point.lon, state.point.lat] as [number, number] : map.getCenter();
+  if (on) map.jumpTo({ center: c, zoom: 16.1, pitch: 55, bearing: -20 });
+  else map.jumpTo({ center: c, zoom: 14.5, pitch: 0, bearing: 0 });
+}
+/** Switch the page state; the map follows (picker ↔ stage). */
+function setSt(st: "chon" | "cat" | "kq") {
+  const was = document.body.dataset.st;
+  document.body.dataset.st = st;
+  $("res").hidden = st === "chon";
+  if ((was === "chon") !== (st === "chon")) stage(st !== "chon");
+  $("back").hidden = !(st === "chon" && state.site);
+}
 const dotEl = document.createElement("div");
 dotEl.className = "ck-dot";
 const marker = new maplibregl.Marker({ element: dotEl, draggable: true });
-function drawRing(lon = state.point?.lon, lat = state.point?.lat) {
+let ndAt: [number, number] | null = null; // point outside every pack (card "No data for this area yet")
+function drawRing(lon = state.point?.lon ?? ndAt?.[0], lat = state.point?.lat ?? ndAt?.[1]) {
   const s = map.getSource("site") as maplibregl.GeoJSONSource | undefined;
   if (!s || lon == null || lat == null) return;
-  s.setData({ type: "Feature", properties: {}, geometry: circle(lon, lat, state.r) } as any);
+  s.setData({ type: "Feature", properties: {}, geometry: (state.frame === "square" ? square : circle)(lon, lat, state.r) } as any);
 }
 marker.on("drag", () => { const p = marker.getLngLat(); drawRing(p.lng, p.lat); });
 marker.on("dragend", () => { const p = marker.getLngLat(); pick(p.lng, p.lat); });
@@ -109,42 +165,101 @@ map.on("click", (e) => pick(e.lngLat.lng, e.lngLat.lat));
 
 function pick(lon: number, lat: number, name?: { vi: string; en: string }) {
   if (!inside(lon, lat)) {
-    setHint(`Điểm ${ll(lat, lon)} nằm ngoài gói ${man.version} (khung nét đứt) — chọn trong khung.`, true);
-    if (state.point) marker.setLngLat([state.point.lon, state.point.lat]), drawRing();
+    const p = packAt(lon, lat);
+    if (p) { void openPack(p).then(() => pick(lon, lat, name)); return; }
+    noData(lon, lat);
     return;
   }
+  $("nd").hidden = true; ndAt = null;
   state.point = { ...roundPoint(lat, lon), name };
   marker.setLngLat([state.point.lon, state.point.lat]).addTo(map);
   drawRing();
   $("tag").hidden = false;
-  $("tag-name").textContent = name ? `${name.vi}, TP.HCM` : "Điểm đã chọn";
+  paintTag();
   $("tag-ll").textContent = ll(state.point.lat, state.point.lon);
   $<HTMLButtonElement>("go").disabled = false;
   if (!name) document.querySelectorAll("#chips button").forEach((b) => b.classList.remove("on"));
   setHint();
 }
+function paintTag() {
+  if (!state.point) return;
+  const nm = state.point.name;
+  $("tag-name").textContent = nm ? `${nm[state.lang]}, ${city()}` : W("picked");
+}
+/** Open another pack on this machine (the point is inside it): cutter source, gazetteer, chips, footer line. */
+async function openPack(p: PackRef) {
+  setHint(() => F("pack_open", { v: `${p.id} ${p.version}` }));
+  src = await urlSource(p.url); man = src.manifest; PACK = p.url;
+  loadGaz();
+  paintSettings();
+}
+/** Point outside every pack: ring where the user clicked, Analyse locked, the card with the build command. */
+function noData(lon: number, lat: number) {
+  state.point = null; ndAt = [lon, lat];
+  marker.setLngLat([lon, lat]).addTo(map);
+  drawRing(lon, lat);
+  $("tag").hidden = true;
+  $<HTMLButtonElement>("go").disabled = true;
+  document.querySelectorAll("#chips button").forEach((b) => b.classList.remove("on"));
+  setHint(() => F("out_any", { p: ll(lat, lon) }), true);
+  paintNd();
+  $("nd").hidden = false;
+}
+const PY = /win/i.test(navigator.platform || navigator.userAgent) ? "py -3.12" : "python3.12";
+const BUILD_MIN = "10–15"; // measured: docs/build-your-area.md (one 0.1° cell, fresh machine)
+function paintNd() {
+  const [lon, lat] = ndAt ?? [0, 0];
+  const areas = PACKS.map((p) => (p.id === "vn-hcm" ? W("city") : p.name[state.lang].split(/:| \(| —/)[0]));
+  $("nd-p").textContent = F("nd_p", { a: areas.filter((v, i) => areas.indexOf(v) === i).join(", "), m: BUILD_MIN });
+  $("nd-cmd").textContent = `${PY} pipeline/run.py --tam ${lon.toFixed(3)},${lat.toFixed(3)}`;
+  $<HTMLAnchorElement>("nd-a").href = GUIDE_URL[state.lang];
+}
+$("nd-cp").addEventListener("click", () => navigator.clipboard?.writeText($("nd-cmd").textContent ?? "")
+  .then(() => say(W("nd_copied")), () => say(W("nd_copy_err"), true)));
+// the card sits under the pick card, whatever height that has
+new ResizeObserver(() => ($("nd").style.top = `${$("pick").offsetTop + $("pick").offsetHeight + 16}px`)).observe($("pick"));
 const rIn = $<HTMLInputElement>("r");
-rIn.addEventListener("input", () => ((state.r = Number(rIn.value)), ($("rv").textContent = `${rIn.value} m`), drawRing()));
+rIn.addEventListener("input", () => ((state.r = Number(rIn.value)), ($("rv").textContent = sizeText()), drawRing()));
+// frame toggle Tròn / Vuông: the slider keeps R (radius / half side), the card shows the radius or the side
+function setFrame(f: "circle" | "square") {
+  state.frame = f;
+  for (const k of ["circle", "square"] as const) {
+    const b = $(`fr-${k}`);
+    b.classList.toggle("on", k === f); b.setAttribute("aria-pressed", String(k === f));
+  }
+  const lab = $("r-lab");
+  lab.dataset.u = f === "square" ? "side" : "radius"; lab.textContent = W(lab.dataset.u);
+  $("rv").textContent = sizeText();
+  drawRing();
+}
+$("fr-circle").addEventListener("click", () => setFrame("circle"));
+$("fr-square").addEventListener("click", () => setFrame("square"));
+setFrame(state.frame);
 
-// district chips (outside the pack → locked, no fake run)
+// district chips (HCMC; outside every pack → locked, no fake run)
 for (const [name, lat, lon] of CHIPS) {
   const b = document.createElement("button");
-  const ok = inside(lon, lat);
-  b.textContent = ok ? name : `${name} · ngoài gói`;
+  const ok = !!packAt(lon, lat);
+  b.dataset.name = name;
   b.disabled = !ok;
-  if (!ok) b.title = `Gói ${man.version} chỉ có khu lõi; ${name} sẽ có khi dựng gói toàn TP`;
   b.addEventListener("click", () => {
     document.querySelectorAll("#chips button").forEach((x) => x.classList.toggle("on", x === b));
-    pick(lon, lat, { vi: name, en: name });
+    pick(lon, lat, { vi: name, en: CHIP_EN[name] ?? name });
     map.flyTo({ center: [lon, lat], zoom: 14.5, duration: 600 });
   });
   $("chips").append(b);
 }
-($("chips").firstElementChild as HTMLButtonElement).click();
+if (inside(CHIPS[0][2], CHIPS[0][1])) ($("chips").firstElementChild as HTMLButtonElement).click();
+else pick(...HOME);
 
 // ---------- name search (gazetteer) ----------
 let gaz: any[] = [];
-fetch(`${PACK}/gazetteer.json`).then((r) => r.json()).then((g) => (gaz = indexGazetteer(g)));
+function loadGaz() {
+  const at = PACK;
+  gaz = [];
+  fetch(`${at}/gazetteer.json`).then((r) => r.json()).then((g) => at === PACK && (gaz = indexGazetteer(g)));
+}
+loadGaz();
 const qIn = $<HTMLInputElement>("q"), hitsEl = $<HTMLUListElement>("hits");
 let hits: any[] = [], sel = 0;
 function showHits() {
@@ -152,7 +267,7 @@ function showHits() {
   hits.forEach((h, i) => {
     const li = document.createElement("li");
     li.setAttribute("aria-selected", String(i === sel));
-    li.innerHTML = `<span>${esc(h.name)}</span><small>${h.kind === "landmark" ? "địa danh" : `đường · cấp ${h.level}`}</small>`;
+    li.innerHTML = `<span>${esc(h.name)}</span><small>${h.kind === "landmark" ? W("hit_landmark") : F("hit_road", { l: h.level })}</small>`;
     li.addEventListener("mousedown", (e) => (e.preventDefault(), choose(h)));
     hitsEl.append(li);
   });
@@ -162,7 +277,7 @@ function choose(h: any) {
   qIn.value = h.name; hits = []; showHits();
   pick(h.lon, h.lat, hitName(h));
   // a road name lands on the road's centre line, not on a plot (otherwise a mass placed "in the middle" sits on the carriageway)
-  if (h.kind === "road" && state.point) setHint(`Chấm đỏ đang nằm trên tim đường ${h.name} — kéo chấm vào đúng lô đất của bạn (hoặc bấm vào lô) rồi mới Tạo tấm.`);
+  if (h.kind === "road" && state.point) setHint(() => F("on_road", { n: h.name }));
   map.flyTo({ center: [h.lon, h.lat], zoom: Math.max(map.getZoom(), 14.5), duration: 600 });
 }
 function search() {
@@ -182,7 +297,7 @@ qIn.addEventListener("blur", () => ((hits = []), showHits()));
 $("find").addEventListener("click", () => {
   search();
   if (hits.length) choose(hits[0]);
-  else setHint(qIn.value.trim() ? `Không tìm thấy "${qIn.value.trim()}" trong gói ${man.version}.` : undefined, !!qIn.value.trim());
+  else { const q = qIn.value.trim(); setHint(q ? () => F("not_found", { q, v: man.version }) : undefined, !!q); }
 });
 
 // ---------- tiles: render cache + thumbnails ----------
@@ -206,62 +321,106 @@ const DLAB: Record<string, string> = { "03-21": "21/3", "06-21": "21/6", "09-23"
 const title = (id: TileId) => (((TXT[state.lang] as any)[`${id}.title`] as string) ?? TILE_INFO[id].name[state.lang])
   .replace("{d}", DLAB[(pOf(id).date as string) ?? "12-21"] ?? "21/12").replace("{t}", `${String(pOf(id).hour ?? 15).padStart(2, "0")}:00`);
 
-// ---------- result view ----------
+// ---------- result view: sidebar (groups of sheets) + panel ----------
+type Row = (typeof GROUPS)[number][2][number];
+const ROW = new Map<string, { g: (typeof GROUPS)[number]; r: Row }>(GROUPS.flatMap((g) => g[2].map((r) => [r[0], { g, r }] as const)));
+for (const id of DATA) if (!ROW.has(id)) console.warn("[sidebar] tile not in ui/chu.ts GROUPS:", id);
+/** Reading order = sidebar order (numbering, ← →, lightbox strip). */
+const ORDER = [...GROUPS.flatMap((g) => g[2].map((r) => r[0] as TileId)).filter((id) => DATA.includes(id)), ...DATA.filter((id) => !ROW.has(id))];
+const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase();
+let openG = ROW.get(state.tile)?.g[1][0] ?? ""; // group open in the sidebar (VI name as key)
+let filt = "";
 function drawFacts() {
-  $("facts").innerHTML = siteFacts(state.site).map((f) => `<div><b>${esc(f.v)}</b><span>${esc(f.k)}</span></div>`).join("");
+  $("facts").innerHTML = siteFacts(state.site, state.lang).map((f) => `<div><b>${esc(f.v)}</b><span>${esc(f.k)}</span></div>`).join("");
 }
 function drawIndex() {
-  $("idx").innerHTML = DATA.map((id, i) =>
-    `<button class="ix ${id === state.tile ? "on" : ""}" data-t="${id}"><div class="th"><img src="${thumbs.get(id) ?? ""}" alt=""></div>` +
-    `<div class="c"><span class="mono">${n2(i)}</span><span>${esc(title(id))}</span></div></button>`).join("") +
-    `<div class="nodl"><b>Chưa có dữ liệu mở ở VN:</b> ${NOD.map((id) => `<span title="${esc(NODATA_HOW[id] ?? "")}">${esc(TILE_INFO[id].name.vi)}</span>`).join(" · ")} — vẫn có trong SVG cả bộ (.zip), mỗi tấm ghi lý do và cách thay.</div>`;
-  $("idx").querySelectorAll<HTMLButtonElement>(".ix").forEach((b) => b.addEventListener("click", () => {
+  const cur = mode !== "ht" ? "" : state.tile, q = fold(filt.trim());
+  let h = `<div class="lab sec">${W("sec_an")}</div>`;
+  for (const [ic, nm, rows] of GROUPS) {
+    const tiles = rows.filter((r) => DATA.includes(r[0] as TileId) && (!q || fold(`${r[1]} ${r[2]} ${nm[0]} ${nm[1]}`).includes(q)));
+    if (!tiles.length) continue;
+    const name = esc(nm[en() ? 1 : 0]);
+    if (rows.length === 1) {
+      const id = rows[0][0];
+      h += `<button class="ni ix ${id === cur ? "on" : ""}" data-t="${id}" data-tip="${name}"><span class="ic">${ic}</span><span class="tx">${name}</span></button>`;
+      continue;
+    }
+    const open = !!q || openG === nm[0], has = tiles.some((r) => r[0] === cur);
+    h += `<button class="ni grp${has && !open ? " on" : ""}${has ? " has" : ""}" data-g="${esc(nm[0])}" data-tip="${name}"><span class="ic">${ic}</span><span class="tx">${name}</span>` +
+      `<span class="bd">${tiles.length}</span><span class="chev">${open ? "▴" : "▾"}</span></button>` +
+      `<div class="sub"${open ? "" : " hidden"}>${tiles.map((r) => `<button class="ix ${r[0] === cur ? "on" : ""}" data-t="${r[0]}">${esc(r[en() ? 2 : 1])}</button>`).join("")}</div>`;
+  }
+  h += `<div class="lab sec">${W("sec_de")}</div><div id="mode">` +
+    `<button class="ni ${mode === "dg" ? "on" : ""}" data-m="dg" data-tip="${W("diagram")}"><span class="ic">⧉</span><span class="tx">${W("diagram")}</span>${mode === "dg" ? "" : `<span class="new">${W("new")}</span>`}</button>` +
+    `<button class="ni ${mode === "dx" ? "on" : ""}" data-m="dx" data-tip="${W("massing")}"><span class="ic">▲</span><span class="tx">${W("massing")}</span></button></div>`;
+  const nav = $("idx");
+  nav.innerHTML = h;
+  nav.querySelectorAll<HTMLButtonElement>("[data-t]").forEach((b) => b.addEventListener("click", () => {
+    if (mode !== "ht") setMode("ht");
     go(b.dataset.t as TileId);
-    $("sheet").scrollIntoView({ behavior: "smooth", block: "center" });
   }));
+  nav.querySelectorAll<HTMLButtonElement>("[data-g]").forEach((b) => b.addEventListener("click", () => {
+    const g = b.dataset.g!;
+    if ($("sb").classList.contains("mini")) { // collapsed: the group icon opens its first sheet
+      if (mode !== "ht") setMode("ht");
+      return go(GROUPS.find((x) => x[1][0] === g)![2][0][0] as TileId);
+    }
+    openG = openG === g ? "" : g;
+    drawIndex();
+  }));
+  nav.querySelector<HTMLButtonElement>('[data-m="dx"]')!.addEventListener("click", () => state.site && setMode(mode === "dx" ? "ht" : "dx"));
+  nav.querySelector<HTMLButtonElement>('[data-m="dg"]')!.addEventListener("click", () => state.site && setMode(mode === "dg" ? "ht" : "dg"));
 }
-function sourcesLine() {
-  const used = (state.site.sources ?? []).map((s: any) => s.attribution as string);
-  return `Nguồn: ${[...new Set(used)].map((x) => esc(x)).join(" · ")}. Mức tin: A có số trong nguồn · B ước từ dữ liệu mở (số tầng × 3,3 m, Google 2.5D) · C nhà nhỏ / không số. Nguồn từng lớp ghi ở chân tấm.`;
+const DLAB_EN: Record<string, string> = { "03-21": "21 Mar", "06-21": "21 Jun", "09-23": "23 Sep", "12-21": "21 Dec" };
+/** The tile's description (approved word table); the sun sheet names the date it is drawn for. */
+function descOf(id: TileId) {
+  const row = ROW.get(id);
+  let d = row ? row.r[en() ? 4 : 3] : question(id, state.lang);
+  if (id === "sun") { const k = (pOf(id).date as string) ?? "12-21"; d = d.replace("21/12", DLAB[k] ?? "21/12").replace("21 Dec", DLAB_EN[k] ?? "21 Dec"); }
+  return d;
 }
 function infoHTML(id: TileId) {
-  const i = DATA.indexOf(id), nums = tileNumbers(state.site, id, pOf(id), state.lang);
+  const i = ORDER.indexOf(id), row = ROW.get(id);
   const p = TILE_INFO[id].params ?? [];
   let opts = "";
   if (p.includes("threshold_m")) {
     const v = pOf(id).threshold_m ?? RISE_DEFAULT[id as "highrise" | "lowrise"];
-    opts += `<div class="opt"><span>Ngưỡng ${id === "highrise" ? "cao tầng" : "thấp tầng"}</span><input type="range" data-p="threshold_m" min="7" max="100" step="1" value="${v}"><span class="mono" data-out>${flLabel(id, v)}</span></div>`;
+    opts += `<div class="op"><span>${W(id === "highrise" ? "th_high" : "th_low")}</span><input type="range" data-p="threshold_m" min="7" max="100" step="1" value="${v}"><span class="mono" data-out>${flLabel(id, v)}</span></div>`;
   }
   if (p.includes("season")) {
     const cur = pOf(id).season ?? "year";
-    opts += `<div class="opt"><span>Mùa</span><span class="sg">${([["year", "Cả năm"], ["dry", "Mùa khô"], ["wet", "Mùa mưa"]] as const)
+    opts += `<div class="op"><span>${W("season")}</span><span class="seg3">${([["year", W("s_year")], ["dry", W("s_dry")], ["wet", W("s_wet")]] as const)
       .map(([k, l]) => `<button data-season="${k}" class="${k === cur ? "on" : ""}">${l}</button>`).join("")}</span></div>`;
   }
-  // layer switches (core Params; absent = the tile's default)
+  // layer switches (core Params; absent = the tile's default): on/off → switch, several values → segments, date → chips
   const SW: [keyof Params, string, [any, string][], any][] = [
-    ["labels", "Nhãn", [["value", "Ghi số"], ["numbered", "Đánh số"]], "value"],
-    ["units", "Đơn vị nhãn", [["m", "Mét"], ["floors", "Tầng"]], "m"],
-    ["hatch_c", "Gạch chéo mức C", [[true, "Bật"], [false, "Tắt"]], true],
-    ["base", "Đường · cây · nước làm nền", [[true, "Bật"], [false, "Tắt"]], false],
-    ["context", "Nhà mờ làm nền", [[true, "Bật"], [false, "Tắt"]], true],
-    ["date", "Ngày", [["03-21", "21/3"], ["06-21", "21/6"], ["09-23", "23/9"], ["12-21", "21/12"]], "12-21"],
+    ["hatch_c", W("t_hatch"), [[true, ""], [false, ""]], true],
+    ["base", W("t_base"), [[true, ""], [false, ""]], false],
+    ["context", W("t_context"), [[true, ""], [false, ""]], true],
+    ["labels", W("t_labels"), [["value", W("l_value")], ["numbered", W("l_num")]], "value"],
+    ["units", W("t_units"), [["m", W("u_m")], ["floors", W("u_fl")]], "m"],
   ];
+  const jv = (v: any) => JSON.stringify(v).replace(/"/g, "&quot;");
   for (const [k, label, choices, def] of SW) {
     if (!p.includes(k)) continue;
     const cur = (pOf(id) as any)[k] ?? def;
-    opts += `<div class="opt"><span>${label}</span><span class="sg">${choices
-      .map(([v, l]) => `<button data-sw="${k}" data-v="${JSON.stringify(v).replace(/"/g, "&quot;")}" class="${v === cur ? "on" : ""}">${l}</button>`).join("")}</span></div>`;
+    if (typeof def === "boolean") opts += `<button class="op" data-sw="${k}" data-v="${jv(!cur)}"><span>${esc(label)}</span><span class="sw${cur ? " on" : ""}"></span></button>`;
+    else opts += `<div class="op"><span>${esc(label)}</span><span class="seg3">${choices
+      .map(([v, l]) => `<button data-sw="${k}" data-v="${jv(v)}" class="${v === cur ? "on" : ""}">${l}</button>`).join("")}</span></div>`;
   }
-  return `<div class="no">TẤM ${n2(i)} / ${String(DATA.length).padStart(2, "0")} · ${GROUP[id]}</div>
-    <h2>${esc(title(id))}</h2><p class="q">${esc(QUESTION[id])}</p>
-    <div class="kv">${nums.map((x) => `<div><b>${esc(x.v)}${x.sub ? `<small>${esc(x.sub)}</small>` : ""}</b><span>${esc(x.k)}</span></div>`).join("")}</div>
-    ${opts ? `<div class="opts">${opts}</div>` : ""}
-    <div class="nav2"><button class="btn ink" data-a="svg">Tải tấm này · SVG</button><button class="btn line" data-a="png">PNG</button><button class="btn line" data-a="big">⤢ Xem lớn</button>
-      <div class="sp"></div><button class="btn line" data-a="prev" aria-label="Tấm trước">←</button><button class="btn line" data-a="next" aria-label="Tấm sau">→</button></div>
-    <div class="src">${sourcesLine()}</div>`;
+  let date = "";
+  if (p.includes("date")) {
+    const cur = (pOf(id).date as string) ?? "12-21";
+    date = `<div class="lab">${W("date")}</div><div style="margin-bottom:12px">${Object.entries(DLAB)
+      .map(([v, l]) => `<button class="chip${v === cur ? " on" : ""}" data-sw="date" data-v="${jv(v)}">${l}</button>`).join("")}</div>`;
+  }
+  return `<div class="lab">${esc(row ? row.g[1][en() ? 1 : 0] : "")} · ${i + 1}/${DATA.length}</div>
+    <h2>${esc(descOf(id))}</h2>${date}
+    ${opts ? `<div class="lab">${W("on_sheet")}</div>${opts}` : ""}
+    <div class="act"><button data-a="layer"${dv?.has(id) ? ` class="in" title="${dw("in_dg", en())}"` : ""}>${dv?.has(id) ? "✓ " : ""}${W("add_layer")}</button><button class="p" data-a="mass">${W("test_mass")}</button></div>`;
 }
 // floors on the core convention (FLOOR_M 3.3): ≥ th → smallest n with n × 3.3 ≥ th · < th → largest n with n × 3.3 < th
-const flLabel = (id: TileId, v: number) => (id === "highrise" ? `${v} m · ≥ ${Math.ceil(v / 3.3 - 1e-9)} tầng` : `${v} m · ≤ ${Math.ceil(v / 3.3 - 1e-9) - 1} tầng`);
+const flLabel = (id: TileId, v: number) => (id === "highrise" ? F("fl_hi", { v, n: Math.ceil(v / 3.3 - 1e-9) }) : F("fl_lo", { v, n: Math.ceil(v / 3.3 - 1e-9) - 1 }));
 function wireInfo(root: HTMLElement) {
   const id = state.tile;
   root.querySelectorAll<HTMLButtonElement>("[data-a]").forEach((b) => b.addEventListener("click", () => {
@@ -270,6 +429,8 @@ function wireInfo(root: HTMLElement) {
     if (a === "png") savePng(id);
     if (a === "big") openLb();
     if (a === "prev" || a === "next") step(a === "next" ? 1 : -1);
+    if (a === "mass") setMode("dx");
+    if (a === "layer") addLayer(id);
   }));
   const rng = root.querySelector<HTMLInputElement>("input[data-p]");
   if (rng) {
@@ -302,21 +463,24 @@ function drawHero() {
 }
 function go(id: TileId) {
   state.tile = id;
+  const g = ROW.get(id)?.g;
+  if (g && g[2].length > 1) openG = g[1][0];
   drawHero();
-  document.querySelectorAll<HTMLElement>("#idx .ix").forEach((x) => x.classList.toggle("on", x.dataset.t === id));
+  drawIndex();
   if (!$("lbx").hidden) drawLb();
 }
-const step = (d: number) => go(DATA[(DATA.indexOf(state.tile) + d + DATA.length) % DATA.length]);
+const step = (d: number) => go(ORDER[(ORDER.indexOf(state.tile) + d + ORDER.length) % ORDER.length]);
+document.querySelectorAll<HTMLButtonElement>(".zone [data-go]").forEach((b) => b.addEventListener("click", () => state.site && step(Number(b.dataset.go))));
 $("sheet").addEventListener("click", () => state.site && !$("sheet").classList.contains("ske") && openLb());
 
 // ---------- lightbox ----------
 function drawLb() {
   $("lb-tile").innerHTML = svgOf(state.tile);
   const side = $("lb-side");
-  side.innerHTML = `<div class="info">${infoHTML(state.tile)}</div>`;
+  side.innerHTML = `<div class="lbi">${infoHTML(state.tile)}</div>`;
   wireInfo(side);
   side.querySelector('[data-a="big"]')?.remove();
-  $("lb-fs").innerHTML = DATA.map((id) => `<img data-t="${id}" class="${id === state.tile ? "on" : ""}" src="${thumbs.get(id)}" alt="${esc(title(id))}">`).join("");
+  $("lb-fs").innerHTML = ORDER.map((id) => `<img data-t="${id}" class="${id === state.tile ? "on" : ""}" src="${thumbs.get(id)}" alt="${esc(title(id))}">`).join("");
   $("lb-fs").querySelectorAll<HTMLImageElement>("img").forEach((im) => im.addEventListener("click", () => go(im.dataset.t as TileId)));
 }
 function openLb() { $("lbx").classList.remove("one"); $("lbx").hidden = false; document.body.style.overflow = "hidden"; drawLb(); }
@@ -333,57 +497,102 @@ document.addEventListener("keydown", (e) => {
   if (!$("lbx").hidden && e.key === "Escape") return closeLb();
   if (typing || !state.site || document.body.dataset.st !== "kq") return;
   if (mode === "dx") return pv?.onKey(e);
+  if (mode === "dg") return;
   if (e.key === "ArrowRight") step(1);
   if (e.key === "ArrowLeft") step(-1);
 });
 
-// ---------- style / language (header + sticky bar stay in sync) ----------
-document.querySelectorAll<HTMLElement>(".sg[data-k]").forEach((g) => g.querySelectorAll<HTMLButtonElement>("button").forEach((b) =>
-  b.addEventListener("click", () => {
-    const k = g.dataset.k as "style" | "lang", v = b.dataset.v!;
-    if ((state as any)[k] === v) return;
-    (state as any)[k] = v;
-    document.querySelectorAll(`.sg[data-k="${k}"] button`).forEach((x) => x.classList.toggle("on", (x as HTMLElement).dataset.v === v));
-    document.documentElement.classList.toggle("dark", state.style === "dark");
-    if (k === "style") drawStrip();
-    if (state.site) (DATA.forEach(thumb), drawHero(), drawIndex(), !$("lbx").hidden && drawLb());
-    if (pv) k === "style" ? pv.setStyle() : pv.setLang();
-  })));
+// ---------- dark mode / language: one setting for the app and the sheets; remembered ----------
+function paintSettings() {
+  document.documentElement.classList.toggle("dark", state.style === "dark");
+  document.documentElement.lang = state.lang;
+  $("sw-dark").classList.toggle("sw-on", state.style === "dark");
+  document.querySelectorAll<HTMLButtonElement>('[data-k="lang"] button').forEach((x) => x.classList.toggle("on", x.dataset.v === state.lang));
+  document.querySelectorAll<HTMLElement>("[data-u]").forEach((el) => { const w = UI[el.dataset.u!]; if (w) el.textContent = w[en() ? 1 : 0]; });
+  document.querySelectorAll<HTMLElement>("[data-u-ph]").forEach((el) => ((el as HTMLInputElement).placeholder = W(el.dataset.uPh!)));
+  document.querySelectorAll<HTMLElement>("[data-u-title]").forEach((el) => (el.title = W(el.dataset.uTitle!)));
+  document.querySelectorAll<HTMLElement>("[data-u-aria]").forEach((el) => el.setAttribute("aria-label", W(el.dataset.uAria!)));
+  if (!$("xuat").hidden) drawX();
+  $("pack").textContent = `${W("pack")} ${man.id} ${man.version}`;
+  $("chips").hidden = man.id !== "vn-hcm";
+  if (!$("nd").hidden) paintNd();
+  document.querySelectorAll<HTMLButtonElement>("#chips button").forEach((b) => {
+    const nm = en() ? CHIP_EN[b.dataset.name!] ?? b.dataset.name! : b.dataset.name!;
+    b.textContent = b.disabled ? `${nm} · ${W("out_pack")}` : nm;
+    b.title = b.disabled ? F("chip_out", { v: man.version, n: nm }) : "";
+  });
+  hint.textContent = hintMsg ? hintMsg() : W("hint0");
+  paintTag();
+  if (!$("prog").hidden) $("prog").querySelectorAll<HTMLElement>(".stp .sl").forEach((el, k) => (el.textContent = W(`st_${k}`)));
+  $("sb-cl").setAttribute("aria-label", W($("sb").classList.contains("mini") ? "expand" : "collapse"));
+  $("dl").dataset.tip = W("export_set"); $("sw-dark").dataset.tip = W("dark");
+}
+function setting(k: "style" | "lang", v: string, remember = true) {
+  if ((state as any)[k] === v) return;
+  (state as any)[k] = v;
+  if (remember) store.set(k === "style" ? "theme" : "lang", v);
+  paintSettings();
+  if (k === "lang") say(""); // a status line is a finished sentence in the old language: drop it rather than leave it untranslated
+  if (k === "lang" && state.point) $("s-name").textContent = siteName(state.point.name);
+  if (k === "lang" && state.site) drawFacts();
+  if (state.site) (DATA.forEach(thumb), drawHero(), drawIndex(), ($<HTMLImageElement>("mini").src = thumbs.get("buildings") ?? ""), !$("lbx").hidden && drawLb());
+  if (pv) k === "style" ? pv.setStyle() : pv.setLang();
+  if (dv) k === "style" ? dv.setStyle() : dv.setLang();
+}
+$("sw-dark").addEventListener("click", () => setting("style", state.style === "dark" ? "paper" : "dark"));
+document.querySelectorAll<HTMLButtonElement>('[data-k="lang"] button').forEach((b) => b.addEventListener("click", () => setting("lang", b.dataset.v!)));
+// the machine's setting changes while the app is open (e.g. OS night mode at dusk): follow it unless the user chose
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => {
+  if (!store.get("theme") && !params.get("theme")) setting("style", e.matches ? "dark" : "paper", false);
+});
+paintSettings();
+// sidebar: collapse to icons, search sheets (Ctrl K)
+$("sb-cl").addEventListener("click", () => {
+  const mini = !$("sb").classList.contains("mini");
+  $("sb").classList.toggle("mini", mini); document.body.classList.toggle("sb-mini", mini);
+  store.set("sidebar", mini ? "mini" : "full");
+  paintSettings();
+});
+if (store.get("sidebar") === "mini") $("sb").classList.add("mini"), document.body.classList.add("sb-mini");
+const ts = $<HTMLInputElement>("ts");
+ts.addEventListener("input", () => ((filt = ts.value), drawIndex()));
+ts.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") (ts.value = ""), (filt = ""), drawIndex(), ts.blur();
+  if (e.key === "Enter") { const b = $("idx").querySelector<HTMLButtonElement>(".ix"); if (b) b.click(), ts.blur(); }
+});
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k" && document.body.dataset.st === "kq") {
+    e.preventDefault();
+    if ($("sb").classList.contains("mini")) $("sb-cl").click();
+    ts.focus(); ts.select();
+  }
+});
 
-// ---------- cut: 5 stages ----------
+// ---------- cut: 5 stages, shown in the panel while the workbench fills ----------
 let geos: Geos | null = null;
-const STAGES = ["Nạp bộ tính", "Tải + cắt khu đất", "Tính số tổng quan", "Vẽ tấm", "Thu nhỏ chỉ mục"];
 function prog(i: number, extra = "", t0 = 0) {
-  $("prog").innerHTML = STAGES.map((s, k) =>
-    `<div class="stp ${k < i ? "ok" : k === i ? "now" : ""}"><i>${k < i ? "✓" : k + 1}</i>${s}${k === i && extra ? ` ${extra}` : ""}</div>`).join("") +
+  $("prog").innerHTML = [0, 1, 2, 3, 4].map((k) =>
+    `<div class="stp ${k < i ? "ok" : k === i ? "now" : ""}"><i>${k < i ? "✓" : k + 1}</i><span class="sl">${W(`st_${k}`)}</span>${k === i && extra ? ` ${extra}` : ""}</div>`).join("") +
     (t0 ? `<span class="t">${((performance.now() - t0) / 1000).toFixed(1).replace(".", ",")} s</span>` : "");
 }
-function snapMini(lon: number, lat: number) {
-  try {
-    const c = map.getCanvas(), p = map.project([lon, lat]), dpr = window.devicePixelRatio || 1;
-    const edge = map.project([lon + (state.r * 1.35) / (111320 * Math.cos((lat * Math.PI) / 180)), lat]);
-    const h = Math.max(30, (edge.x - p.x)) * dpr;
-    const cv = document.createElement("canvas");
-    cv.width = cv.height = 96;
-    cv.getContext("2d")!.drawImage(c, p.x * dpr - h, p.y * dpr - h, 2 * h, 2 * h, 0, 0, 96, 96);
-    $<HTMLImageElement>("mini").src = cv.toDataURL("image/png");
-  } catch (e) { console.warn("[mini]", e); }
-}
+const siteName = (name?: { vi: string; en: string }) =>
+  `${name ? name[state.lang] : W("picked")}, ${city()}`;
 $("go").addEventListener("click", async () => {
   if (!state.point) return;
   const goBtn = $<HTMLButtonElement>("go");
   goBtn.disabled = true;
   const t0 = performance.now();
   const { lat, lon, name } = state.point, r = state.r;
-  document.body.dataset.st = "cat";
-  $("ctl").hidden = true; $("prog").hidden = false;
-  setHint(`Đang cắt trong vòng R ${r} m quanh ${ll(lat, lon)} · tấm nào xong hiện tấm đó.`);
-  // result frame appears at once: empty sheet where the hero goes
-  $("res").hidden = false; $("strip5").hidden = true;
+  setHint(() => F("cutting", { r, p: ll(lat, lon) }));
+  // workbench appears at once: empty sheet in the middle, progress in the panel
+  const wasDx = mode === "dx", wasDg = mode === "dg";
+  setMode("ht");
+  setSt("cat");
   $("sheet").className = "sheet ske"; $("sheet").innerHTML = "";
-  $("info").innerHTML = `<div class="no">ĐANG CẮT</div><h2>${esc(name?.vi ?? "Điểm đã chọn")}</h2><p class="q">R ${r} m · ${ll(lat, lon)}</p>`;
+  $("info").innerHTML = `<div class="lab">${frameText(r)} · ${ll(lat, lon)}</div><h2>${esc(siteName(name))}</h2>`;
+  $("prog").hidden = false;
   $("facts").innerHTML = ""; $("idx").innerHTML = "";
-  map.jumpTo({ center: [lon, lat] });
+  $("s-name").textContent = siteName(name); $("s-ll").textContent = frameText(r); $<HTMLImageElement>("mini").removeAttribute("src");
   try {
     prog(0, "", t0); await frame();
     let tg = 0;
@@ -393,43 +602,47 @@ $("go").addEventListener("click", async () => {
       tg = Math.round(performance.now() - t);
     }
     prog(1, "", t0); await frame();
-    const id = siteIdOf(lat, lon, r);
-    const { site, stats } = await cutSite(src, geos, { id, lat, lon, r, name: name ?? pointName(lat, lon) });
+    const id = siteIdOf(lat, lon, r, state.frame);
+    const { site, stats } = await cutSite(src, geos, { id, lat, lon, r, name: name ?? pointName(lat, lon), frame: state.frame });
     state.site = site; state.params = {}; cache.clear();
-    pv = null; $("pro").innerHTML = "";
+    pv?.dispose(); pv = null; $("pro").innerHTML = "";
+    dv?.dispose(); dv = null; xExtra.delete("diagram");
     prog(2, "", t0); await frame();
     drawFacts();
-    $("s-name").textContent = name ? `${name.vi}, TP.HCM` : "Điểm đã chọn, TP.HCM";
-    $("s-ll").textContent = `${lat.toFixed(4)} N · ${lon.toFixed(4)} E · R ${r} m`;
-    snapMini(lon, lat);
+    $("s-ll").title = `${lat.toFixed(4)} N · ${lon.toFixed(4)} E`;
     const tt = performance.now();
     for (let k = 0; k < DATA.length; k++) {
       prog(3, `${k + 1}/${DATA.length}`, t0); await frame();
       svgOf(DATA[k], k === 0); // first tile also validates the cut Site context against the schema
-      if (DATA[k] === state.tile) drawHero();
+      if (DATA[k] === state.tile) $("sheet").className = "sheet", $("sheet").innerHTML = svgOf(state.tile);
     }
     const tileMs = Math.round(performance.now() - tt);
     prog(4, "", t0); await frame();
     DATA.forEach(thumb);
+    $<HTMLImageElement>("mini").src = thumbs.get("buildings") ?? "";
+    $("prog").hidden = true;
     drawHero(); drawIndex();
     const bytes = Object.values(stats.bytes).reduce((a, b) => a + b, 0);
-    $("foot").textContent = `Khu đất ${id} · gói ${man.id} ${man.version} · tải ${(bytes / 1048576).toFixed(1).replace(".", ",")} MB · cắt ${stats.ms} ms · ${DATA.length} tấm ${tileMs} ms${tg ? ` · nạp GEOS ${tg} ms` : ""}.`;
+    const mb = (bytes / 1048576).toFixed(1);
+    $("foot").textContent = `${F("foot", { id, pk: `${man.id} ${man.version}`, mb: en() ? mb : mb.replace(".", ","), ms: stats.ms, n: DATA.length, tms: tileMs })}${tg ? F("foot_geos", { t: tg }) : ""}.`;
     console.info("[cut]", id, JSON.stringify(stats), `tiles ${tileMs} ms`);
-    document.body.dataset.st = "kq";
+    setSt("kq");
     setHint();
-    if (mode === "dx") setMode("dx");
-    $("res").scrollIntoView({ behavior: "smooth", block: "start" });
+    if (wasDx) setMode("dx");
+    if (wasDg) setMode("dg");
   } catch (e: any) {
     console.error(e);
-    document.body.dataset.st = state.site ? "kq" : "chon";
-    setHint(`Lỗi khi cắt: ${e.message ?? e}`, true);
-    if (!state.site) $("res").hidden = true, $("strip5").hidden = false;
+    setSt(state.site ? "kq" : "chon");
+    setHint(() => F("err_cut", { e: e.message ?? e }), true);
+    if (state.site) say(F("err_cut", { e: e.message ?? e }), true), drawHero(), drawIndex();
   } finally {
-    $("ctl").hidden = false; $("prog").hidden = true;
+    $("prog").hidden = true;
     goBtn.disabled = false;
   }
 });
-$("edit").addEventListener("click", () => $("pick").scrollIntoView({ behavior: "smooth", block: "start" }));
+// Đổi: back to the map to pick another site; the sheets stay until a new cut replaces them
+$("edit").addEventListener("click", () => setSt("chon"));
+$("back").addEventListener("click", () => state.site && setSt("kq"));
 
 // ---------- downloads ----------
 const save = (data: BlobPart, type: string, file: string) => {
@@ -441,8 +654,9 @@ const save = (data: BlobPart, type: string, file: string) => {
 };
 const fname = (id: TileId) => `${state.site.id}__${id}__${state.style}__${state.lang}`;
 const saveSvg = (id: TileId) => save(svgOf(id), "image/svg+xml", `${fname(id)}.svg`);
-async function savePng(id: TileId) {
-  const u = URL.createObjectURL(new Blob([svgOf(id)], { type: "image/svg+xml" }));
+/** PNG of a sheet at 2× (2000 × 2500), from the same SVG the app shows. */
+async function pngOf(svg: string): Promise<Uint8Array> {
+  const u = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
   try {
     const im = new Image();
     im.src = u;
@@ -451,15 +665,20 @@ async function savePng(id: TileId) {
     cv.width = 2000; cv.height = 2500;
     cv.getContext("2d")!.drawImage(im, 0, 0, cv.width, cv.height);
     const blob: Blob = await new Promise((r) => cv.toBlob((b) => r(b!), "image/png"));
-    save(blob, "image/png", `${fname(id)}.png`);
-  } catch (e: any) {
-    say(`Lỗi PNG: ${e.message ?? e}`, true);
+    return new Uint8Array(await blob.arrayBuffer());
   } finally { URL.revokeObjectURL(u); }
+}
+async function savePng(id: TileId) {
+  try {
+    save(await pngOf(svgOf(id)), "image/png", `${fname(id)}.png`);
+  } catch (e: any) {
+    say(F("err_png", { e: e.message ?? e }), true);
+  }
 }
 let rhino: any = null;
 async function make3dm(proposal?: any): Promise<Uint8Array> {
   if (!rhino) {
-    say("Nạp rhino3dm (WebAssembly)…");
+    say(W("load_3dm"));
     const [{ default: init }, { default: wasm }] = await Promise.all([
       import("rhino3dm/rhino3dm.module.js" as any),
       import("rhino3dm/rhino3dm.wasm?url" as any),
@@ -471,74 +690,167 @@ async function make3dm(proposal?: any): Promise<Uint8Array> {
   say(`.3dm ${(bytes.length / 1048576).toFixed(2)} MB · ${Math.round(performance.now() - t)} ms`);
   return bytes;
 }
-const menu = $("menu");
-$("dl").addEventListener("click", (e) => (e.stopPropagation(), (menu.hidden = !menu.hidden)));
-document.addEventListener("click", () => (menu.hidden = true));
-menu.querySelectorAll<HTMLButtonElement>("button").forEach((b) => b.addEventListener("click", async () => {
-  if (!state.site) return;
-  const k = b.dataset.dl;
+// ---------- Export set dialog (word table: Xuất bộ tấm): which sheets, SVG | PNG, model / data → one download ----------
+const xd = $("xuat");
+const xSel = new Set<TileId>(ALL);
+let xFmt: "svg" | "png" = "svg";
+const xExtra = new Set<string>();
+const withProposal = () => mode === "dx" && pv?.step === "chot" && (pv?.p.masses.length ?? 0) > 0;
+function xFiles(): string[] {
+  const n = xSel.size, f = xFmt.toUpperCase(), out: string[] = [];
+  if (n) out.push(F("x_n", { n, f, s: W(state.style === "dark" ? "x_dark" : "x_paper"), l: state.lang.toUpperCase() }));
+  if (n && withProposal()) out.push(F("x_pro", { n: PRO_TILES.length + 1 }));
+  if (xExtra.has("diagram") && dv) out.push(df("x_dg", en(), { n: dv.keys.length, f: xFmt.toUpperCase() }));
+  if (xExtra.has("3dm")) out.push(`${state.site?.id ?? "site"}.3dm`);
+  if (xExtra.has("json")) out.push(`${state.site?.id ?? "site"}.site-context.json`);
+  return out;
+}
+/** Number of files the download holds: one file goes out as itself, more go in one .zip. */
+const xCount = () => xSel.size * (withProposal() ? 2 : 1) + xExtra.size;
+function drawX() {
+  const ck = (id: TileId, label: string) => `<label class="ck"><input type="checkbox" data-xt="${id}"${xSel.has(id) ? " checked" : ""} /><span>${esc(label)}</span></label>`;
+  $("x-tiles").innerHTML = GROUPS.map(([, nm, rows]) => `<div class="g"><b>${esc(nm[en() ? 1 : 0])}</b>${rows.filter((r) => ALL.includes(r[0] as TileId))
+    .map((r) => ck(r[0] as TileId, r[en() ? 2 : 1])).join("")}</div>`).join("") +
+    `<div class="g"><b>${W("x_nodata")}</b>${NOD.map((id) => ck(id, TILE_INFO[id].name[state.lang])).join("")}</div>`;
+  $("x-tiles").querySelectorAll<HTMLInputElement>("[data-xt]").forEach((i) => i.addEventListener("change", () => {
+    const id = i.dataset.xt as TileId;
+    i.checked ? xSel.add(id) : xSel.delete(id);
+    drawXSum();
+  }));
+  xd.querySelectorAll<HTMLButtonElement>("[data-fmt]").forEach((b) => b.classList.toggle("on", b.dataset.fmt === xFmt));
+  xd.querySelectorAll<HTMLInputElement>("[data-xe]").forEach((i) => (i.checked = xExtra.has(i.dataset.xe!)));
+  drawXSum();
+}
+function drawXSum() {
+  const files = xFiles(), n = xCount();
+  $("x-sum").innerHTML = files.length ? files.map((x) => `<li>${esc(x)}</li>`).join("") : `<li>${W("x_empty")}</li>`;
+  $("x-note").textContent = F("x_note") + (mode === "dx" && !withProposal() && xSel.size ? ` ${F("zip_ht").replace(/^ · /, "")}` : "");
+  const go = $<HTMLButtonElement>("x-go");
+  go.disabled = n === 0;
+  go.textContent = n > 1 ? F("x_go_zip") : n === 1 ? F("x_go_one", { f: xSel.size ? xFmt.toUpperCase() : xExtra.has("3dm") ? ".3dm" : ".json" }) : W("x_empty");
+}
+function openX(on: boolean) {
+  xd.hidden = !on;
+  if (on) drawX();
+}
+$("dl").addEventListener("click", () => state.site && openX(true));
+$("x-close").addEventListener("click", () => openX(false));
+xd.addEventListener("click", (e) => e.target === xd && openX(false));
+document.addEventListener("keydown", (e) => e.key === "Escape" && !xd.hidden && openX(false));
+xd.querySelectorAll<HTMLButtonElement>("[data-x]").forEach((b) => b.addEventListener("click", () => {
+  xSel.clear();
+  if (b.dataset.x === "all") ALL.forEach((id) => xSel.add(id));
+  if (b.dataset.x === "cur") xSel.add(state.tile);
+  drawX();
+}));
+xd.querySelectorAll<HTMLButtonElement>("[data-fmt]").forEach((b) => b.addEventListener("click", () => ((xFmt = b.dataset.fmt as "svg" | "png"), drawX())));
+xd.querySelectorAll<HTMLInputElement>("[data-xe]").forEach((i) => i.addEventListener("change", () => ((i.checked ? xExtra.add(i.dataset.xe!) : xExtra.delete(i.dataset.xe!)), drawXSum())));
+$("x-go").addEventListener("click", async () => {
+  if (!state.site || !xCount()) return;
+  const go = $<HTMLButtonElement>("x-go");
+  go.disabled = true;
+  const t = performance.now();
   try {
-    if (k === "3dm") save(await make3dm(mode === "dx" && pv?.p.masses.length ? pv.doc() : undefined), "application/octet-stream", `${state.site.id}${mode === "dx" && pv?.p.masses.length ? `__${pv.p.id}` : ""}.3dm`);
-    if (k === "png") await savePng(state.tile);
-    if (k === "json") save(pyDumps(state.site), "application/json", `${state.site.id}.site-context.json`);
-    if (k === "zip") {
-      const t = performance.now();
-      const files = ALL.map((id) => ({ name: `${fname(id)}.svg`, data: svgOf(id) }));
-      // Đề xuất mode with locked masses: the 5 tiles that react to the Proposal go in a folder of their own
-      const withP = mode === "dx" && pv?.step === "chot" && pv.p.masses.length > 0;
-      if (withP) for (const id of [...PRO_TILES, "shadow"] as TileId[])
-        files.push({ name: `${pv!.p.id}/${state.site.id}__${pv!.p.id}__${id}__${state.style}__${state.lang}.svg`, data: pv!.svgOf(id) });
-      const zip = zipStore(files);
-      say(`${files.length} tấm SVG${withP ? ` (gồm ${PRO_TILES.length + 1} tấm Đề xuất)` : mode === "dx" ? " · chỉ Hiện trạng — Chốt khối để kèm tấm Đề xuất" : ""} · ${(zip.length / 1048576).toFixed(1)} MB · ${Math.round(performance.now() - t)} ms`, false, withP || mode !== "dx" ? 3500 : 6000);
-      save(zip, "application/zip", `${state.site.id}${withP ? `__${pv!.p.id}` : ""}__${state.style}__${state.lang}.zip`);
+    const files: { name: string; data: string | Uint8Array }[] = [];
+    const ids = ORDER.concat(NOD).filter((id) => xSel.has(id));
+    for (const id of ids) files.push({ name: `${fname(id)}.${xFmt}`, data: xFmt === "svg" ? svgOf(id) : await pngOf(svgOf(id)) });
+    // Khối đề xuất with locked masses: the sheets that react to the Proposal go in a folder of their own
+    if (ids.length && withProposal()) for (const id of [...PRO_TILES, "shadow"] as TileId[]) {
+      const svg = pv!.svgOf(id);
+      files.push({ name: `${pv!.p.id}/${state.site.id}__${pv!.p.id}__${id}__${state.style}__${state.lang}.${xFmt}`, data: xFmt === "svg" ? svg : await pngOf(svg) });
     }
+    if (xExtra.has("diagram") && dv?.s3) files.push({ name: dv.fname(xFmt), data: xFmt === "svg" ? dv.svg() : await dv.png() });
+    const P = mode === "dx" && pv?.p.masses.length ? pv.doc() : undefined;
+    if (xExtra.has("3dm")) files.push({ name: `${state.site.id}${P ? `__${pv!.p.id}` : ""}.3dm`, data: await make3dm(P) });
+    if (xExtra.has("json")) files.push({ name: `${state.site.id}.site-context.json`, data: pyDumps(state.site) });
+    const type = (n: string) => (n.endsWith(".svg") ? "image/svg+xml" : n.endsWith(".png") ? "image/png" : n.endsWith(".json") ? "application/json" : "application/octet-stream");
+    let out: string, bytes: number;
+    if (files.length === 1) {
+      out = files[0].name.split("/").pop()!;
+      bytes = typeof files[0].data === "string" ? new TextEncoder().encode(files[0].data).length : files[0].data.length;
+      save(files[0].data as BlobPart, type(out), out);
+    } else {
+      const zip = zipStore(files);
+      out = `${state.site.id}${withProposal() ? `__${pv!.p.id}` : ""}__${state.style}__${state.lang}.zip`;
+      bytes = zip.length;
+      save(zip, "application/zip", out);
+    }
+    say(F("x_done", { f: out, n: files.length, mb: (bytes / 1048576).toFixed(1), ms: Math.round(performance.now() - t) }), false, 4500);
+    openX(false);
   } catch (e: any) {
     console.error(e);
-    say(`Lỗi tải ${k}: ${e.message ?? e}`, true);
-  }
-}));
+    say(F("err_dl", { k: xFmt, e: e.message ?? e }), true);
+  } finally { go.disabled = false; }
+});
 
-// ---------- Proposal mode (B6): Hiện trạng / Đề xuất ----------
-let mode: "ht" | "dx" = "ht";
+// ---------- Proposal mode (B6; sidebar "Khối đề xuất"): Hiện trạng / Đề xuất ----------
+let mode: "ht" | "dx" | "dg" = "ht";
 let pv: ProposalView | null = null;
-function setMode(m: "ht" | "dx") {
+let dv: DiagramView | null = null;
+function setMode(m: "ht" | "dx" | "dg") {
   mode = m;
   document.body.dataset.mode = m;
-  document.querySelectorAll<HTMLButtonElement>("#mode button").forEach((b) => b.classList.toggle("on", b.dataset.m === m));
   $("pro").hidden = m !== "dx";
+  $("dg").hidden = m !== "dg";
+  if (m === "dg" && state.site) openDiagram().then((v) => v.proposalChanged());
+  if (state.site) drawIndex();
   if (m === "dx" && state.site && !pv) {
     pv = new ProposalView($("pro"), {
       site: state.site, style: () => state.style, lang: () => state.lang, save, say, big: openLbWith, make3dm,
-      link: (p) => encodeLink({ lat: state.point!.lat, lon: state.point!.lon, r: state.r, name: state.point!.name?.vi, p }),
+      link: async (p) => withFrame(await encodeLink({ lat: state.point!.lat, lon: state.point!.lon, r: state.r, name: state.point!.name?.vi, p })),
     });
     if (pendingP) { pv.load(pendingP); pendingP = null; }
   }
 }
-document.querySelectorAll<HTMLButtonElement>("#mode button").forEach((b) => b.addEventListener("click", () => {
-  if (!state.site) return;
-  setMode(b.dataset.m as "ht" | "dx");
-  $("res").scrollIntoView({ behavior: "smooth", block: "start" });
-}));
+// ---------- Exploded diagram (B10 session 6; sidebar "Diagram tách lớp"; "Thêm lớp" on a sheet) ----------
+const lockedP = () => (pv && pv.step === "chot" && pv.p.masses.length ? pv.doc() : null);
+async function openDiagram(): Promise<DiagramView> {
+  if (dv) return dv;
+  const { DiagramView } = await import("./diagram/view.ts");
+  dv ??= new DiagramView($("dg"), {
+    site: state.site, style: () => state.style, lang: () => state.lang, params: (id) => pOf(id), proposal: lockedP,
+    siteName: () => siteName(state.point?.name), save, say,
+    inSet: () => xExtra.has("diagram"),
+    toggleSet: () => { const on = !xExtra.has("diagram"); on ? xExtra.add("diagram") : xExtra.delete("diagram"); say(on ? df("set_on", en(), { f: xFmt.toUpperCase() }) : df("set_off", en())); },
+  });
+  return dv;
+}
+/** "Thêm lớp" on a sheet: the sheet joins the diagram (on top); a second click opens the diagram. */
+async function addLayer(id: TileId) {
+  if (dv?.has(id)) return setMode("dg");
+  const v = await openDiagram();
+  const n = v.add(id);
+  say(df("added", en(), { n: TILE_INFO[id].name[state.lang], k: n }));
+  drawHero();
+}
+/** The link carries the frame next to the Proposal token (?p=…&frame=square; no frame = round). */
+function withFrame(url: string): string {
+  const u = new URL(url);
+  if (state.frame === "square") u.searchParams.set("frame", "square"); else u.searchParams.delete("frame");
+  if (PACK !== __DEFAULT_PACK__) u.searchParams.set("pack", PACK); else u.searchParams.delete("pack");
+  return u.toString();
+}
 // a shared link (?p=…) opens the same site + Proposal: pick, cut, then Proposal mode
 let pendingP: any = null;
 if (params.get("p")) {
   try {
     const L = await decodeLink(params.get("p")!);
     pendingP = L.p;
-    if (L.r) (rIn.value = String(L.r)), (state.r = L.r), ($("rv").textContent = `${L.r} m`);
+    if (L.r) (rIn.value = String(L.r)), (state.r = L.r), ($("rv").textContent = sizeText());
     pick(L.lon, L.lat, L.name ? { vi: L.name, en: L.name } : undefined);
     map.jumpTo({ center: [L.lon, L.lat] });
     mode = "dx";
     $("go").click();
-  } catch (e: any) { console.error(e); setHint(`Link Đề xuất hỏng: ${e.message ?? e}`, true); }
+  } catch (e: any) { console.error(e); setHint(() => F("err_link", { e: e.message ?? e }), true); }
 }
 
-// dev hook for automated checks: window.__iandm.pick(lon, lat, r) then click "go"
+// dev hook for automated checks: window.__iandm.pick(lon, lat, r, name?) then click "go"
 (window as any).__iandm = {
-  make3dm, json: () => pyDumps(state.site), state, go, svgOf, pv: () => pv, setMode, dataTiles: DATA,
-  pick: (lon: number, lat: number, r?: number) => {
-    if (r) (rIn.value = String(r)), (state.r = r), ($("rv").textContent = `${r} m`);
-    pick(lon, lat);
+  make3dm, json: () => pyDumps(state.site), state, go, svgOf, pv: () => pv, dv: () => dv, setMode, dataTiles: DATA, packs: PACKS, pack: () => PACK,
+  pick: (lon: number, lat: number, r?: number, name?: string, frame?: "circle" | "square") => {
+    if (frame) setFrame(frame);
+    if (r) (rIn.value = String(r)), (state.r = r), ($("rv").textContent = sizeText());
+    pick(lon, lat, name ? { vi: name, en: name } : undefined);
     map.jumpTo({ center: [lon, lat] });
   },
 };

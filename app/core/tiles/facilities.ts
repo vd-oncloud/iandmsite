@@ -3,6 +3,7 @@
 // Overture place (level C, position may be off) get a hollow marker. Answer: how many, and the walk to the nearest school.
 import { T } from "../i18n.ts";
 import { answer, footer, frameAndHeader, page, type Ctx } from "../chrome.ts";
+import { insideK } from "../frame.ts";
 import { byId, contextBuildings, framed, legend } from "../parts.ts";
 import { int, n, pathD, tag } from "../svg.ts";
 
@@ -10,7 +11,7 @@ export const FAC_KINDS = ["education", "health", "religion", "civic", "culture",
 
 export function facilities(c: Ctx): string {
   const { s, lang, R, v } = c, col = s.color, t = T[lang] as any;
-  const all = (c.site.facilities ?? []).filter((f: any) => Math.hypot(f.position[0], f.position[1]) <= R).sort(byId);
+  const all = (c.site.facilities ?? []).filter((f: any) => insideK(c.f, f.position[0], f.position[1], 1)).sort(byId);
   all.forEach((f: any) => c.used.add(f.source));
   const FC = (k: string) => col[`fac_${k}`] ?? col.accent;
   const [open, close] = page(c, "facilities");

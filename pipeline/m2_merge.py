@@ -42,13 +42,19 @@ def to_utm(geoms):
 
 # ---------------- Google 2.5D: danh mục tile ----------------
 def gob_tiles(scope):
-    """[(url, (x0, y0, x1, y1))] mọi tile EPSG 32648 của năm GOB_EPOCH (manifest cache ở data/work/gob/)."""
+    """[(url, (x0, y0, x1, y1))] mọi tile EPSG (múi UTM của phạm vi) của năm GOB_EPOCH (manifest cache ở data/work/gob/)."""
     cache = work(scope).parent / "gob"; cache.mkdir(exist_ok=True)
     idx = cache / f"tiles_{EPSG}_{GOB_EPOCH}.json"
     if idx.exists():
         return [(u, tuple(b)) for u, b in json.loads(idx.read_text())]
-    ls = requests.get(f"{GCS}/?prefix=v1/manifests/&delimiter=/", timeout=60).text
-    keys = [k for k in re.findall(r"<Key>([^<]+)</Key>", ls) if f"EPSG_{EPSG}_{GOB_EPOCH}" in k]
+    keys, marker = [], ""
+    while True:   # danh sách GCS trả tối đa 1.000 khoá một trang (đo 06.12: 1.174 manifest; EPSG 32649 có cả ở trang 2)
+        ls = requests.get(f"{GCS}/", params=dict(prefix="v1/manifests/", delimiter="/", marker=marker), timeout=60).text
+        page = re.findall(r"<Key>([^<]+)</Key>", ls)
+        keys += [k for k in page if f"EPSG_{EPSG}_{GOB_EPOCH}" in k]
+        if "<IsTruncated>true</IsTruncated>" not in ls or not page:
+            break
+        marker = page[-1]
     out = []
     for k in keys:
         m = requests.get(f"{GCS}/{k}", timeout=120).json()
@@ -146,8 +152,12 @@ def buildings(scope, geom, tiles, con, log):
         inside = shapely.contains_xy(geom, tb["cx"].to_numpy(), tb["cy"].to_numpy())
         tb = tb.filter(pa.array(inside))
         n = tb.num_rows
-        if n == 0:
-            con.execute(f"COPY (SELECT * FROM '{f.as_posix()}' LIMIT 0) TO '{fo.as_posix()}' (FORMAT parquet)")
+        if n == 0:   # ô chỉ chạm vùng (vd ô cắt theo ranh tỉnh): file rỗng nhưng đủ cột như ô có nhà, M3 đọc gộp theo glob
+            tb = (tb.append_column("area_m2", pa.array([], pa.float64())).append_column("work_cell", pa.array([], pa.int64()))
+                    .append_column("gob_p90", pa.array([], pa.float64())).append_column("gob_px", pa.array([], pa.int64())))
+            con.register("t", tb)
+            con.execute(f"COPY (SELECT * FROM t) TO '{fo.as_posix()}' (FORMAT parquet)")
+            con.unregister("t")
             continue
         g84 = shapely.from_wkb(tb["geom"].to_numpy(zero_copy_only=False))
         utm = to_utm(g84)

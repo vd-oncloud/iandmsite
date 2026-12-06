@@ -5,6 +5,7 @@ import { answer, footer, frameAndHeader, page, type Ctx } from "../chrome.ts";
 import { contextBuildings, framed, legend, lengthInDisc } from "../parts.ts";
 import { int, n, pct, tag, touchesDisc } from "../svg.ts";
 import { BANDS, walk, WALK_M_PER_MIN } from "../m7/walk.ts";
+import { frameArea, frameDist, inside, insideK, touchesFrame } from "../frame.ts";
 
 const WIDTH = [3.6, 3, 2.4, 2, 1.2];
 
@@ -12,8 +13,8 @@ export const dec = (x: number, d: number, lang: "vi" | "en") => (lang === "vi" ?
 
 export function walking(c: Ctx): string {
   const { s, lang, R, v } = c, col = s.color, t = T[lang] as any;
-  c.site.roads.filter((f: any) => touchesDisc(f.geometry, R)).forEach((f: any) => c.used.add(f.source));
-  const w = walk(c.site.roads, R);
+  c.site.roads.filter((f: any) => touchesFrame(f.geometry, c.f)).forEach((f: any) => c.used.add(f.source));
+  const w = walk(c.site.roads, c.f);
   const BAND = (k: number) => (k < 4 ? col.walk_band?.[k] ?? col.text : col.walk_none ?? col.text_muted);
   const [open, close] = page(c, "walking");
   const o = [open, contextBuildings(c, framed(c))];
@@ -30,7 +31,7 @@ export function walking(c: Ctx): string {
   o.push(close);
   o.push(frameAndHeader(c, t["walk.kicker"], t["walk.title"]));
 
-  const len = [0, 1, 2, 3, 4].map((k) => w.pieces.filter((p) => p.band === k).reduce((a, p) => a + lengthInDisc({ type: "LineString", coordinates: p.pts }, R), 0));
+  const len = [0, 1, 2, 3, 4].map((k) => w.pieces.filter((p) => p.band === k).reduce((a, p) => a + lengthInDisc({ type: "LineString", coordinates: p.pts }, c.f), 0));
   const linked = len[0] + len[1] + len[2] + len[3];
   const maxMin = w.max_in_R / WALK_M_PER_MIN;
   o.push(answer(c, linked > 0

@@ -280,7 +280,7 @@ export class Scene3D {
   }
   private move(e: PointerEvent) {
     const d = this.drag;
-    if (!d) { if (this.ed.draftLen) { const { at } = this.hit(e); this.ed.extHover(at); } return; }
+    if (!d) { if (this.ed.draftLen || this.ed.tool === "ranh" || this.ed.tool === "poly") { const { at } = this.hit(e); this.ed.extHover(at, this.ppm(at), e.altKey); } return; }
     if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4) d.moved = true;
     if (d.took) { const { at } = this.hit(e); this.ed.extMove(at, e.clientY, e.shiftKey); }
   }
@@ -289,6 +289,14 @@ export class Scene3D {
     this.drag = null; this.ctl.enabled = true;
     if (!d) return;
     const { at, id } = this.hit(e);
-    this.ed.extUp(at, id, d.moved, d.took);
+    this.ed.extUp(at, id, d.moved, d.took, this.ppm(at), e.altKey);
+  }
+  /** Screen px per ground metre at a ground point (the larger of the two axes): snap radii stay in px in 3D. */
+  private ppm(at: Pt | null): number {
+    if (!at) return 0;
+    const b = this.r.domElement.getBoundingClientRect(), P = (x: number, y: number) => new THREE.Vector3(x, 0, -y).project(this.cam);
+    const o = P(at[0], at[1]), u = P(at[0] + 1, at[1]), v = P(at[0], at[1] + 1);
+    const px = (a: THREE.Vector3) => Math.hypot(((a.x - o.x) * b.width) / 2, ((a.y - o.y) * b.height) / 2);
+    return Math.max(px(u), px(v));
   }
 }

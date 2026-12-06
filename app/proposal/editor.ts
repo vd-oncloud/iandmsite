@@ -40,14 +40,20 @@ export function newProposal(site: any, name = "Đề xuất 1"): any {
   };
 }
 
+/** Picking (measured 06.12, scripts/do_bat_diem.py): a handle is taken by distance, not by the drawn 8–9 px square —
+ *  the nearest within HIT px (vertices / corners / knob before edge midpoints); an edit starts only after DRAG_PX of
+ *  movement (a click never moves anything); the grabbed point keeps its offset to the pointer; while drawing or dragging
+ *  a vertex it snaps to a vertex within SNAP_V px, else to an edge within SNAP_E px (Alt = no snap). */
+const HIT = 12, HIT_MID = 10, DRAG_PX = 4, SNAP_V = 12, SNAP_E = 8;
+type Arm = { sx: number; sy: number; live: boolean };
 type Drag =
   | { k: "pan"; sx: number; sy: number; cx: number; cy: number; moved: boolean }
-  | { k: "move"; id: string; at: Pt; p0: Pt }
-  | { k: "moveB"; at: Pt; ring0: Pt[][] }
-  | { k: "corner"; id: string; opp: Pt }
-  | { k: "rot"; id: string }
-  | { k: "vtx"; id: string; i: number }
-  | { k: "bvtx"; i: number }
+  | ({ k: "move"; id: string; at: Pt; p0: Pt } & Arm)
+  | ({ k: "moveB"; at: Pt; ring0: Pt[][] } & Arm)
+  | ({ k: "corner"; id: string; opp: Pt; off: Pt } & Arm)
+  | ({ k: "rot"; id: string; a0: number; r0: number } & Arm)
+  | ({ k: "vtx"; id: string; i: number; off: Pt } & Arm)
+  | ({ k: "bvtx"; i: number; off: Pt; ins?: number } & Arm)
   | { k: "boxDraw"; a: Pt; b: Pt; sx: number; sy: number }
   | { k: "click"; sx: number; sy: number; moved: boolean; cx: number; cy: number }
   | { k: "height"; id: string; sy: number; f0: number; h0: number };
@@ -73,6 +79,9 @@ export class Editor {
   private drag: Drag | null = null; private draft: Pt[] = []; private hover: Pt | null = null;
   private raf = 0; private dirty = false; private emitGeom = false;
   private shadowKey = "";
+  /** handles drawn last frame (svg px), the one under the pointer, the snap target shown */
+  private hp: { h: string; x: number; y: number; mid: boolean }[] = []; private hot: string | null = null;
+  private snapMark: { p: Pt; e: boolean } | null = null;
   constructor(host: HTMLElement, site: any, p: any, private o: EditorOpts) {
     this.host = host; this.site = site; this.p = p; this.pal = PAL[o.style];
     host.innerHTML = "";
@@ -92,6 +101,9 @@ export class Editor {
     this.svg.addEventListener("dblclick", (e) => { if (this.draft.length >= 3) (e.preventDefault(), this.finishDraft()); });
     this.svg.addEventListener("wheel", (e) => this.wheel(e), { passive: false });
     this.svg.addEventListener("pointerleave", () => { this.hover = null; if (this.draft.length) this.req(); });
+    // Alt = no snap (as in Rhino); releasing Alt alone would put the focus on the browser menu (Chrome / Windows)
+    const alt = (e: KeyboardEvent) => { if (e.key !== "Alt") return; if (!this.host.isConnected) return window.removeEventListener("keyup", alt); if (this.view === "phac") e.preventDefault(); };
+    window.addEventListener("keyup", alt);
   }
 
   // ---------- coordinates ----------
@@ -150,7 +162,7 @@ export class Editor {
   }
   /** Sun for the locked views (shadow offset per metre of height). */
   setSun(vec: Pt, up: boolean) { this.sun = { vec, up }; this.shadowKey = ""; this.req(); }
-  setTool(t: Tool) { this.tool = t; this.draft = []; if (t !== "sel") this.sel = null; this.svg.dataset.tool = t; this.req(); this.o.onChange("tool"); }
+  setTool(t: Tool) { this.tool = t; this.draft = []; this.hot = null; this.snapMark = null; this.svg.style.cursor = ""; if (t !== "sel") this.sel = null; this.svg.dataset.tool = t; this.req(); this.o.onChange("tool"); }
   select(id: string | null) { this.sel = id; this.req(); this.o.onChange("sel"); }
   get mass(): any { return this.p.masses.find((m: any) => m.id === this.sel); }
 
@@ -220,35 +232,34 @@ export class Editor {
     if (e.button !== 0 && e.button !== 1) return;
     const [sx, sy] = this.ev(e), at = this.toM(sx, sy);
     const t = e.target as Element;
-    const h = t.closest("[data-h]") as SVGElement | null, mEl = t.closest("[data-m]") as SVGElement | null, bEl = t.closest("[data-bnd]");
+    const mEl = t.closest("[data-m]") as SVGElement | null, bEl = t.closest("[data-bnd]");
     this.svg.setPointerCapture(e.pointerId);
     this.maxDragMs = 0;
     const edit = this.view === "phac";
     if (e.button === 1 || !edit) { this.drag = { k: "pan", sx, sy, cx: this.cx, cy: this.cy, moved: false }; return; }
     if (this.tool === "sel") {
-      if (h) {
-        const k = h.dataset.h!;
-        const m = this.mass;
-        if (k === "rot" && m) this.drag = { k: "rot", id: m.id };
-        else if (k.startsWith("c") && m) { const ring = massRing(m); const i = Number(k.slice(1)); this.drag = { k: "corner", id: m.id, opp: ring[(i + 2) % 4] }; }
-        else if (k.startsWith("v") && m) this.drag = { k: "vtx", id: m.id, i: Number(k.slice(1)) };
-        else if (k.startsWith("b")) this.drag = { k: "bvtx", i: Number(k.slice(1)) };
-        else if (k.startsWith("i")) { // insert a boundary vertex at an edge midpoint, then drag it
+      const k = this.pick(sx, sy), arm = { sx, sy, live: false };
+      if (k) {
+        const m = this.mass, off = (p: Pt): Pt => [p[0] - at[0], p[1] - at[1]];
+        if (k === "rot" && m) this.drag = { k: "rot", id: m.id, a0: Math.atan2(at[1] - m.position[1], at[0] - m.position[0]) / rad, r0: m.rotation_deg, ...arm };
+        else if (k[0] === "c" && m) { const ring = massRing(m), i = Number(k.slice(1)); this.drag = { k: "corner", id: m.id, opp: ring[(i + 2) % 4], off: off(ring[i]), ...arm }; }
+        else if (k[0] === "v" && m) { const i = Number(k.slice(1)); this.drag = { k: "vtx", id: m.id, i, off: off(this.vtxW(m, i)), ...arm }; }
+        else if (k[0] === "b") { const i = Number(k.slice(1)); this.drag = { k: "bvtx", i, off: off(this.p.boundary.coordinates[0][i]), ...arm }; }
+        else if (k[0] === "i") { // a boundary vertex is inserted at this edge midpoint once the drag really starts
           const i = Number(k.slice(1)), r: Pt[] = this.p.boundary.coordinates[0];
-          r.splice(i + 1, 0, [r2((r[i][0] + r[i + 1][0]) / 2), r2((r[i][1] + r[i + 1][1]) / 2)]);
-          this.drag = { k: "bvtx", i: i + 1 };
+          this.drag = { k: "bvtx", i: i + 1, ins: i, off: off([(r[i][0] + r[i + 1][0]) / 2, (r[i][1] + r[i + 1][1]) / 2]), ...arm };
         }
-        return;
+        if (this.drag) { this.hot = k; return; }
       }
       if (mEl) {
         const id = mEl.dataset.m!;
         if (this.sel !== id) this.select(id);
-        this.drag = { k: "move", id, at, p0: [...this.mass.position] as Pt };
+        this.drag = { k: "move", id, at, p0: [...this.mass.position] as Pt, ...arm };
         return;
       }
       if (bEl && this.p.boundary) {
         if (this.sel !== "@ranh") this.select("@ranh");
-        this.drag = { k: "moveB", at, ring0: this.p.boundary.coordinates.map((r: Pt[]) => r.map((p) => [...p] as Pt)) };
+        this.drag = { k: "moveB", at, ring0: this.p.boundary.coordinates.map((r: Pt[]) => r.map((p) => [...p] as Pt)), ...arm };
         return;
       }
       if (this.sel) this.select(null);
@@ -260,14 +271,19 @@ export class Editor {
       if (mEl) { this.heightDrag(mEl.dataset.m!, sy); return; }
       this.drag = { k: "pan", sx, sy, cx: this.cx, cy: this.cy, moved: false }; return;
     }
-    if (this.tool === "box") { this.drag = { k: "boxDraw", a: at, b: at, sx, sy }; return; }
+    if (this.tool === "box") { const a = this.snapPt(at, e.altKey, null); this.drag = { k: "boxDraw", a, b: a, sx, sy }; return; }
     // ranh / poly: a click adds a point, a drag pans
     this.drag = { k: "click", sx, sy, moved: false, cx: this.cx, cy: this.cy };
   }
   private move(e: PointerEvent) {
     const [sx, sy] = this.ev(e), at = this.toM(sx, sy);
     const d = this.drag;
-    if (!d) { if (this.draft.length) { this.hover = at; this.req(); } return; }
+    if (!d) { this.hoverAt(e, sx, sy, at); return; }
+    if ("live" in d && !d.live) {
+      if (Math.hypot(sx - d.sx, sy - d.sy) < DRAG_PX) return;
+      d.live = true;
+      if (d.k === "bvtx" && d.ins != null) { const r: Pt[] = this.p.boundary.coordinates[0], i = d.ins; r.splice(i + 1, 0, [r2((r[i][0] + r[i + 1][0]) / 2), r2((r[i][1] + r[i + 1][1]) / 2)]); }
+    }
     const t0 = performance.now();
     switch (d.k) {
       case "pan": case "click": {
@@ -287,7 +303,8 @@ export class Editor {
       }
       case "corner": {
         const m = this.p.masses.find((x: any) => x.id === d.id), a = m.rotation_deg * rad;
-        const u = rot([at[0] - d.opp[0], at[1] - d.opp[1]], -a);
+        const q = this.snapPt([at[0] + d.off[0], at[1] + d.off[1]], e.altKey, { whole: d.id });
+        const u = rot([q[0] - d.opp[0], q[1] - d.opp[1]], -a);
         const L = Math.max(2, r1(Math.abs(u[0]))), W = Math.max(2, r1(Math.abs(u[1])));
         const c = rot([(Math.sign(u[0]) || 1) * L / 2, (Math.sign(u[1]) || 1) * W / 2], a);
         m.length_m = L; m.width_m = W; m.position = [r1(d.opp[0] + c[0]), r1(d.opp[1] + c[1])];
@@ -295,23 +312,25 @@ export class Editor {
       }
       case "rot": {
         const m = this.p.masses.find((x: any) => x.id === d.id);
-        let deg = Math.atan2(at[1] - m.position[1], at[0] - m.position[0]) / rad - 90;
+        let deg = d.r0 + Math.atan2(at[1] - m.position[1], at[0] - m.position[0]) / rad - d.a0;
         deg = e.shiftKey ? Math.round(deg / 15) * 15 : Math.round(deg);
         m.rotation_deg = ((deg + 540) % 360) - 180;
         break;
       }
       case "vtx": {
         const m = this.p.masses.find((x: any) => x.id === d.id), r: Pt[] = m.footprint.coordinates[0];
-        const loc = rot([at[0] - m.position[0], at[1] - m.position[1]], -m.rotation_deg * rad).map(r2) as Pt;
+        const q = this.snapPt([at[0] + d.off[0], at[1] + d.off[1]], e.altKey, { tag: d.id, i: d.i });
+        const loc = rot([q[0] - m.position[0], q[1] - m.position[1]], -m.rotation_deg * rad).map(r2) as Pt;
         r[d.i] = loc; if (d.i === 0) r[r.length - 1] = [...loc] as Pt;
         break;
       }
       case "bvtx": {
-        const r: Pt[] = this.p.boundary.coordinates[0], q: Pt = [r1(at[0]), r1(at[1])];
+        const r: Pt[] = this.p.boundary.coordinates[0], s0 = this.snapPt([at[0] + d.off[0], at[1] + d.off[1]], e.altKey, { tag: "@b", i: d.i });
+        const q: Pt = this.snapMark ? [r2(s0[0]), r2(s0[1])] : [r1(s0[0]), r1(s0[1])];
         r[d.i] = q; if (d.i === 0) r[r.length - 1] = [...q] as Pt;
         break;
       }
-      case "boxDraw": d.b = at; this.req(); return;
+      case "boxDraw": d.b = this.snapPt(at, e.altKey, null); this.req(); return;
       case "height": this.heightTo(d, sy); break;
     }
     this.changed();
@@ -323,6 +342,9 @@ export class Editor {
     this.drag = null;
     if (!d) return;
     const [sx, sy] = this.ev(e), at = this.toM(sx, sy);
+    const hadSnap = this.snapMark != null; this.snapMark = null;
+    if ("live" in d && !d.live) return; // a click: selected in down(), nothing moved
+    if (hadSnap && d.k !== "click") this.req();
     if (d.k === "boxDraw") {
       const moved = Math.hypot(sx - d.sx, sy - d.sy) > 6;
       if (!moved) this.addBox(at);
@@ -330,12 +352,74 @@ export class Editor {
       return;
     }
     if (d.k === "click" && !d.moved) {
-      if (this.draft.length >= 3) { const f = this.toS(this.draft[0]); if (Math.hypot(f[0] - sx, f[1] - sy) < 9) return this.finishDraft(); }
-      this.draft.push([r1(at[0]), r1(at[1])]); this.hover = at; this.req();
+      const p = this.snapPt(at, e.altKey, null), mk = this.snapMark;
+      if (this.draft.length >= 3) { const f = this.toS(this.draft[0]); if ((mk && !mk.e && mk.p === this.draft[0]) || Math.hypot(f[0] - sx, f[1] - sy) < 9) { this.snapMark = null; return this.finishDraft(); } }
+      this.draft.push(mk ? [r2(p[0]), r2(p[1])] : [r1(at[0]), r1(at[1])]); this.hover = p; this.req();
       return;
     }
     if (d.k === "bvtx" || d.k === "vtx") this.cleanRings();
     if (d.k !== "pan" && d.k !== "click") this.o.onChange("geom");
+  }
+  /** The handle under the pointer: nearest vertex / corner / knob within HIT px, else nearest edge midpoint within HIT_MID. */
+  private pick(sx: number, sy: number): string | null {
+    for (const [mid, R] of [[false, HIT], [true, HIT_MID]] as const) {
+      let best: string | null = null, bd = R;
+      for (const h of this.hp) if (h.mid === mid) { const d = Math.hypot(h.x - sx, h.y - sy); if (d <= bd) { bd = d; best = h.h; } }
+      if (best) return best;
+    }
+    return null;
+  }
+  /** Pointer moving with no button: light the handle that a press would take; show the snap target of the drawing tools. */
+  private hoverAt(e: PointerEvent, sx: number, sy: number, at: Pt) {
+    if (this.view !== "phac") return;
+    if (this.tool === "sel") {
+      const h = this.pick(sx, sy);
+      if (h !== this.hot) { this.hot = h; this.svg.style.cursor = h ? (h === "rot" ? "grab" : h[0] === "i" ? "copy" : "move") : ""; this.req(); }
+      return;
+    }
+    if (this.tool !== "ranh" && this.tool !== "poly" && this.tool !== "box") return;
+    const was = JSON.stringify(this.snapMark), p = this.snapPt(at, e.altKey, null);
+    if (this.draft.length) { this.hover = p; this.req(); } else if (JSON.stringify(this.snapMark) !== was) this.req();
+  }
+  /** World position of vertex i of a polygon mass. */
+  private vtxW(m: any, i: number): Pt { const w = rot(m.footprint.coordinates[0][i], m.rotation_deg * rad); return [m.position[0] + w[0], m.position[1] + w[1]]; }
+  /** Snap p (metres) to a vertex of the boundary / masses / draft within SNAP_V px, else to an edge within SNAP_E px.
+   *  skip: the vertex being dragged (its own spot and its two edges), or a whole mass (box corner drag). Sets snapMark. */
+  private snapPt(p: Pt, alt: boolean, skip: { tag?: string; i?: number; whole?: string } | null, ppm = this.k): Pt {
+    this.snapMark = null;
+    if (alt) return p;
+    const rings: { tag: string; pts: Pt[]; closed: boolean }[] = [];
+    const open = (r: Pt[]) => r.slice(0, -1);
+    if (this.p.boundary) rings.push({ tag: "@b", pts: open(this.p.boundary.coordinates[0]), closed: true });
+    for (const m of this.p.masses) {
+      if (m.id === skip?.whole) continue;
+      if (m.id === skip?.tag) rings.push({ tag: m.id, pts: open(m.footprint.coordinates[0]).map((_: Pt, i: number) => this.vtxW(m, i)), closed: true });
+      else rings.push({ tag: m.id, pts: open(massRing(m)), closed: true });
+    }
+    if (this.draft.length) rings.push({ tag: "@d", pts: this.draft, closed: false });
+    const k = ppm;
+    let best = SNAP_V / k, hit: Pt | null = null, edge = false;
+    for (const R of rings) R.pts.forEach((q, j) => {
+      if (R.tag === skip?.tag && j === skip.i) return;
+      const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < best) { best = d; hit = q; }
+    });
+    if (!hit) {
+      best = SNAP_E / k;
+      for (const R of rings) {
+        const n = R.pts.length;
+        for (let j = 0; j < (R.closed ? n : n - 1); j++) {
+          const j2 = (j + 1) % n;
+          if (R.tag === skip?.tag && (j === skip.i || j2 === skip.i)) continue;
+          const a = R.pts[j], b = R.pts[j2], vx = b[0] - a[0], vy = b[1] - a[1], L2 = vx * vx + vy * vy;
+          if (L2 < 1e-9) continue;
+          const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / L2)), q: Pt = [a[0] + t * vx, a[1] + t * vy];
+          const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < best) { best = d; hit = q; edge = true; }
+        }
+      }
+    }
+    if (!hit) return p;
+    this.snapMark = { p: hit, e: edge };
+    return [hit[0], hit[1]];
   }
   // ---------- height tool (2D and 3D): drag up / down, one floor per 8 px ----------
   private heightDrag(id: string, sy: number) {
@@ -352,12 +436,13 @@ export class Editor {
   get draftLen() { return this.draft.length; }
   /** Draft polyline incl. the point under the pointer (3D draws it too). */
   draftPts(): Pt[] { return this.draft.length ? [...this.draft, ...(this.hover ? [this.hover] : [])] : []; }
-  extHover(at: Pt | null) { this.hover = at; this.req(); }
+  /** ppm: screen px per ground metre under the pointer in 3D (snap radii stay in px); alt: no snap. */
+  extHover(at: Pt | null, ppm = 0, alt = false) { this.hover = at && ppm ? this.snapPt(at, alt, null, ppm) : at; this.req(); }
   /** Pointer down in 3D. True = the editor takes this drag (the view must not orbit). */
   extDown(at: Pt | null, id: string | null, sy: number): boolean {
     this.maxDragMs = 0;
     if (this.view !== "phac") return false;
-    if (this.tool === "sel" && id && at) { if (this.sel !== id) this.select(id); this.drag = { k: "move", id, at, p0: [...this.mass.position] as Pt }; return true; }
+    if (this.tool === "sel" && id && at) { if (this.sel !== id) this.select(id); this.drag = { k: "move", id, at, p0: [...this.mass.position] as Pt, sx: 0, sy: 0, live: true }; return true; }
     if (this.tool === "h" && id) { this.heightDrag(id, sy); return true; }
     return false;
   }
@@ -371,7 +456,7 @@ export class Editor {
     this.changed(); this.lastDragT0 = t0;
   }
   /** Pointer up in 3D: a click (not a drag) runs the tool at that ground point / mass. */
-  extUp(at: Pt | null, id: string | null, moved: boolean, took: boolean) {
+  extUp(at: Pt | null, id: string | null, moved: boolean, took: boolean, ppm = 0, alt = false) {
     if (took) { this.drag = null; this.o.onChange("geom"); return; }
     if (moved || this.view !== "phac") return;
     if (this.tool === "sel") { this.select(id); return; }
@@ -380,8 +465,9 @@ export class Editor {
     if (!at) return;
     if (this.tool === "box") { this.addBox(at); return; }
     // ranh / poly: add a point, or close on the first one (within 2 % of the view in metres)
-    if (this.draft.length >= 3) { const f = this.draft[0]; if (Math.hypot(f[0] - at[0], f[1] - at[1]) < 4) return this.finishDraft(); }
-    this.draft.push([r1(at[0]), r1(at[1])]); this.hover = at; this.req();
+    const p = ppm ? this.snapPt(at, alt, null, ppm) : at, mk = this.snapMark; this.snapMark = null;
+    if (this.draft.length >= 3) { const f = this.draft[0]; if ((mk && mk.p === f) || Math.hypot(f[0] - at[0], f[1] - at[1]) < 4) return this.finishDraft(); }
+    this.draft.push(mk ? [r2(p[0]), r2(p[1])] : [r1(at[0]), r1(at[1])]); this.hover = p; this.req();
   }
   /** Drop repeated vertices after a vertex drag (a vertex dropped on its neighbour removes it). */
   private cleanRings() {
@@ -504,12 +590,17 @@ export class Editor {
     const font = `font-family="IBM Plex Mono,Consolas,monospace"`;
     let o = "";
     const edit = this.view === "phac";
-    const sq = (p: Pt, h: string, r = 4.5) => { const [x, y] = S(p); return `<rect data-h="${h}" x="${n(x - r)}" y="${n(y - r)}" width="${2 * r}" height="${2 * r}" fill="${P.bg}" stroke="${P.acc}" stroke-width="1.5"/>`; };
+    this.hp = [];
+    // handles: pointer-events off (picked by distance, pick()); the one a press would take is drawn larger and filled
+    const sq = (p: Pt, h: string, r = 4.5) => {
+      const [x, y] = S(p), on = h === this.hot; this.hp.push({ h, x, y, mid: false }); if (on) r += 1.5;
+      return `<rect data-h="${h}" x="${n(x - r)}" y="${n(y - r)}" width="${2 * r}" height="${2 * r}" fill="${on ? P.acc : P.bg}" stroke="${P.acc}" stroke-width="1.5" pointer-events="none"/>`;
+    };
     const dimTxt = (a: Pt, b: Pt, c: Pt) => {
       // label at the edge midpoint, pushed away from the mass centre
       const [ax, ay] = S(a), [bx, by] = S(b), [cx, cy] = S(c), mx = (ax + bx) / 2, my = (ay + by) / 2;
       const L = Math.hypot(mx - cx, my - cy) || 1, ox = ((mx - cx) / L) * 14, oy = ((my - cy) / L) * 14;
-      return `<text x="${n(mx + ox)}" y="${n(my + oy + 4)}" text-anchor="middle" font-size="11" fill="${P.acc}" ${font} style="paint-order:stroke" stroke="${P.bg}" stroke-width="3">${f1(Math.hypot(b[0] - a[0], b[1] - a[1])).replace(".", ",")} m</text>`;
+      return `<text x="${n(mx + ox)}" y="${n(my + oy + 4)}" text-anchor="middle" font-size="11" fill="${P.acc}" ${font} pointer-events="none" style="paint-order:stroke" stroke="${P.bg}" stroke-width="3">${f1(Math.hypot(b[0] - a[0], b[1] - a[1])).replace(".", ",")} m</text>`;
     };
     // labels: floors on every mass (locked: white on accent, as the mockup)
     for (const { m, ring } of ms) {
@@ -535,13 +626,18 @@ export class Editor {
         const top = m.shape === "box" ? m.width_m / 2 : Math.max(...m.footprint.coordinates[0].map((p: Pt) => p[1]));
         const base: Pt = [m.position[0] + rot([0, top], a)[0], m.position[1] + rot([0, top], a)[1]];
         const [bx, by] = S(base), up = rot([0, 1], a), qx = bx + up[0] * 26, qy = by - up[1] * 26;
-        o += `<line x1="${n(bx)}" y1="${n(by)}" x2="${n(qx)}" y2="${n(qy)}" stroke="${P.acc}"/><circle data-h="rot" cx="${n(qx)}" cy="${n(qy)}" r="6" fill="${P.bg}" stroke="${P.acc}" stroke-width="1.5"/>`;
+        this.hp.push({ h: "rot", x: qx, y: qy, mid: false });
+        const on = this.hot === "rot";
+        o += `<line x1="${n(bx)}" y1="${n(by)}" x2="${n(qx)}" y2="${n(qy)}" stroke="${P.acc}" pointer-events="none"/><circle data-h="rot" cx="${n(qx)}" cy="${n(qy)}" r="${on ? 7.5 : 6}" fill="${on ? P.acc : P.bg}" stroke="${P.acc}" stroke-width="1.5" pointer-events="none"/>`;
       }
       if (this.sel === "@ranh" && this.p.boundary) {
         const r: Pt[] = this.p.boundary.coordinates[0];
         for (let i = 0; i < r.length - 1; i++) {
           const mid: Pt = [(r[i][0] + r[i + 1][0]) / 2, (r[i][1] + r[i + 1][1]) / 2], [x, y] = S(mid);
-          o += `<circle data-h="i${i}" cx="${n(x)}" cy="${n(y)}" r="3.5" fill="${P.acc}" fill-opacity=".5"/>`;
+          // no midpoint on an edge shorter than two pick radii: its vertices would always win the press (zoom in to insert)
+          const on = this.hot === `i${i}`, ok = Math.hypot(r[i + 1][0] - r[i][0], r[i + 1][1] - r[i][1]) * this.k >= 2 * HIT + 4;
+          if (ok) this.hp.push({ h: `i${i}`, x, y, mid: true });
+          if (ok) o += `<circle data-h="i${i}" cx="${n(x)}" cy="${n(y)}" r="${on ? 5.5 : 3.5}" fill="${P.acc}" fill-opacity="${on ? 1 : 0.5}" pointer-events="none"/>`;
           o += dimTxt(r[i], r[i + 1], ringCentroid(r));
         }
         r.slice(0, -1).forEach((p, i) => (o += sq(p, `b${i}`, 4.5)));
@@ -552,6 +648,12 @@ export class Editor {
       const pts = [...this.draft, ...(this.hover ? [this.hover] : [])].map(S);
       o += `<polyline points="${pts.map(([x, y]) => `${n(x)},${n(y)}`).join(" ")}" fill="${this.tool === "poly" ? P.acc : "none"}" fill-opacity=".2" stroke="${P.acc}" stroke-width="1.6" stroke-dasharray="${this.tool === "ranh" ? "7 4" : "0"}"/>`;
       this.draft.forEach((p, i) => { const [x, y] = S(p); o += `<circle cx="${n(x)}" cy="${n(y)}" r="${i === 0 ? 6 : 3.5}" fill="${i === 0 ? P.bg : P.acc}" stroke="${P.acc}" stroke-width="1.5"/>`; });
+    }
+    // snap target: a square on a vertex, a diamond on an edge
+    if (this.snapMark) {
+      const [x, y] = S(this.snapMark.p);
+      o += this.snapMark.e ? `<path d="M${n(x)},${n(y - 7)}L${n(x + 7)},${n(y)}L${n(x)},${n(y + 7)}L${n(x - 7)},${n(y)}Z" fill="none" stroke="${P.ink}" stroke-width="1.6" pointer-events="none"/>`
+        : `<rect x="${n(x - 7)}" y="${n(y - 7)}" width="14" height="14" fill="none" stroke="${P.ink}" stroke-width="1.6" pointer-events="none"/>`;
     }
     // scale bar + north (grid north = up)
     const [pl, , pr, pb] = this.o.pad(), bx = this.W - pr - 16, by = this.H - pb - 16, room = (this.W - pl - pr) * 0.36;

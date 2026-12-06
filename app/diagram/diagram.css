@@ -40,11 +40,7 @@ body[data-mode="dg"] .zone, body[data-mode="dg"] .info { display: none; }
 .dg-pan .lab2 i { font-style: normal; font-weight: 400; }
 .lys { list-style: none; margin: 0; padding: 0; }
 .lys .ly { display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 0 6px; border-radius: 8px; font-size: 13px; position: relative; }
-#dg-act .ly { cursor: grab; }
 #dg-act .ly:hover { background: var(--gl-hov); }
-.lys .ly.drag { opacity: .45; }
-.lys .ly.ins-t::before, .lys .ly.ins-b::after { content: ""; position: absolute; left: 6px; right: 6px; height: 2px; background: var(--acc-ui); border-radius: 1px; }
-.lys .ly.ins-t::before { top: -1px; } .lys .ly.ins-b::after { bottom: -1px; }
 .lys .ck { width: 16px; height: 16px; border-radius: 5px; background: var(--acc-fill); color: #fff; font-size: 10px; display: grid; place-items: center; flex: none; }
 .lys .ly.off .ck { width: 100%; height: 32px; background: none; color: var(--gl-ink); display: flex; align-items: center; gap: 10px; font-size: 13px; border-radius: 8px; padding: 0; }
 .lys .ly.off .ck::before { content: ""; width: 16px; height: 16px; border-radius: 5px; border: 1.5px solid var(--gl-mut); box-sizing: border-box; flex: none; }

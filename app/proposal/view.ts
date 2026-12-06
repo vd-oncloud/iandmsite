@@ -19,7 +19,14 @@ const DATES: [string, string][] = [["03-21", "21/3"], ["06-21", "21/6"], ["09-23
 const esc = (s: string) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const frame = () => new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 // toolbar: tool, icon, label key, tooltip key, shortcut
-const TOOLS: [Tool, string, string, string][] = [["sel", "↖", "t_sel", "V"], ["ranh", "⬠", "t_ranh", "R"], ["box", "▭", "t_box", "B"], ["poly", "⬡", "t_poly", "P"], ["h", "↕", "t_h", "H"], ["del", "✕", "t_del", "X"]];
+// icons: the boundary is a dashed outline (a line on the ground), the two mass tools are solid (volumes)
+const SV = (d: string) => `<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">${d}</svg>`;
+const IC_RANH = SV('<path d="M8 2.2l5.4 3.9-2 6.4H4.6l-2-6.4z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.2 1.7"/>');
+const IC_BOX = SV('<rect x="2.5" y="4" width="11" height="8" rx="1" fill="currentColor"/>');
+const IC_POLY = SV('<path d="M8 2l5.2 3v6L8 14l-5.2-3V5z" fill="currentColor"/>');
+const TOOLS: [Tool, string, string, string][] = [["sel", "↖", "t_sel", "V"], ["ranh", IC_RANH, "t_ranh", "R"], ["box", IC_BOX, "t_box", "B"], ["poly", IC_POLY, "t_poly", "P"], ["h", "↕", "t_h", "H"], ["del", "✕", "t_del", "X"]];
+/** a divider after these tools: Select | Boundary | Box · Polygon · Height | Delete */
+const SEP_AFTER = new Set<Tool>(["sel", "ranh", "h"]);
 const TIP: Record<Tool, string> = { sel: "tip_sel", ranh: "tip_ranh", box: "tip_box", poly: "tip_poly", h: "tip_h", del: "tip_del" };
 const HINT: Partial<Record<Tool, string>> = { ranh: "h_ranh", poly: "h_poly", box: "h_box", h: "h_h", del: "h_del" };
 
@@ -57,7 +64,7 @@ export class ProposalView {
       <input type="file" id="pe-json" accept=".json,application/json" hidden>`;
     this.ed = new Editor(this.$("pe-canvas"), h.site, this.p, {
       style: h.style(), onChange: (w) => this.onEd(w),
-      words: () => ({ fl: this.en ? "F" : "T", mass: this.w("mass") }),
+      words: () => ({ fl: this.en ? "F" : "T", mass: this.w("mass"), floors: this.en ? "floors" : "tầng", roof: this.en ? "roof" : "mái", existing: this.en ? "Existing building" : "Nhà hiện trạng", en: this.en }),
       pad: () => this.pad2d(),
       tight: () => this.big === "3d",
     });
@@ -123,7 +130,7 @@ export class ProposalView {
   private drawTools() {
     const tl = this.$("pe-tools"), on = this.step === "phac" ? this.ed.tool : "";
     const b = (a: string, ic: string, tip: string, label = "", cls = "") => `<button class="${cls}" ${a} data-tip="${esc(tip)}" aria-label="${esc(tip)}"><b>${ic}</b>${label ? `<span>${esc(label)}</span>` : ""}</button>`;
-    tl.innerHTML = TOOLS.map(([t, ic, k, key]) => b(`data-t="${t}"`, ic, `${this.w(TIP[t])} · ${key}`, this.w(k), t === on ? "on" : "")).join("")
+    tl.innerHTML = TOOLS.map(([t, ic, k, key]) => b(`data-t="${t}"`, ic, `${this.w(TIP[t])} · ${key}`, this.w(k), t === on ? "on" : "") + (SEP_AFTER.has(t) ? "<i></i>" : "")).join("")
       + `<i></i>` + b('data-a="undo"', "↶", `${this.w("tip_undo")} · Ctrl Z`) + b('data-a="geojson"', "⇪", this.w("tip_geo"))
       + `<i></i>` + b('data-a="fit"', "⤢", `${this.w("tip_fit")} · F`) + b('data-a="home"', "⌂", `${this.w("tip_home")} · 0`);
     tl.querySelectorAll<HTMLButtonElement>("button").forEach((x) => x.addEventListener("click", () => {
@@ -152,7 +159,7 @@ export class ProposalView {
   // ---------- card ----------
   private steps() {
     const n = this.step === "phac" ? 1 : this.cmp ? 3 : 2;
-    return `<div class="pe-steps" role="tablist">${["s_phac", "s_chot", "s_so"].map((k, i) => `<button class="pe-stp ${i + 1 === n ? "on" : ""}" data-s="${i + 1}" ${i > 0 && this.step === "phac" ? "disabled" : ""}><i>${i + 1 < n ? "✓" : i + 1}</i>${this.w(k)}</button>`).join("")}</div>`;
+    return `<div class="pe-steps" role="tablist">${["s_phac", "s_chot", "s_so"].map((k, i) => `<button class="pe-stp ${i + 1 === n ? "on" : ""}" data-s="${i + 1}" ${i > 0 && this.step === "phac" && !this.canLock() ? "disabled" : ""}><i>${i + 1 < n ? "✓" : i + 1}</i>${this.w(k)}</button>`).join("")}</div>`;
   }
   private drawCol() {
     const col = this.$("pe-col");
@@ -225,9 +232,9 @@ export class ProposalView {
   private wireCol(col: HTMLElement) {
     col.querySelectorAll<HTMLButtonElement>(".pe-stp").forEach((b) => b.addEventListener("click", () => {
       const s = Number(b.dataset.s);
-      if (s === 1) this.back();
-      if (s === 2 && this.step === "chot") this.setCmp(false);
-      if (s === 3 && this.step === "chot") this.setCmp(true);
+      if (s === 1) return this.back();
+      if (this.step === "phac") return void (this.canLock() && this.lock().then(() => s === 3 && this.step === "chot" && this.setCmp(true)));
+      this.setCmp(s === 3);
     }));
     col.querySelectorAll<HTMLElement>("[data-sel]").forEach((r) => (r.onclick = () => this.ed.select(r.dataset.sel!)));
     col.querySelectorAll<HTMLButtonElement>("button[data-a], input[data-a]").forEach((b) => {
@@ -264,6 +271,8 @@ export class ProposalView {
     if (a === "del-r") this.ed.remove("@ranh");
     if (a === "lock") await this.lock();
     if (a === "edit") this.back();
+    if (a === "cmp") this.setCmp(true);
+    if (a === "back4") this.setCmp(false);
     if (a === "undo") this.undo();
     if (a === "geojson") this.$<HTMLInputElement>("pe-file").click();
     if (a === "fit") { if (this.big === "3d") this.s3?.fit(); else this.ed.fit(); }
@@ -486,7 +495,8 @@ export class ProposalView {
     return `<div class="lab">${this.w("t_of").replace("{i}", String(i + 1).padStart(2, "0"))}</div><h2>${esc(this.title(this.cur))}</h2><p class="q">${esc(q)} <span class="u">U</span></p>
       <div class="thumbs">${th}</div>
       <div class="met">${kv}</div>
-      <div class="act3"><button class="p" data-a="svg">${this.w("dl_svg")}</button><button data-a="big">${this.w("big")}</button><button data-a="3dm">${this.w("dl_3dm")}</button></div>
+      <button class="go" data-a="cmp">${this.w("go_cmp")}</button>
+      <div class="act3"><button data-a="svg">${this.w("dl_svg")}</button><button data-a="big">${this.w("big")}</button><button data-a="3dm">${this.w("dl_3dm")}</button></div>
       <div class="act3"><button data-a="shadow-svg">${this.w("dl_shadow")}</button><button data-a="link">${this.w("link")}</button><button data-a="edit">${this.w("edit")}</button></div>
       <p class="note mono" data-o="sunline">${esc(this.sunLine())}</p>${this.legend()}
       <p class="note">${this.f("timing", { t: this.n1(r.total / 1000), each: PRO_TILES.map((id) => `${TILE_INFO[id].name[L]} ${this.n1((r.ms[id] ?? 0) / 1000)} s`).join(" · "), m: this.n1(Math.max(...tiles) / 1000) })} ${this.f("hid_note", { n: r.applied.proposal.hidden.length })}</p>`;
@@ -499,7 +509,8 @@ export class ProposalView {
     return `<div class="lab">${this.w("s_so")}</div><h2>${this.w("so_t")}</h2><p class="q">${this.f("so_q", { d: dl, h: hh })}</p>
       <div class="big2"><div class="add"><b>${!up ? "—" : d ? "+" + this.n0(d.added_m2) : "…"}</b><small>${this.w("so_add")} ${this.f("so_at", { h: hh })}</small></div><div class="lost"><b>${!up ? "—" : d ? "−" + this.n0(d.lost_m2) : "…"}</b><small>${this.w("so_lost")} (${this.f("so_hid", { n: hid.length })})</small></div></div>
       <div class="met"><div><b>${r.sa ? `${this.n1(r.sa.before)} → ${this.n1(r.sa.after)}` : "—"}</b><small>${this.w("so_sun")}</small></div><div><b>${this.n1(st.max_h)} m</b><small>${this.w("so_max")} · ${this.f("so_was", { v: this.n1(oldMax) })}</small></div><div><b>${hid.length} → ${st.masses.length}</b><small>${this.w("so_n")}</small></div></div>
-      <div class="act3"><button class="p" data-a="shadow-svg">${this.w("dl_shadow")}</button><button data-a="edit">${this.w("edit")}</button></div>
+      <button class="go" data-a="shadow-svg">${this.w("dl_shadow_go")}</button>
+      <div class="act3"><button data-a="back4">${this.w("back4")}</button><button data-a="edit">${this.w("edit")}</button></div>
       <p class="note mono" data-o="sunline">${esc(this.sunLine())}</p>${this.legend()}
       <p class="note">${this.f("so_note", { t: d ? this.f("so_t", { s: this.n1(d.ms / 1000) }) : "", r: this.h.site.frame.radius_m })}</p>`;
   }

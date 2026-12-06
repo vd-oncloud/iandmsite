@@ -45,6 +45,20 @@ def sha(p):
     return h.hexdigest()
 
 
+def coverage(geom, epsg, wards=None):
+    """Ranh vùng có dữ liệu cho manifest.extent: GeoJSON (WGS84, simplify ~0,00008° ≈ 9 m, 7 số lẻ) + diện tích km² (đo ở EPSG
+    mét, trên ranh gốc) + số phường ghép (nếu có). App / MCP kiểm điểm chọn theo ranh này thay vì bbox."""
+    from shapely.geometry import mapping
+    from shapely.ops import transform
+    from pyproj import Transformer
+    simp = shapely.set_precision(geom.simplify(0.00008, preserve_topology=True), 1e-7)
+    km2 = transform(Transformer.from_crs(4326, epsg, always_xy=True).transform, geom).area / 1e6
+    out = dict(coverage_wgs84=json.loads(json.dumps(mapping(simp))), coverage_km2=round(km2, 2))
+    if wards:
+        out["coverage_wards"] = wards
+    return out
+
+
 def geoparquet(con, scope, lay, out):
     src = (work(scope) / "m3" / f"{lay}.parquet").as_posix()
     order = "work_cell, id" if lay == "buildings" else "floor(cx / 0.02), floor(cy / 0.02), id"
@@ -167,7 +181,8 @@ def main(scope, quarter):
         commit = ""
     man = dict(kind="region-pack", schema_version=SCHEMA_VERSION, id=reg["id"], version=ver, status="release", name=reg["name"],
                built_at=date.today().isoformat(), pipeline=dict(version=PIPELINE_VERSION, **({"commit": commit} if commit else {})),
-               extent=dict(bbox_wgs84=[round(w_, 5), round(s_, 5), round(e_, 5), round(n_, 5)], epsg=EPSG),
+               extent=dict(bbox_wgs84=[round(w_, 5), round(s_, 5), round(e_, 5), round(n_, 5)], epsg=EPSG,
+                           **coverage(geom, EPSG, len(props.get("wards") or {}))),
                sources=[s for s in SOURCES if s["id"] in used],
                layers=[lay("buildings", [f("buildings.parquet", "geoparquet"), pm], counts["buildings"]),
                        lay("roads", [f("roads.parquet", "geoparquet"), pm], counts["roads"]),

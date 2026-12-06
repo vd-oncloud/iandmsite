@@ -38,7 +38,19 @@
           "minItems": 4,
           "maxItems": 4
         },
-        "epsg": { "type": "integer", "minimum": 1024, "description": "Projected CRS used for local metre coordinates (UTM zone)." }
+        "epsg": { "type": "integer", "minimum": 1024, "description": "Projected CRS used for local metre coordinates (UTM zone)." },
+        "coverage_wgs84": {
+          "description": "Real outline of the area that has data (GeoJSON Polygon or MultiPolygon, WGS84, simplified ~9 m). The app and MCP accept a site centre only inside it; without it they fall back to bbox_wgs84.",
+          "type": "object",
+          "required": ["type", "coordinates"],
+          "properties": {
+            "type": { "enum": ["Polygon", "MultiPolygon"] },
+            "coordinates": { "type": "array", "minItems": 1 }
+          },
+          "additionalProperties": false
+        },
+        "coverage_km2": { "type": "number", "minimum": 0, "description": "Area inside coverage_wgs84, km² (measured in epsg)." },
+        "coverage_wards": { "type": "integer", "minimum": 1, "description": "Number of wards (admin units) the outline joins, when it is built from wards." }
       },
       "additionalProperties": false
     },

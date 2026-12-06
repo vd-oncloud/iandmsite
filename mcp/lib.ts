@@ -117,6 +117,8 @@ export class Session {
     return {
       pack: { id: m.id, version: m.version, name: m.name, built_at: m.built_at, folder: this.packDir },
       extent_bbox_wgs84: m.extent.bbox_wgs84,
+      // real outline of the area with data (a site centre must lie inside it); absent in old packs → the bbox is the area
+      coverage: m.extent.coverage_wgs84 ? { km2: m.extent.coverage_km2, wards: m.extent.coverage_wards, outline_wgs84: m.extent.coverage_wgs84 } : null,
       east_limit_lon: EAST_LIMIT_LON,
       buildings: b?.feature_count, confidence: m.confidence,
       layers: m.layers.map((l: any) => ({ id: l.id, features: l.feature_count, sources: l.sources, license: l.license })),
@@ -153,10 +155,10 @@ export class Session {
     } else throw new ToolError("BAD_INPUT", "Cần query (tên) hoặc lat + lon, hoặc site_file. · Need a query, lat + lon, or site_file.");
     // 1) east limit — the cutter's own rule (app/cut/cut.ts eastOfLimit), asked before anything else
     if (eastOfLimit(lat, lon, r)) throw new ToolError("EAST_LIMIT", EAST_LIMIT_MSG, { lat, lon, r, east_limit_lon: EAST_LIMIT_LON });
-    // 2) inside the pack (the app refuses a pick outside the dashed extent the same way)
+    // 2) inside the area with data: the pack's real outline (the app refuses a pick outside it the same way)
     const man = this.pack().manifest;
     if (!insideExtent(man, lon, lat))
-      throw new ToolError("OUTSIDE_PACK", `Điểm ${lat.toFixed(5)}, ${lon.toFixed(5)} nằm ngoài gói ${man.id} ${man.version} (khung ${JSON.stringify(man.extent.bbox_wgs84)}). Chọn trong khung, hoặc dựng gói vùng đó bằng pipeline. · Outside the pack extent.`, { bbox_wgs84: man.extent.bbox_wgs84 });
+      throw new ToolError("OUTSIDE_PACK", `Điểm ${lat.toFixed(5)}, ${lon.toFixed(5)} nằm ngoài vùng có dữ liệu của gói ${man.id} ${man.version}${man.extent.coverage_km2 ? ` (ranh ${man.extent.coverage_km2} km², xem coverage.outline_wgs84)` : ` (khung ${JSON.stringify(man.extent.bbox_wgs84)})`}. Chọn trong vùng, hoặc dựng gói vùng đó: py -3.12 pipeline/run.py --tam ${lon.toFixed(3)},${lat.toFixed(3)}. · Outside the area with data.`, { bbox_wgs84: man.extent.bbox_wgs84, has_outline: !!man.extent.coverage_wgs84 });
     const pt = roundPoint(lat, lon);
     const frame = a.frame === "square" ? "square" : "circle";
     const id = siteIdOf(pt.lat, pt.lon, r, frame);
@@ -190,10 +192,12 @@ export class Session {
     if (!site.summary.buildings_in_frame)
       w.push("Khu đất không có nhà trong gói (0 nhà trong khung R): tấm Nhà / Chiều cao sẽ trống — dữ liệu mở ở đây chưa có footprint, không phải khu đất trống thật. · No buildings in the pack inside the frame.");
     if (man) {
-      const [bx0, by0, bx1, by1] = man.extent.bbox_wgs84, { lat, lon } = site.anchor.center, R = site.frame.radius_m;
+      const { lat, lon } = site.anchor.center, R = site.frame.radius_m;
       const dLat = R / 111320, dLon = dLat / Math.cos(lat * Math.PI / 180);
-      if (lon - dLon < bx0 || lon + dLon > bx1 || lat - dLat < by0 || lat + dLat > by1)
-        w.push("Vòng R chạm mép gói: phần ngoài khung gói không có dữ liệu (tấm sẽ trống phần đó). · The frame crosses the pack edge.");
+      // 32 points on the frame circle against the real outline (bbox for packs without one)
+      const cross = Array.from({ length: 32 }, (_, k) => (k / 32) * 2 * Math.PI).some((t) => !insideExtent(man, lon + dLon * Math.cos(t), lat + dLat * Math.sin(t)));
+      if (cross)
+        w.push("Vòng R chạm mép vùng có dữ liệu: phần ngoài ranh gói không có dữ liệu (tấm sẽ trống phần đó). · The frame crosses the edge of the area with data.");
     }
     const C = site.summary.by_confidence?.C ?? 0, n = site.summary.buildings_in_frame;
     if (n && C / n > 0.5) w.push(`${Math.round((C / n) * 100)} % nhà trong khung là mức tin C (chiều cao ước thô). · Over half the buildings are confidence C.`);

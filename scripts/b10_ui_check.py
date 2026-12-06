@@ -4,7 +4,7 @@ py -3.12 scripts/b10_ui_check.py [out]   (dev server running: npm run dev → :5
 Contrast (method of _phac/ux-tinh-gian/mock/tuong_phan.py, UX round 5): screenshot twice, the second time with all
 text transparent, to get the REAL background under each line (glass blur + map behind). Text colour = computed colour;
 ratio against the worst background pixel (5th percentile, anti-aliased edges dropped). Threshold 4.5, or 3 for large
-text (≥ 24 px, ≥ 18.66 px bold) and pure symbols (WCAG 1.4.11). Tooltips (::after, solid fill) are read from CSS.
+text (≥ 24 px, ≥ 18.66 px bold) and pure symbols (WCAG 1.4.11). Collapsed tooltips (#sbtip, floating) are hovered one by one: shown on top, inside the window, contrast measured.
 EN: every visible text node, placeholder, title, aria-label and tooltip is scanned for Vietnamese letters; place names
 (chips, the picked site, search hits) are proper nouns and allowed.
 """
@@ -35,7 +35,7 @@ def parse(c):
     return v[:3], (v[3] if len(v) > 3 else 1.0)
 
 ROOTS = ".glass, .status, .legal, .hits, .xd, .pro, .lbx .side, .lbx .x, .dg-art"
-ALLOW = "#chips, #s-name, #tag-name, .hits, #q, .dg-ttl .pn"  # proper nouns (place names)
+ALLOW = "#chips, #s-name, #tag-name, .hits, #q, .dg-ttl .pn, .all-hd .pn"  # proper nouns (place names)
 JS = r"""([roots, allow]) => {
   const out = [], seen = new Set();
   // overlays on top (lightbox, search hits, export dialog): text under them is not seen, so it is not measured
@@ -106,6 +106,10 @@ SCREENS = {
     "de-xuat-toi-en": ("dark", "en", "kq", "height", "dx"),
     "de-xuat-chot-sang-vi": ("paper", "vi", "kq", "height", "dxc"),  # Proposal locked: 4 small sheets, numbers, hour bar
     "de-xuat-chot-toi-en": ("dark", "en", "kq", "height", "dxc"),
+    "toan-bo-toi-vi": ("dark", "vi", "kq", "height", "all"),  # v0.2.1: All sheets, pin-up board (group chips white on colour)
+    "toan-bo-sang-en": ("paper", "en", "kq", "height", "all"),
+    "de-xuat-so-toi-vi": ("dark", "vi", "kq", "height", "dxs"),  # v0.2.1: step 3 Compare, orange button in the step-1 place
+    "de-xuat-so-sang-en": ("paper", "en", "kq", "height", "dxs"),
     "diagram-toi-vi": ("dark", "vi", "kq", "height", "dg"),  # Exploded diagram (B10 session 6): 4 default layers, labels on
     "diagram-sang-vi": ("paper", "vi", "kq", "height", "dg"),
     "diagram-toi-en": ("dark", "en", "kq", "height", "dg"),
@@ -153,9 +157,11 @@ def run(names):
                 pg.evaluate(f"window.__iandm.go('{tile}')")
                 if extra == "mini":
                     pg.click("#sb-cl")
+                if extra == "all":
+                    pg.click("#idx [data-all]")
             if extra == "switch":
                 pg.evaluate("document.querySelector('[data-k=lang] [data-v=en]').click()")
-            if extra in ("dx", "dxc"):
+            if extra in ("dx", "dxc", "dxs"):
                 pg.evaluate("window.__iandm.setMode('dx')")
                 pg.wait_for_function("window.__iandm.pv() && window.__iandm.pv().s3", timeout=60000)
                 pg.evaluate(MAKE, lang == "en")
@@ -164,6 +170,9 @@ def run(names):
                 else:
                     pg.evaluate("window.__iandm.pv().lock()")
                     pg.wait_for_function("window.__iandm.pv().res && window.__iandm.pv().res.stats && document.querySelector('.pe-card .thumbs')", timeout=120000)
+                    if extra == "dxs":
+                        pg.click('.pe-card .go[data-a="cmp"]')
+                        pg.wait_for_selector('.pe-card .go[data-a="shadow-svg"]', timeout=30000)
             if extra in ("dg", "dgx", "dgsq"):
                 pg.evaluate("window.__iandm.setMode('dg')")
                 pg.wait_for_function("window.__iandm.dv() && window.__iandm.dv().ready > 0", timeout=60000)
@@ -182,12 +191,20 @@ def run(names):
             pg.mouse.move(W // 2, H - 2)
             items = pg.evaluate(JS, [ROOTS, ALLOW])
             attrs = pg.evaluate(ATTRS, ALLOW)
-            tips = []
-            if extra == "mini":  # tooltip of each collapsed item: solid fill → read from CSS
-                for el in pg.query_selector_all(".sb.mini .ni[data-tip]")[:6]:
+            tips, tips_bad = [], []
+            if extra == "mini":  # v0.2.1: every collapsed item shows the floating tooltip (#sbtip), on top, not clipped
+                for el in [e for e in pg.query_selector_all(".sb.mini .ni[data-tip]") if e.is_visible()]:
                     el.hover(); pg.wait_for_timeout(120)
-                    c = el.evaluate("e => { const s = getComputedStyle(e, '::after'); return [s.color, s.backgroundColor, s.content, parseFloat(s.fontSize)] }")
-                    tips.append(c)
+                    c = pg.evaluate("""() => { const t = document.getElementById('sbtip'); if (!t || t.hidden) return null;
+                      t.style.pointerEvents = 'auto'; const r = t.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); t.style.pointerEvents = '';
+                      const bg = getComputedStyle(t).backgroundColor;
+                      return { on: !!hit && t.contains(hit) && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight,
+                        parts: [...t.children].map(e => { const s = getComputedStyle(e); return [s.color, bg, e.textContent, parseFloat(s.fontSize)] }) } }""")
+                    name = el.get_attribute("data-tip")
+                    if not c or not c["on"]:
+                        tips_bad.append(name)
+                        continue
+                    tips += c["parts"]
             pg.mouse.move(W // 2, H - 2)
             pg.add_style_tag(content="*{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;caret-color:transparent!important}input::placeholder{color:transparent!important}")
             pg.wait_for_timeout(300)
@@ -211,7 +228,9 @@ def run(names):
             for col, bgc, content, size in tips:
                 (c1, _), (c2, _) = parse(col), parse(bgc)
                 rr = ratio(c1, c2)
-                rows.append(dict(txt="tooltip " + content.strip('"')[:40], where="::after", size=size, color=col, bg=bgc, ratio=round(rr, 2), need=4.5, ok=rr >= 4.5))
+                rows.append(dict(txt="tooltip " + content.strip('"')[:40], where="#sbtip", size=size, color=col, bg=bgc, ratio=round(rr, 2), need=4.5, ok=rr >= 4.5))
+            for name in tips_bad:  # hidden, clipped or covered tooltip = a failing row
+                rows.append(dict(txt=f"tooltip not shown: {name}", where="#sbtip", size=0, color="", bg="", ratio=0, need=4.5, ok=False))
             vi_left = []
             if lang == "en":
                 vi_left += [dict(txt=it["txt"], where=it["where"]) for it in items if VI.search(it["txt"]) and not it["proper"]]

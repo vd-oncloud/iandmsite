@@ -32,6 +32,7 @@ body[data-mode="dx"] .glass { --gl: linear-gradient(140deg, rgba(255, 255, 255, 
 .pe-tb { top: var(--m); left: calc(var(--zl) + (100% - var(--zl) - var(--m) - var(--cw) - var(--m)) / 2); transform: translateX(-50%); padding: 4px; display: flex; gap: 2px; border-radius: var(--r2); z-index: 7; }
 .pe-tb button { height: 36px; min-width: 36px; padding: 0 10px; border-radius: var(--r3); font-size: 13px; display: flex; gap: 6px; align-items: center; justify-content: center; position: relative; white-space: nowrap; }
 .pe-tb button b { font-weight: 400; color: var(--gl-mut); min-width: 14px; text-align: center; }
+.pe-tb button b svg { display: block; margin: 0 auto; }
 .pe-tb button:hover { background: var(--gl-hov); }
 .pe-tb button.on { background: var(--gl-on); font-weight: 600; }
 .pe-tb button.on b { color: var(--acc-ink); }
@@ -97,7 +98,7 @@ input.tg:checked::after { left: 14px; }
 .pe-card .note { font-size: 12px; color: var(--gl-mut); line-height: 1.5; margin: 8px 0 0; }
 .pe-card .note:empty { display: none; }
 .pe-card .note.mono { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pe-card .go { width: 100%; height: 44px; border-radius: 12px; background: var(--acc-fill); color: #fff; font-weight: 700; font-size: 14px; margin-top: 14px; }
+.pe-card .go { width: 100%; height: 44px; display: flex; align-items: center; justify-content: center; text-align: center; border-radius: 12px; background: var(--acc-fill); color: #fff; font-weight: 700; font-size: 14px; margin-top: 14px; }
 .pe-card .go:disabled { background: var(--gl-hov); color: var(--gl-mut); border: 1px dashed var(--gl-line); }
 .act3 { display: flex; gap: 8px; margin-top: 8px; }
 .act3 button { flex: 1; min-width: 0; height: 36px; padding: 0 6px; border-radius: var(--r3); background: var(--gl-hov); border: 1px solid var(--gl-line); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -115,6 +116,7 @@ input.tg:checked::after { left: 14px; }
 .big2 small { font-size: 12px; color: var(--gl-mut); }
 .big2 .add { border-color: var(--acc-ui); }
 .big2 .add b { color: var(--acc-ink); }
+:root:not(.dark) .big2 .add b { color: #9e3415; } /* v0.2.1: --acc-ink 3.6:1 on light glass; 5.0:1 */
 .big2 .lost { border-color: var(--lost); }
 .pe-leg { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; font-size: 12px; color: var(--gl-ink); }
 .pe-leg i { display: inline-block; width: 16px; height: 11px; vertical-align: -1px; margin-right: 8px; border-radius: 2px; }
@@ -131,3 +133,9 @@ input.tg:checked::after { left: 14px; }
   .pe-swap { left: calc(var(--zl) + 240px - 36px); bottom: calc(var(--m) + 180px - 36px); }
   .pe-sun { left: calc(var(--zl) + 256px); }
 }
+/* hover chip on a roof (2D plan + 3D, v0.2.1): dark in both styles, as sketch 06.12 p1 / p3 */
+.pe-chip { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; padding: 5px 10px 6px; border-radius: 8px; white-space: nowrap; line-height: 1.3;
+  background: rgba(20, 22, 26, .88); border: 1px solid rgba(255, 255, 255, .18); box-shadow: 0 4px 14px rgba(0, 0, 0, .28); }
+.pe-chip b { display: block; font: 600 12.5px var(--sans); color: #fff; }
+.pe-chip small { display: block; font: 11.5px var(--mono); color: #cfd3da; }
+.pe-chip-dot { position: absolute; left: -5.5px; top: -5.5px; z-index: 4; pointer-events: none; width: 7px; height: 7px; border-radius: 50%; background: #fff; border: 2px solid #ff7a1a; }

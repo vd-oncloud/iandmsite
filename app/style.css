@@ -80,6 +80,20 @@ body:not([data-st="chon"]) #pick { display: none; }
 .chips button { display: inline-flex; height: 28px; align-items: center; padding: 0 10px; border-radius: 14px; background: var(--gl-hov); border: 1px solid var(--gl-line); font-size: 12.5px; margin: 0 6px 6px 0; }
 .chips button.on { background: var(--gl-on); font-weight: 600; box-shadow: inset 0 0 0 1px var(--acc-ui); }
 .chips button:disabled { opacity: .45; cursor: not-allowed; }
+.cov { --cov-ink: #a8381a; margin: 8px 0 12px; padding: 10px 12px; border-radius: var(--r3); border: 1px solid var(--gl-line); font-size: 12.5px; color: var(--gl-ink); }
+:root.dark .cov { --cov-ink: var(--acc-ink); } /* light: a darker accent so 12.5 px links pass 4.5:1 on the glass (B10 contrast check) */
+.cov-h { display: flex; align-items: center; gap: 8px; }
+.cov-h i { width: 12px; height: 12px; border: 2px solid var(--acc-ink); border-radius: 3px; background: color-mix(in srgb, var(--acc) 18%, transparent); flex: none; }
+.cov-h b { font-weight: 600; }
+.cov-h span { margin-left: auto; color: var(--gl-mut); }
+.cov-it { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.cov-it .mono { color: var(--gl-mut); font-size: 11.5px; }
+.cov-it button { margin-left: auto; color: var(--cov-ink); font-weight: 600; font-size: 12.5px; flex: none; }
+.cov-add { margin-top: 8px; width: 100%; height: 30px; border-radius: 9px; border: 1px dashed color-mix(in srgb, var(--cov-ink) 60%, transparent); color: var(--cov-ink); font-weight: 600; font-size: 12.5px; }
+.cov-add:hover, .cov-it button:hover { text-decoration: underline; }
+.nd-x { margin-left: auto; font-size: 18px; line-height: 1; color: var(--gl-mut); padding: 0 2px; }
+#nd-tinh { display: block; margin-top: 6px; }
+#nd-tinh[hidden] { display: none; }
 .tag { display: flex; gap: 8px; align-items: center; font-size: 12.5px; padding: 4px 0 10px; color: var(--gl-ink); }
 .tag i { width: 8px; height: 8px; border-radius: 50%; background: var(--acc); flex: none; }
 .tag .mono { color: var(--gl-mut); font-size: 11.5px; margin-left: auto; }
@@ -190,8 +204,6 @@ body:not([data-st="chon"]) #nd { display: none; }
 .sb.mini .ni { justify-content: center; padding: 0; height: 40px; border-radius: 12px; }
 .sb.mini .ni .ic { font-size: 16px; }
 .sb.mini .site2 { justify-content: center; padding: 8px 0 0; }
-.sb.mini .ni[data-tip]:hover::after { content: attr(data-tip); position: absolute; left: 52px; top: 50%; transform: translateY(-50%); white-space: nowrap; background: var(--tip);
-  border: 1px solid rgba(255, 255, 255, .12); border-radius: 8px; padding: 5px 10px; font: 500 12.5px var(--sans); color: #fff; box-shadow: 0 6px 16px rgba(0, 0, 0, .3); z-index: 40; }
 body.sb-mini { --sbw: 64px; }
 
 /* ---------- sheet zone: between sidebar and panel, sheet centred, solid ---------- */
@@ -260,3 +272,36 @@ body[data-mode="dx"] .zone, body[data-mode="dx"] .info { display: none; }
 }
 .sb.mini .ni.has { background: var(--gl-on); }
 .sb.mini .ni.has .ic { color: var(--acc-ink); }
+
+/* ---------- sidebar hover (v0.2.1, 3-1): one pill slides to the item under the pointer, icon turns orange ---------- */
+.sb-pill { position: absolute; left: 0; top: 0; width: 0; height: 0; background: var(--gl-hov); opacity: 0; pointer-events: none; z-index: 0;
+  transition: transform .22s cubic-bezier(.2, .8, .2, 1), width .22s cubic-bezier(.2, .8, .2, 1), height .22s cubic-bezier(.2, .8, .2, 1), opacity .15s; }
+.sb-pill.on { opacity: 1; }
+.sb .ni, .sb .ix { z-index: 1; }
+.sb .ni:not(.on):hover, .sb .ix:not(.on):hover { background: none; }
+.sb .ni .ic { transition: color .2s; }
+.sb .ni:hover:not(:disabled) .ic { color: var(--acc-ink); }
+@media (prefers-reduced-motion: reduce) { .sb-pill { transition: opacity .15s; } }
+/* collapsed: floating tooltip, fixed to the window (the scrolling list used to clip the old ::after tooltip) */
+.sbtip { position: fixed; z-index: 40; transform: translateY(-50%); max-width: 260px; background: var(--tip); color: #fff; border: 1px solid rgba(255, 255, 255, .12); border-radius: 10px;
+  padding: 6px 11px; box-shadow: 0 8px 20px rgba(0, 0, 0, .3); pointer-events: none; }
+.sbtip b { display: block; font: 600 12.5px/1.35 var(--sans); white-space: nowrap; }
+.sbtip small { display: block; font: 12px/1.35 var(--sans); color: #d6d1c8; margin-top: 1px; }
+
+/* ---------- All sheets (v0.2.1, 2B): pin-up board, two rows, fits one screen ---------- */
+.all { left: calc(2 * var(--m) + var(--sbw)); right: var(--m); top: var(--m); bottom: var(--m); display: flex; flex-direction: column; padding: 20px 24px 24px; z-index: 4; }
+body[data-all="1"][data-mode="ht"] .zone, body[data-all="1"][data-mode="ht"] .info { display: none; }
+.all-hd { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.all-hd b { font-size: 18px; }
+.all-hd small { font-size: 12.5px; color: var(--gl-mut); }
+.all-gr { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(var(--n, 9), minmax(0, 1fr)); gap: 10px; align-content: center; margin: 0 auto;
+  width: min(100%, calc(((100vh - 2 * var(--m) - 120px) / 2 - 44px) / 1.25 * var(--n, 9) + (var(--n, 9) - 1) * 10px)); }
+.ac { display: flex; flex-direction: column; text-align: left; background: var(--card); border: 1px solid var(--gl-line); border-radius: 10px; overflow: hidden; color: var(--ink);
+  transition: transform .18s, box-shadow .18s, border-color .18s; }
+.ac img { width: 100%; aspect-ratio: 4 / 5; display: block; background: var(--paper); }
+.ac .c { display: flex; gap: 6px; align-items: flex-start; padding: 6px 7px 7px; font-size: 11.5px; line-height: 1.3; min-height: 44px; }
+.ac:hover { transform: translateY(-3px); box-shadow: var(--sh); border-color: var(--acc-ui); }
+.ac.cur { outline: 2px solid var(--acc-ui); outline-offset: 1px; }
+.ac .chip { flex: none; font: 600 10px/1.5 var(--mono); color: #fff; border-radius: 4px; padding: 0 4px; }
+.chip.g0 { background: #6e655b; } .chip.g1 { background: #a5492a; } .chip.g2 { background: #7d6320; } .chip.g3 { background: #3e7444; } .chip.g4 { background: #8a5f0c; } .chip.g5 { background: #55607e; }
+.sb .ni.on .bd { color: var(--gl-ink); }

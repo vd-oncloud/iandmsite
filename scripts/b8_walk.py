@@ -203,7 +203,35 @@ with sync_playwright() as p:
     f = save_dl(pg, lambda: pg.click('.pe-card button[data-a="3dm"]'), "de-xuat")
     rep["tai_de_xuat_3dm"] = {"file": f.name, "MB": round(f.stat().st_size / 1048576, 2)}
 
-    # 10b Diagram tách lớp: open from the sidebar, tick Sun hours, drag the ground plate to the top, export SVG
+    # 10a v0.2.1: every step moves on with the orange button in the same place (2 → 3 "Compare", 3 → back to 4 sheets)
+    pg.click('.pe-card .go[data-a="cmp"]')
+    pg.wait_for_selector('.pe-card .go[data-a="shadow-svg"]', timeout=20000)
+    rep["buoc3_nut_cam"] = pg.inner_text('.pe-card .go')
+    pg.mouse.move(1, H - 1)
+    shot(pg, "10a_so-sanh")
+    pg.click('.pe-card button[data-a="back4"]')
+    pg.wait_for_selector('.pe-card .go[data-a="cmp"]', timeout=20000)
+    rep["buoc2_nut_cam"] = pg.inner_text('.pe-card .go')
+    seps = pg.evaluate("[...document.querySelectorAll('#pe-tools > *')].map(e => e.tagName === 'I' ? '|' : (e.dataset.t || e.dataset.a)).join(' ')")
+    rep["thanh_cong_cu"] = seps
+    if not seps.startswith("sel | ranh | box poly h | del"): errors.append(f"toolbar groups: {seps}")
+
+    # 10c v0.2.1: All sheets — 2 rows of the 18 sheets, a click opens the sheet
+    pg.click('.ni[data-m="dx"]')  # leave Proposal
+    pg.click('#idx [data-all]')
+    pg.wait_for_selector('#all:not([hidden]) .ac', timeout=20000)
+    n_ac = pg.eval_on_selector_all('#all .ac', "els => els.length")
+    rows = pg.eval_on_selector_all('#all .ac', "els => new Set(els.map(e => Math.round(e.getBoundingClientRect().top))).size")
+    fits = pg.evaluate("(() => { const r = document.querySelector('#all .all-gr').getBoundingClientRect(); return r.bottom <= innerHeight && [...document.querySelectorAll('#all .ac')].every(e => e.getBoundingClientRect().bottom <= innerHeight) })()")
+    rep["toan_bo_tam"] = {"tam": n_ac, "hang": rows, "vua_man": fits}
+    if n_ac != 18 or rows != 2 or not fits: errors.append(f"all sheets: {rep['toan_bo_tam']}")
+    pg.mouse.move(1, H - 1)
+    shot(pg, "10c_toan-bo-tam")
+    pg.click('#all .ac[data-t="height"]')
+    pg.wait_for_selector('#all', state="hidden", timeout=10000)
+    if pg.evaluate("window.__iandm.state.tile") != "height": errors.append("all sheets: click did not open the sheet")
+
+    # 10b Diagram tách lớp: open from the sidebar, tick Sun hours (lands under the buildings, auto order), export SVG
     t = time.perf_counter()
     pg.click('#nav .ni[data-m="dg"]' if pg.query_selector('#nav .ni[data-m="dg"]') else '.ni[data-m="dg"]')
     pg.wait_for_function("window.__iandm.dv() && window.__iandm.dv().ready > 0", timeout=60000)
@@ -211,12 +239,11 @@ with sync_playwright() as p:
     r0 = pg.evaluate("window.__iandm.dv().ready")
     pg.click('#dg-av [data-add="sun"]')
     pg.wait_for_function(f"window.__iandm.dv().ready > {r0}", timeout=60000)
-    r0 = pg.evaluate("window.__iandm.dv().ready")
-    pg.drag_and_drop('#dg-act li[data-k="ground"]', '#dg-act li:first-child')
-    pg.wait_for_function(f"window.__iandm.dv().ready > {r0}", timeout=60000)
+    # v0.2.1: no drag — layers sit in a fixed order (massing › buildings › analysis › streets › nature › ground)
     keys = pg.evaluate("window.__iandm.dv().keys.slice()")
+    rep["dg_thu_tu_dung"] = keys == ["bld", "sun", "roads", "green", "ground"]
+    if not rep["dg_thu_tu_dung"]: errors.append(f"diagram order {keys}")
     rep["dg_lop"] = keys
-    if keys[:2] != ["ground", "sun"]: errors.append(f"diagram: tick + drag gave {keys}, want ground, sun on top")
     pg.mouse.move(1, H - 1)
     shot(pg, "10b_diagram")
     pg.click("#dg-x")

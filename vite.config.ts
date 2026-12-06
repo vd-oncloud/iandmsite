@@ -16,7 +16,8 @@ function packIndex() {
     if (v.endsWith(".staging") || !existsSync(f)) continue;
     try {
       const m = JSON.parse(readFileSync(f, "utf8"));
-      out.push({ url: `/packs/${id}/${v}`, id: m.id, version: m.version, status: m.status, name: m.name, bbox: m.extent.bbox_wgs84 });
+      out.push({ url: `/packs/${id}/${v}`, id: m.id, version: m.version, status: m.status, name: m.name, bbox: m.extent.bbox_wgs84,
+        coverage: m.extent.coverage_wgs84, km2: m.extent.coverage_km2, wards: m.extent.coverage_wards });
     } catch { /* a broken manifest is not served */ }
   }
   return out;

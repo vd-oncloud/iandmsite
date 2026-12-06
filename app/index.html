@@ -32,6 +32,12 @@
       <ul id="hits" class="hits" hidden></ul>
     </div>
     <div class="chips" id="chips"></div>
+    <!-- areas with data on this computer (v0.2.1): the outlines on the map, View ↗, Add another area -->
+    <div class="cov" id="cov">
+      <div class="cov-h"><i></i><b data-u="cov_t">Vùng có dữ liệu trên máy</b><span id="cov-n"></span></div>
+      <div id="cov-list"></div>
+      <button class="cov-add" id="cov-add">＋ <span data-u="cov_add">Thêm vùng khác</span></button>
+    </div>
     <div class="tag" id="tag" hidden><i></i><span id="tag-name"></span><span class="mono" id="tag-ll"></span></div>
     <div class="row2"><span data-u="shape">Hình khung</span><span class="seg2"><button class="on" id="fr-circle" data-u="circle" aria-pressed="true">Tròn</button><button id="fr-square" data-u="square" aria-pressed="false">Vuông</button></span></div>
     <div class="row2 nb"><span data-u="radius" id="r-lab">Bán kính</span><b class="mono" id="rv">400 m</b></div>
@@ -42,11 +48,12 @@
   </section>
   <!-- pick: a point outside every pack on this machine → how to build it (B10 session 7) -->
   <section class="glass nd" id="nd" hidden aria-live="polite">
-    <b class="nd-t"><i></i><span data-u="nd_t">Khu này chưa có dữ liệu</span></b>
+    <b class="nd-t"><i></i><span id="nd-tt">Khu này chưa có dữ liệu</span><button class="nd-x" id="nd-x" data-u-aria="close" aria-label="Đóng">×</button></b>
     <p class="mut2" id="nd-p"></p>
     <ol>
       <li data-u="nd_1">Lần đầu: cài Python 3.12 và thư viện (xem hướng dẫn).</li>
-      <li><span class="nd-r"><span data-u="nd_2">Trong thư mục app, chạy:</span><button class="nd-cp" id="nd-cp" data-u="nd_copy">Chép lệnh</button></span><code id="nd-cmd"></code></li>
+      <li><span class="nd-r"><span data-u="nd_2">Trong thư mục app, chạy:</span><button class="nd-cp" id="nd-cp" data-u="nd_copy">Chép lệnh</button></span><code id="nd-cmd"></code>
+        <span id="nd-tinh" hidden><span class="mut2" data-u="nd_tinh">Hoặc cả một tỉnh:</span><code id="nd-cmd2"></code></span></li>
       <li data-u="nd_3">Tải lại trang, vùng mới hiện trên bản đồ.</li>
     </ol>
     <a id="nd-a" target="_blank" rel="noopener" data-u="nd_link">Xem hướng dẫn chi tiết →</a>
@@ -56,6 +63,7 @@
   <!-- result: sidebar · sheet · panel -->
   <section id="res" hidden>
     <nav class="glass sb" id="sb">
+      <div class="sb-pill" id="sb-pill"></div>
       <div class="hd">
         <div class="mk">I<i>&amp;</i>M</div>
         <div class="nm"><b>I&amp;M Site</b><small data-u="app_sub">Phân tích khu đất</small></div>
@@ -82,6 +90,8 @@
       <div class="sheet" id="sheet"></div>
       <button class="glass nav" data-go="1" aria-label="Tấm sau" data-u-aria="next">→</button>
     </main>
+    <section class="glass all" id="all" hidden></section>
+    <div class="sbtip" id="sbtip" role="tooltip" hidden></div>
     <aside class="glass info" id="panel">
       <div class="prog" id="prog" hidden></div>
       <div id="info"></div>

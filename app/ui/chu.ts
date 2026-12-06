@@ -16,6 +16,8 @@ export const UI: Record<string, [string, string]> = {
   diagram: ["Diagram tách lớp", "Exploded diagram"],
   massing: ["Khối đề xuất", "Proposed massing"],
   new: ["Mới", "New"],
+  all: ["Toàn bộ tấm", "All sheets"], all_d: ["Cả bộ tấm trong một màn hình", "Every sheet on one screen"], all_hint: ["Bấm một tấm để mở", "Click a sheet to open it"],
+  d_dg: ["Khu đất xếp thành các tấm lớp", "The site as stacked plates"], d_dx: ["Phác khối, chốt, so sánh", "Sketch, lock and compare massing"],
   export_set: ["Xuất bộ tấm", "Export set"],
   dark: ["Chế độ tối", "Dark mode"],
   lang: ["Ngôn ngữ", "Language"],
@@ -41,7 +43,7 @@ export const UI: Record<string, [string, string]> = {
   test_mass: ["Thử khối", "Test massing"],
   // diagram
   tpl: ["Mẫu", "Template"], tpl_v: ["Các lớp hiện trạng", "Existing layers"],
-  active: ["Lớp đang dùng", "Active layers"], drag: ["kéo đổi thứ tự", "drag to reorder"],
+  active: ["Lớp đang dùng", "Active layers"], auto_order: ["tự xếp: khối trên, nền dưới", "auto: massing on top, ground below"],
   avail: ["Lớp có sẵn", "Available layers"], need_lock: ["cần chốt khối", "needs locked massing"],
   by_height: ["theo tầng cao", "by height"],
   layout: ["Bố cục", "Layout"], spacing: ["Khoảng cách lớp", "Layer spacing"], auto: ["Tự động", "Auto"],
@@ -187,6 +189,7 @@ export const PRO: Record<string, [string, string]> = {
   q_over: ["Khối đề xuất lớn cỡ nào so với khu đất?", "How big is the proposed massing against the site?"],
   dl_svg: ["Tải SVG", "Download SVG"], big: ["Xem lớn", "View large"], dl_3dm: [".3dm có khối", ".3dm with massing"],
   dl_shadow: ["Bóng đổ SVG", "Shadows SVG"], edit: ["Sửa khối", "Edit massing"],
+  go_cmp: ["So sánh với hiện trạng →", "Compare with existing →"], dl_shadow_go: ["Tải bóng đổ SVG", "Download shadows SVG"], back4: ["← Về 4 tấm", "← Back to 4 sheets"],
   date: ["Ngày", "Date"], hour: ["Giờ", "Hour"],
   big_no: ["Đề xuất · mức tin U", "Proposal · confidence U"],
   // legend
@@ -234,7 +237,7 @@ export const pf = (k: string, en: boolean, v: Record<string, string | number> = 
 export const DG: Record<string, [string, string]> = {
   title: ["Diagram tách lớp", "Exploded diagram"], sec: ["Thiết kế", "Design"],
   tpl: ["Mẫu", "Template"], tpl_ex: ["Các lớp hiện trạng", "Existing layers"], tpl_pro: ["Hiện trạng và khối đề xuất", "Existing and proposed"],
-  active: ["Lớp đang dùng", "Active layers"], drag: ["kéo đổi thứ tự", "drag to reorder"],
+  active: ["Lớp đang dùng", "Active layers"], auto_order: ["tự xếp: khối trên, nền dưới", "auto: massing on top, ground below"],
   avail: ["Lớp có sẵn", "Available layers"], need_lock: ["cần chốt khối", "needs locked massing"],
   by_height: ["theo tầng cao", "by height"], one_col: ["một màu", "one colour"],
   layout: ["Bố cục", "Layout"], spacing: ["Khoảng cách lớp", "Layer spacing"], auto: ["Tự động", "Auto"],
@@ -245,7 +248,7 @@ export const DG: Record<string, [string, string]> = {
   png: ["PNG", "PNG"], png_s: ["ảnh 2×, cùng hình với SVG", "2× image, same drawing as the SVG"],
   L_bld: ["Công trình", "Buildings"], L_gr: ["Nền và vị trí khu đất", "Ground and site"],
   lg_ramp: ["thấp tầng → cao tầng", "low-rise → high-rise"], lg_mass: ["khối đề xuất, mức tin U", "proposed masses, confidence U"],
-  remove: ["Bỏ lớp", "Remove layer"], handle: ["Kéo để đổi thứ tự", "Drag to reorder"],
+  remove: ["Bỏ lớp", "Remove layer"],
   empty: ["Chưa có lớp nào", "No layers yet"], empty_s: ["Tích một lớp ở bảng phải.", "Tick a layer in the panel."],
   in_dg: ["Đã có trong Diagram", "Already in the diagram"],
   labels_g: ["Nhãn và chú giải", "Labels and legend"], guides_g: ["Đường gióng", "Guides"],

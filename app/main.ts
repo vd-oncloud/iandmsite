@@ -330,31 +330,34 @@ const ORDER = [...GROUPS.flatMap((g) => g[2].map((r) => r[0] as TileId)).filter(
 const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase();
 let openG = ROW.get(state.tile)?.g[1][0] ?? ""; // group open in the sidebar (VI name as key)
 let filt = "";
+let showAll = false; // "All sheets": every sheet on one screen in the middle (v0.2.1, Anh chose 2B)
 function drawFacts() {
   $("facts").innerHTML = siteFacts(state.site, state.lang).map((f) => `<div><b>${esc(f.v)}</b><span>${esc(f.k)}</span></div>`).join("");
 }
 function drawIndex() {
-  const cur = mode !== "ht" ? "" : state.tile, q = fold(filt.trim());
+  const cur = mode !== "ht" || showAll ? "" : state.tile, q = fold(filt.trim());
   let h = `<div class="lab sec">${W("sec_an")}</div>`;
+  if (!q) h += `<button class="ni ${mode === "ht" && showAll ? "on" : ""}" data-all data-tip="${W("all")}" data-d="${W("all_d")}"><span class="ic">▦</span><span class="tx">${W("all")}</span><span class="bd">${ORDER.length}</span></button>`;
   for (const [ic, nm, rows] of GROUPS) {
     const tiles = rows.filter((r) => DATA.includes(r[0] as TileId) && (!q || fold(`${r[1]} ${r[2]} ${nm[0]} ${nm[1]}`).includes(q)));
     if (!tiles.length) continue;
     const name = esc(nm[en() ? 1 : 0]);
     if (rows.length === 1) {
       const id = rows[0][0];
-      h += `<button class="ni ix ${id === cur ? "on" : ""}" data-t="${id}" data-tip="${name}"><span class="ic">${ic}</span><span class="tx">${name}</span></button>`;
+      h += `<button class="ni ix ${id === cur ? "on" : ""}" data-t="${id}" data-tip="${name}" data-d="${esc(rows[0][en() ? 4 : 3])}"><span class="ic">${ic}</span><span class="tx">${name}</span></button>`;
       continue;
     }
     const open = !!q || openG === nm[0], has = tiles.some((r) => r[0] === cur);
-    h += `<button class="ni grp${has && !open ? " on" : ""}${has ? " has" : ""}" data-g="${esc(nm[0])}" data-tip="${name}"><span class="ic">${ic}</span><span class="tx">${name}</span>` +
+    h += `<button class="ni grp${has && !open ? " on" : ""}${has ? " has" : ""}" data-g="${esc(nm[0])}" data-tip="${name}" data-d="${tiles.length} ${W("tiles")}"><span class="ic">${ic}</span><span class="tx">${name}</span>` +
       `<span class="bd">${tiles.length}</span><span class="chev">${open ? "▴" : "▾"}</span></button>` +
       `<div class="sub"${open ? "" : " hidden"}>${tiles.map((r) => `<button class="ix ${r[0] === cur ? "on" : ""}" data-t="${r[0]}">${esc(r[en() ? 2 : 1])}</button>`).join("")}</div>`;
   }
   h += `<div class="lab sec">${W("sec_de")}</div><div id="mode">` +
-    `<button class="ni ${mode === "dg" ? "on" : ""}" data-m="dg" data-tip="${W("diagram")}"><span class="ic">⧉</span><span class="tx">${W("diagram")}</span>${mode === "dg" ? "" : `<span class="new">${W("new")}</span>`}</button>` +
-    `<button class="ni ${mode === "dx" ? "on" : ""}" data-m="dx" data-tip="${W("massing")}"><span class="ic">▲</span><span class="tx">${W("massing")}</span></button></div>`;
+    `<button class="ni ${mode === "dg" ? "on" : ""}" data-m="dg" data-tip="${W("diagram")}" data-d="${W("d_dg")}"><span class="ic">⧉</span><span class="tx">${W("diagram")}</span>${mode === "dg" ? "" : `<span class="new">${W("new")}</span>`}</button>` +
+    `<button class="ni ${mode === "dx" ? "on" : ""}" data-m="dx" data-tip="${W("massing")}" data-d="${W("d_dx")}"><span class="ic">▲</span><span class="tx">${W("massing")}</span></button></div>`;
   const nav = $("idx");
   nav.innerHTML = h;
+  nav.querySelector<HTMLButtonElement>("[data-all]")?.addEventListener("click", () => { if (mode !== "ht") setMode("ht"); setAll(true); });
   nav.querySelectorAll<HTMLButtonElement>("[data-t]").forEach((b) => b.addEventListener("click", () => {
     if (mode !== "ht") setMode("ht");
     go(b.dataset.t as TileId);
@@ -370,6 +373,37 @@ function drawIndex() {
   }));
   nav.querySelector<HTMLButtonElement>('[data-m="dx"]')!.addEventListener("click", () => state.site && setMode(mode === "dx" ? "ht" : "dx"));
   nav.querySelector<HTMLButtonElement>('[data-m="dg"]')!.addEventListener("click", () => state.site && setMode(mode === "dg" ? "ht" : "dg"));
+}
+// ---------- sidebar hover (v0.2.1, Anh chose 3-1): one pill slides to the item under the pointer;
+// collapsed: a floating tooltip (name + one line) — fixed to the window, so the scrolling list cannot clip it ----------
+{
+  const sb = $("sb"), pill = $("sb-pill"), tip = $("sbtip"), navl = $("idx");
+  let shown = false;
+  const hide = () => { pill.classList.remove("on"); shown = false; tip.hidden = true; };
+  const showTip = (el: HTMLElement) => {
+    const n = el.dataset.tip;
+    if (!sb.classList.contains("mini") || !n) return void (tip.hidden = true);
+    tip.innerHTML = `<b>${esc(n)}</b>${el.dataset.d ? `<small>${esc(el.dataset.d)}</small>` : ""}`;
+    const r = el.getBoundingClientRect();
+    tip.style.left = `${r.right + 12}px`; tip.style.top = `${r.top + r.height / 2}px`; tip.hidden = false;
+  };
+  const to = (el: HTMLElement) => {
+    const r = el.getBoundingClientRect(), s = sb.getBoundingClientRect();
+    if (!shown) pill.style.transition = "none"; // first item: appear in place, then slide between items
+    pill.style.transform = `translate(${r.left - s.left - sb.clientLeft}px, ${r.top - s.top - sb.clientTop}px)`;
+    pill.style.width = `${r.width}px`; pill.style.height = `${r.height}px`; pill.style.borderRadius = getComputedStyle(el).borderRadius;
+    if (!shown) { void pill.offsetWidth; pill.style.transition = ""; }
+    pill.classList.add("on"); shown = true;
+    showTip(el);
+  };
+  sb.addEventListener("mouseover", (e) => {
+    const el = (e.target as HTMLElement).closest<HTMLElement>(".ni, .ix");
+    if (el && sb.contains(el) && !(el as HTMLButtonElement).disabled) to(el);
+  });
+  sb.addEventListener("mouseleave", hide);
+  navl.addEventListener("scroll", hide, { passive: true });
+  // after a click the list is redrawn (or the bar collapses): follow the item now under the pointer
+  sb.addEventListener("click", () => requestAnimationFrame(() => { const el = [...sb.querySelectorAll<HTMLElement>(".ni:hover, .ix:hover")].pop(); hide(); if (el) to(el); }));
 }
 const DLAB_EN: Record<string, string> = { "03-21": "21 Mar", "06-21": "21 Jun", "09-23": "23 Sep", "12-21": "21 Dec" };
 /** The tile's description (approved word table); the sun sheet names the date it is drawn for. */
@@ -447,8 +481,24 @@ function wireInfo(root: HTMLElement) {
     refreshTile(id);
   }));
 }
+/** "All sheets": the sheets as a pin-up board (2 rows), group number on each; click opens the sheet. */
+function drawAll() {
+  const gi = (id: TileId) => GROUPS.findIndex((g) => g[2].some((r) => r[0] === id));
+  $("all").innerHTML = `<div class="all-hd"><b>${W("all")}</b><small><span class="pn">${esc(siteName(state.point?.name))}</span> · ${ORDER.length} ${W("tiles")} · ${W("all_hint")}</small></div>` +
+    `<div class="all-gr" style="--n:${Math.ceil(ORDER.length / 2)}">${ORDER.map((id, k) => `<button class="ac${id === state.tile ? " cur" : ""}" data-t="${id}" title="${esc(descOf(id))}">` +
+      `<img src="${thumbs.get(id) ?? thumb(id)}" alt=""><span class="c"><span class="chip g${gi(id)}">${String(k + 1).padStart(2, "0")}</span><span class="nm">${esc(title(id))}</span></span></button>`).join("")}</div>`;
+  $("all").querySelectorAll<HTMLButtonElement>("[data-t]").forEach((b) => b.addEventListener("click", () => go(b.dataset.t as TileId)));
+}
+function setAll(v: boolean) {
+  showAll = v;
+  document.body.dataset.all = v ? "1" : "";
+  $("all").hidden = !(v && mode === "ht");
+  if (v) drawAll();
+  drawIndex();
+}
 function refreshTile(id: TileId) {
   thumb(id);
+  if (showAll) drawAll();
   drawHero();
   drawIndex();
   if (!$("lbx").hidden) drawLb();
@@ -463,6 +513,7 @@ function drawHero() {
 }
 function go(id: TileId) {
   state.tile = id;
+  if (showAll) { showAll = false; document.body.dataset.all = ""; $("all").hidden = true; }
   const g = ROW.get(id)?.g;
   if (g && g[2].length > 1) openG = g[1][0];
   drawHero();
@@ -535,7 +586,7 @@ function setting(k: "style" | "lang", v: string, remember = true) {
   if (k === "lang") say(""); // a status line is a finished sentence in the old language: drop it rather than leave it untranslated
   if (k === "lang" && state.point) $("s-name").textContent = siteName(state.point.name);
   if (k === "lang" && state.site) drawFacts();
-  if (state.site) (DATA.forEach(thumb), drawHero(), drawIndex(), ($<HTMLImageElement>("mini").src = thumbs.get("buildings") ?? ""), !$("lbx").hidden && drawLb());
+  if (state.site) (DATA.forEach(thumb), drawHero(), drawIndex(), showAll && drawAll(), ($<HTMLImageElement>("mini").src = thumbs.get("buildings") ?? ""), !$("lbx").hidden && drawLb());
   if (pv) k === "style" ? pv.setStyle() : pv.setLang();
   if (dv) k === "style" ? dv.setStyle() : dv.setLang();
 }
@@ -792,6 +843,7 @@ function setMode(m: "ht" | "dx" | "dg") {
   document.body.dataset.mode = m;
   $("pro").hidden = m !== "dx";
   $("dg").hidden = m !== "dg";
+  $("all").hidden = !(m === "ht" && showAll);
   if (m === "dg" && state.site) openDiagram().then((v) => v.proposalChanged());
   if (state.site) drawIndex();
   if (m === "dx" && state.site && !pv) {

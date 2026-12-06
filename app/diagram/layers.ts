@@ -54,6 +54,18 @@ export const DPAL = {
 /** Default layers, top → bottom (mock 6d), and the ones the panel offers to tick. */
 export const DEFAULT_KEYS = ["bld", "roads", "green", "ground"];
 export const EXTRA_KEYS = ["use", "facilities", "highrise", "trees", "sun", "walking", "proposal"];
+/** Stack tier, top = high (v0.2.1, Anh 06.12: "diagram luôn hợp lý về thứ tự"): 6 proposed massing · 5 buildings ·
+ *  4 flat analysis layers · 3 streets · 2 green and water · 1 ground. A sheet added from the 2D view without a tier is analysis (4). */
+const TIER: Record<string, number> = {
+  proposal: 6, bld: 5, buildings: 5, height: 5, highrise: 5, lowrise: 5,
+  roads: 3, block: 3, green: 2, trees: 2, ground: 1, terrain: 1,
+};
+export const tierOf = (k: string) => TIER[k] ?? 4;
+/** Top → bottom: by tier, then by catalog order (default layers before the extra ones). */
+export function sortLayers(keys: string[], catalog: string[]): string[] {
+  const at = (k: string) => { const i = catalog.indexOf(k); return i < 0 ? catalog.length : i; };
+  return [...new Set(keys)].sort((a, b) => tierOf(b) - tierOf(a) || at(a) - at(b));
+}
 /** Tile of each layer key (any other data tile can join through "Thêm lớp": its key is its tile id). */
 const TILE_OF: Record<string, TileId> = { roads: "roads", green: "green" };
 /** A layer shows its own theme: faint context buildings and base map off where the tile lets the User switch them. */

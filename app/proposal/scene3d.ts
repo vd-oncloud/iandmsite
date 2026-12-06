@@ -6,7 +6,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { hiddenIds, massRing } from "../core/proposal.ts";
-import type { Editor } from "./editor.ts";
+import { Chip, ringCentroid, type Editor } from "./editor.ts";
 
 type Pt = [number, number];
 export const polysOf = (g: any): Pt[][][] => (g?.type === "Polygon" ? [g.coordinates] : g?.type === "MultiPolygon" ? g.coordinates : []);
@@ -72,6 +72,11 @@ export class Scene3D {
   private sc = new THREE.Scene(); private pal: Pal;
   private mats: Record<string, THREE.Material> = {};
   private bld!: THREE.Mesh; private bldIdx!: Uint32Array; private ranges: [number, number][] = []; private ids: string[] = []; private hidKey = "\u0000";
+  /** drawn index buffer → building: [first index, count, building #] in draw order (hidden buildings left out) */
+  private cur: [number, number, number][] = [];
+  /** roof under the pointer (Phác, Select / Height tool): "m:<mass id>" | "b:<building #>"; its light roof sits in hl */
+  private hov: string | null = null; private hovAt: { c: THREE.Vector3; txt: [string, string] } | null = null;
+  private hl = new THREE.Group(); private chip: Chip; hoverMs = 0;
   private hid = new THREE.Group(); private masses = new THREE.Group(); private over = new THREE.Group();
   private hemi: THREE.HemisphereLight; private sun: THREE.DirectionalLight;
   private raf = 0; private ro: ResizeObserver; private ray = new THREE.Raycaster();
@@ -88,13 +93,15 @@ export class Scene3D {
     this.cam = new THREE.PerspectiveCamera(34, 1, 1, 8000);
     this.ctl = new OrbitControls(this.cam, this.r.domElement);
     this.ctl.maxPolarAngle = 88 * rad; this.ctl.minDistance = 30; this.ctl.maxDistance = 3000;
-    this.ctl.addEventListener("change", () => this.req());
+    // orbit / pan / zoom hides the roof chip (it comes back on the next move)
+    this.ctl.addEventListener("change", () => { if (this.hov) this.setHover(null, false); this.req(); });
     this.hemi = new THREE.HemisphereLight(0xffffff, this.pal.hemi, this.pal.hemiI);
     this.sun = new THREE.DirectionalLight(0xfff4e0, this.pal.sunI);
     const R = (site.frame?.radius_m ?? 400) + 60;
     Object.assign(this.sun.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 10, far: 4000 });
     this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -0.0005; this.sun.shadow.camera.updateProjectionMatrix();
-    this.sc.add(this.hemi, this.sun, this.sun.target, this.hid, this.masses, this.over);
+    this.sc.add(this.hemi, this.sun, this.sun.target, this.hid, this.masses, this.over, this.hl);
+    this.chip = new Chip(host);
     this.build();
     this.setSun(null);
     this.ro = new ResizeObserver(() => this.resize());
@@ -104,10 +111,11 @@ export class Scene3D {
     host.addEventListener("pointerdown", (e) => this.down(e), true);
     host.addEventListener("pointermove", (e) => this.move(e), true);
     host.addEventListener("pointerup", (e) => this.up(e), true);
+    host.addEventListener("pointerleave", () => this.setHover(null));
     host.addEventListener("dblclick", (e) => { if (this.ed.draftLen >= 3) (e.preventDefault(), this.ed.finishDraft()); });
   }
   dispose() {
-    cancelAnimationFrame(this.raf); this.ro.disconnect(); this.ctl.dispose();
+    cancelAnimationFrame(this.raf); this.ro.disconnect(); this.ctl.dispose(); this.chip.remove();
     this.sc.traverse((o: any) => o.geometry?.dispose?.());
     Object.values(this.mats).forEach((m) => m.dispose());
     this.r.dispose(); this.r.forceContextLoss?.(); this.r.domElement.remove();
@@ -136,6 +144,7 @@ export class Scene3D {
       for (const poly of polysOf(b.footprint)) prism(poly, b.height_m, 0, Pp, N, I);
       this.ranges.push([i0, I.length - i0]); this.ids.push(b.id);
     }
+    this.cur = this.ranges.map(([a, c], i) => [a, c, i]);
     const g = geomOf(Pp, N, I);
     this.bldIdx = Uint32Array.from(I);
     this.bld = new THREE.Mesh(g, this.mat("bld", () => new THREE.MeshLambertMaterial({ color: P.bld })));
@@ -180,16 +189,18 @@ export class Scene3D {
   /** Masses, boundary, hidden buildings, draft line: after any edit (C1 counts this). */
   update() {
     const t0 = performance.now(), P = this.pal, p = this.ed.p, fh = p.floor_height_m;
+    this.setHover(null, false);
     const hid = new Set(hiddenIds(this.site, p)), key = [...hid].join(",");
     if (key !== this.hidKey) {
       this.hidKey = key;
       const out = new Uint32Array(this.bldIdx.length);
       let n = 0;
       const lines: number[] = [];
+      this.cur = [];
       for (let i = 0; i < this.ranges.length; i++) {
         const [a, c] = this.ranges[i];
         if (hid.has(this.ids[i])) continue;
-        out.set(this.bldIdx.subarray(a, a + c), n); n += c;
+        out.set(this.bldIdx.subarray(a, a + c), n); this.cur.push([n, c, i]); n += c;
       }
       for (const b of this.site.buildings) if (hid.has(b.id)) for (const poly of polysOf(b.footprint)) for (const r of poly) { const q = open(r); for (let i = 0; i < q.length; i++) { const a = q[i], c = q[(i + 1) % q.length]; lines.push(a[0], 0.25, -a[1], c[0], 0.25, -c[1]); } }
       this.bld.geometry.setIndex(new THREE.BufferAttribute(out.subarray(0, n), 1));
@@ -280,7 +291,13 @@ export class Scene3D {
   }
   private move(e: PointerEvent) {
     const d = this.drag;
-    if (!d) { if (this.ed.draftLen || this.ed.tool === "ranh" || this.ed.tool === "poly") { const { at } = this.hit(e); this.ed.extHover(at, this.ppm(at), e.altKey); } return; }
+    if (!d) {
+      if (this.ed.draftLen || this.ed.tool === "ranh" || this.ed.tool === "poly") { const { at } = this.hit(e); this.ed.extHover(at, this.ppm(at), e.altKey); }
+      else if (!e.buttons && this.ed.view === "phac" && (this.ed.tool === "sel" || this.ed.tool === "h")) this.hoverAt(e);
+      else if (this.hov) this.setHover(null);
+      return;
+    }
+    if (this.hov) this.setHover(null);
     if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4) d.moved = true;
     if (d.took) { const { at } = this.hit(e); this.ed.extMove(at, e.clientY, e.shiftKey); }
   }
@@ -290,6 +307,60 @@ export class Scene3D {
     if (!d) return;
     const { at, id } = this.hit(e);
     this.ed.extUp(at, id, d.moved, d.took, this.ppm(at), e.altKey);
+  }
+  // ---------- hover: light the roof under the pointer + chip (v0.2.1) ----------
+  /** The nearest roof / wall under the pointer: a proposed mass, else an existing building in front of it. */
+  private hoverAt(e: PointerEvent) {
+    const t0 = performance.now(), b = this.r.domElement.getBoundingClientRect();
+    this.ray.setFromCamera(new THREE.Vector2(((e.clientX - b.left) / b.width) * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1), this.cam);
+    const m = this.ray.intersectObjects(this.masses.children, false)[0], x = this.ray.intersectObject(this.bld, false)[0];
+    let key: string | null = null;
+    if (m && (!x || m.distance <= x.distance + 0.01)) key = `m:${m.object.userData.id}`;
+    else if (x?.faceIndex != null) { const i = this.bldAt(x.faceIndex * 3); if (i >= 0) key = `b:${i}`; }
+    this.hoverMs = performance.now() - t0;
+    if (key !== this.hov) this.setHover(key);
+  }
+  /** Building # of a position in the drawn index buffer (binary search over cur). */
+  private bldAt(k: number): number {
+    let lo = 0, hi = this.cur.length - 1;
+    while (lo <= hi) { const mid = (lo + hi) >> 1, [a, c, i] = this.cur[mid]; if (k < a) hi = mid - 1; else if (k >= a + c) lo = mid + 1; else return i; }
+    return -1;
+  }
+  private setHover(key: string | null, draw = true) {
+    if (key === this.hov && (key || !this.chip.on)) return;
+    this.hov = key; this.hovAt = null; this.clear(this.hl); this.chip.hide();
+    if (key) {
+      let polys: Pt[][][] = [], h = 0, txt: [string, string] = ["", ""], col = "#ffd27a", op = 0.55;
+      if (key[0] === "m") {
+        const m = this.ed.p.masses.find((q: any) => q.id === key.slice(2));
+        if (m) (polys = [[massRing(m)]]), (h = m.height_m ?? m.floors * this.ed.p.floor_height_m), (txt = this.ed.chipOf(m));
+      } else {
+        const b = this.site.buildings.find((q: any) => q.id === this.ids[Number(key.slice(2))]);
+        if (b) (polys = polysOf(b.footprint)), (h = b.height_m), (txt = this.ed.chipOfBld(b)), (col = "#9fd0ff"), (op = 0.45);
+      }
+      if (polys.length) {
+        // light roof just above the real one (no z-fight); its outline drawn through whatever stands in front (sketch p1),
+        // so a roof half hidden by a neighbour still reads as one building
+        const fill = this.mat(`hl${col}`, () => new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+        this.hl.add(new THREE.Mesh(flat(polys, h + 0.05), fill));
+        for (const poly of polys) {
+          const r = open(poly[0]), g = new THREE.BufferGeometry().setFromPoints([...r, r[0]].map(([px, py]) => new THREE.Vector3(px, h + 0.08, -py)));
+          const l = new THREE.Line(g, this.mat(`hll${col}`, () => new THREE.LineBasicMaterial({ color: col, depthTest: false, transparent: true, opacity: 0.95 })));
+          l.renderOrder = 10; this.hl.add(l);
+        }
+        const c = ringCentroid(polys[0][0]);
+        this.hovAt = { c: new THREE.Vector3(c[0], h, -c[1]), txt };
+        this.placeChip();
+      }
+    }
+    if (draw) this.req();
+  }
+  private placeChip() {
+    const a = this.hovAt;
+    if (!a) return this.chip.hide();
+    const v = a.c.clone().project(this.cam), w = this.r.domElement.clientWidth, hh = this.r.domElement.clientHeight;
+    if (v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1) return this.chip.hide();
+    this.chip.show(((v.x + 1) / 2) * w, ((1 - v.y) / 2) * hh, a.txt);
   }
   /** Screen px per ground metre at a ground point (the larger of the two axes): snap radii stay in px in 3D. */
   private ppm(at: Pt | null): number {

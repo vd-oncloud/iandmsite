@@ -64,7 +64,7 @@ export class ProposalView {
       <input type="file" id="pe-json" accept=".json,application/json" hidden>`;
     this.ed = new Editor(this.$("pe-canvas"), h.site, this.p, {
       style: h.style(), onChange: (w) => this.onEd(w),
-      words: () => ({ fl: this.en ? "F" : "T", mass: this.w("mass") }),
+      words: () => ({ fl: this.en ? "F" : "T", mass: this.w("mass"), floors: this.en ? "floors" : "tầng", roof: this.en ? "roof" : "mái", existing: this.en ? "Existing building" : "Nhà hiện trạng", en: this.en }),
       pad: () => this.pad2d(),
       tight: () => this.big === "3d",
     });

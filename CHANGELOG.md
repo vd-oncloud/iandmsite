@@ -1,5 +1,26 @@
 # Changelog
 
+## v0.2.1 — 2026-12-06
+
+Faster to find a sheet, easier to pick and snap on the Proposal plan, and roof levels on hover.
+
+### Workspace
+- **All sheets** board: the sheets pinned up in two rows with their group number; a click opens the sheet.
+- The sidebar highlight slides to the item under the pointer; when the sidebar is collapsed, the item name floats beside its icon.
+
+### Proposal mode
+- Orange next-step button on every step (Sketch → Lock → Compare), label centred.
+- Grouped toolbar: Select | Boundary | Box, Polygon, Height | Delete, then undo and view buttons.
+- **Picking on the plan:** a press takes the nearest handle within 12 px (vertices, corners and the rotation knob before edge midpoints); an edit starts only after 4 px of movement, so a click never moves anything; the grabbed point keeps its offset to the pointer; the handle a press would take lights up on hover.
+- **Snap** while drawing and dragging, in plan and 3D: to a vertex within 12 px (square), else to an edge within 8 px (diamond). Hold `Alt` to draw freely.
+- **Roof levels on hover:** in 3D, the roof under the pointer lights up with a label — a proposed mass ("Tower · 20 floors / roof +66.0 m") or an existing building ("Existing building / roof +20.5 m · ~6 floors"); on the plan, a mass under the pointer gets a light outline and the same label. Sketch step, Select and Height tools only; hidden while orbiting.
+
+### Exploded diagram
+- Layers order themselves: massing on top, ground below (by tier, then catalogue order), whatever order they are ticked in.
+
+### Developers
+- `scripts/do_bat_diem.py` measures picking and snapping in the browser (hit rate at 6–10 px off a handle: 0–58 % before, 100 % after).
+
 ## v0.2.0 — 2026-12-06
 
 A new workspace, a square site frame, exploded diagrams and a rebuilt Proposal mode.

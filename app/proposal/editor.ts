@@ -32,6 +32,28 @@ export function ringCentroid(r: Pt[]): Pt {
 }
 const close = (pts: Pt[]): Pt[] => [...pts, [pts[0][0], pts[0][1]]];
 
+/** Hover chip (v0.2.1, sketch 06.12 p1 / p3): a white dot on the roof and a dark label beside it — "Tháp · 20 tầng" /
+ *  "mái +66,0 m". HTML in the view host, pointer-events off; flips to the left near the right edge. Shared by 2D and 3D. */
+export class Chip {
+  private el = document.createElement("div"); private dot = document.createElement("div");
+  private t = document.createElement("b"); private s = document.createElement("small");
+  constructor(private host: HTMLElement) {
+    this.el.className = "pe-chip"; this.dot.className = "pe-chip-dot";
+    this.el.append(this.t, this.s); this.hide(); host.append(this.dot, this.el);
+  }
+  get on() { return this.el.style.display !== "none"; }
+  show(x: number, y: number, [t, s]: [string, string]) {
+    if (this.t.textContent !== t) this.t.textContent = t;
+    if (this.s.textContent !== s) this.s.textContent = s;
+    this.el.style.display = this.dot.style.display = "";
+    this.dot.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+    const w = this.el.offsetWidth, W = this.host.clientWidth, left = x + 14 + w > W - 6 ? x - 14 - w : x + 14;
+    this.el.style.transform = `translate(${left.toFixed(1)}px,${Math.max(4, y - 46).toFixed(1)}px)`;
+  }
+  hide() { this.el.style.display = this.dot.style.display = "none"; }
+  remove() { this.el.remove(); this.dot.remove(); }
+}
+
 /** New, empty Proposal on a site (state sketch, 3,3 m per floor — the app's floor convention). */
 export function newProposal(site: any, name = "Đề xuất 1"): any {
   return {
@@ -61,7 +83,7 @@ type Drag =
 export type EditorOpts = {
   style: "paper" | "dark"; onChange: (what: "geom" | "sel" | "tool" | "view" | "draft") => void;
   /** floors suffix on the plan ("T" / "F") and the label of a new mass ("Khối" / "Mass") */
-  words: () => { fl: string; mass: string };
+  words: () => { fl: string; mass: string; floors: string; roof: string; existing: string; en: boolean };
   /** room kept free by floating panels, px [left, top, right, bottom]: fit centres in the rest, scale bar sits inside */
   pad: () => [number, number, number, number];
   /** the plan sits in the small corner view: frame the boundary + masses tight (as sketch 2c), no 250 m floor */
@@ -82,6 +104,8 @@ export class Editor {
   /** handles drawn last frame (svg px), the one under the pointer, the snap target shown */
   private hp: { h: string; x: number; y: number; mid: boolean }[] = []; private hot: string | null = null;
   private snapMark: { p: Pt; e: boolean } | null = null;
+  /** mass under the pointer (Select / Height tool, not on a handle): outline + chip */
+  private hov: string | null = null; private chip!: Chip;
   constructor(host: HTMLElement, site: any, p: any, private o: EditorOpts) {
     this.host = host; this.site = site; this.p = p; this.pal = PAL[o.style];
     host.innerHTML = "";
@@ -91,6 +115,7 @@ export class Editor {
       <rect class="pe-bg" x="0" y="0" width="100%" height="100%"/><g class="pe-m"></g><g class="pe-s"></g>`;
     this.gm = this.svg.querySelector(".pe-m")!; this.gs = this.svg.querySelector(".pe-s")!;
     host.append(this.svg);
+    this.chip = new Chip(host);
     this.buildBase();
     new ResizeObserver(() => this.resize()).observe(host);
     this.resize(); this.fit();
@@ -100,7 +125,7 @@ export class Editor {
     this.svg.addEventListener("pointercancel", () => (this.drag = null));
     this.svg.addEventListener("dblclick", (e) => { if (this.draft.length >= 3) (e.preventDefault(), this.finishDraft()); });
     this.svg.addEventListener("wheel", (e) => this.wheel(e), { passive: false });
-    this.svg.addEventListener("pointerleave", () => { this.hover = null; if (this.draft.length) this.req(); });
+    this.svg.addEventListener("pointerleave", () => { this.hover = null; if (this.draft.length || this.hov) (this.hov = null), this.req(); });
     // Alt = no snap (as in Rhino); releasing Alt alone would put the focus on the browser menu (Chrome / Windows)
     const alt = (e: KeyboardEvent) => { if (e.key !== "Alt") return; if (!this.host.isConnected) return window.removeEventListener("keyup", alt); if (this.view === "phac") e.preventDefault(); };
     window.addEventListener("keyup", alt);
@@ -156,13 +181,13 @@ export class Editor {
   setStyle(style: "paper" | "dark") { this.pal = PAL[style]; this.paint(); this.shadowKey = ""; this.req(); }
   setView(v: View) {
     if (v === this.view) return;
-    this.view = v; this.drag = null; this.draft = [];
+    this.view = v; this.drag = null; this.draft = []; this.hov = null;
     if (v !== "phac") { this.tool = "sel"; }
     this.paint(); this.shadowKey = ""; this.req(); this.o.onChange("view");
   }
   /** Sun for the locked views (shadow offset per metre of height). */
   setSun(vec: Pt, up: boolean) { this.sun = { vec, up }; this.shadowKey = ""; this.req(); }
-  setTool(t: Tool) { this.tool = t; this.draft = []; this.hot = null; this.snapMark = null; this.svg.style.cursor = ""; if (t !== "sel") this.sel = null; this.svg.dataset.tool = t; this.req(); this.o.onChange("tool"); }
+  setTool(t: Tool) { this.tool = t; this.draft = []; this.hot = null; this.snapMark = null; this.hov = null; this.svg.style.cursor = ""; if (t !== "sel") this.sel = null; this.svg.dataset.tool = t; this.req(); this.o.onChange("tool"); }
   select(id: string | null) { this.sel = id; this.req(); this.o.onChange("sel"); }
   get mass(): any { return this.p.masses.find((m: any) => m.id === this.sel); }
 
@@ -372,9 +397,11 @@ export class Editor {
   /** Pointer moving with no button: light the handle that a press would take; show the snap target of the drawing tools. */
   private hoverAt(e: PointerEvent, sx: number, sy: number, at: Pt) {
     if (this.view !== "phac") return;
-    if (this.tool === "sel") {
-      const h = this.pick(sx, sy);
-      if (h !== this.hot) { this.hot = h; this.svg.style.cursor = h ? (h === "rot" ? "grab" : h[0] === "i" ? "copy" : "move") : ""; this.req(); }
+    if (this.tool === "sel" || this.tool === "h") {
+      const h = this.tool === "sel" ? this.pick(sx, sy) : null;
+      // the mass under the pointer (topmost drawn = the taller one), unless a handle would take the press
+      const id = h || e.buttons ? null : ((e.target as Element).closest?.("[data-m]")?.getAttribute("data-m") ?? null);
+      if (h !== this.hot || id !== this.hov) { this.hot = h; this.hov = id; if (this.tool === "sel") this.svg.style.cursor = h ? (h === "rot" ? "grab" : h[0] === "i" ? "copy" : "move") : ""; this.req(); }
       return;
     }
     if (this.tool !== "ranh" && this.tool !== "poly" && this.tool !== "box") return;
@@ -534,6 +561,7 @@ export class Editor {
     this.gm.querySelector(".dyn")!.innerHTML = g;
     // screen layer: handles, dimensions, labels, draft
     this.gs.innerHTML = this.screenLayer(ms);
+    this.placeChip();
     this.lastMs = performance.now() - t0;
     if (this.emitGeom) { this.emitGeom = false; this.o.onChange("geom"); }
     const dk = `${this.draft.length}|${this.hover}`;
@@ -542,7 +570,28 @@ export class Editor {
     if (this.drag && this.drag.k !== "pan" && this.drag.k !== "click") this.maxDragMs = Math.max(this.maxDragMs, performance.now() - (this.lastDragT0 || t0));
   }
   private draftKey = "";
-  private hOf = (m: any) => m.height_m ?? (m.floors ?? 1) * this.p.floor_height_m;
+  /** The hovered mass while nothing is pressed (Phác only). */
+  private get hovMass() { return this.hov && !this.drag && this.view === "phac" ? (this.p.masses.find((m: any) => m.id === this.hov) ?? null) : null; }
+  /** Chip at the upper-right corner of the hovered mass on screen, pulled 10 px inside. */
+  private placeChip() {
+    const m = this.hovMass;
+    if (!m) return this.chip.hide();
+    const ring = massRing(m).map((p) => this.toS(p)), c = this.toS(ringCentroid(massRing(m)));
+    const q = ring.reduce((a, p) => (p[0] - p[1] > a[0] - a[1] ? p : a)), L = Math.hypot(c[0] - q[0], c[1] - q[1]) || 1, d = Math.min(10, L / 2);
+    this.chip.show(q[0] + ((c[0] - q[0]) / L) * d, q[1] + ((c[1] - q[1]) / L) * d, this.chipOf(m));
+  }
+  private nf(x: number) { return x.toLocaleString(this.o.words().en ? "en-US" : "vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 }); }
+  /** Chip text of a proposed mass: "Tháp · 20 tầng" / "mái +66,0 m" (height given in metres: "~N tầng"). */
+  chipOf(m: any): [string, string] {
+    const w = this.o.words(), h = this.hOf(m), fl = m.floors != null ? `${m.floors}` : `~${Math.max(1, Math.round(h / this.p.floor_height_m))}`;
+    return [`${m.label ?? m.id} · ${fl} ${w.floors}`, `${w.roof} +${this.nf(h)} m`];
+  }
+  /** Chip text of an existing building: "Nhà hiện trạng" / "mái +20,5 m · ~6 tầng" (floors estimated at the plan's floor height). */
+  chipOfBld(b: any): [string, string] {
+    const w = this.o.words();
+    return [w.existing, `${w.roof} +${this.nf(b.height_m)} m · ~${Math.max(1, Math.round(b.height_m / this.p.floor_height_m))} ${w.floors}`];
+  }
+  private hOf =(m: any) => m.height_m ?? (m.floors ?? 1) * this.p.floor_height_m;
   private massOnMass = "";
   /** Shadows in the locked views: ground + lower roofs (chot), or only the difference (so). Prisms near the view only. */
   private drawShadows() {
@@ -602,6 +651,12 @@ export class Editor {
       const L = Math.hypot(mx - cx, my - cy) || 1, ox = ((mx - cx) / L) * 14, oy = ((my - cy) / L) * 14;
       return `<text x="${n(mx + ox)}" y="${n(my + oy + 4)}" text-anchor="middle" font-size="11" fill="${P.acc}" ${font} pointer-events="none" style="paint-order:stroke" stroke="${P.bg}" stroke-width="3">${f1(Math.hypot(b[0] - a[0], b[1] - a[1])).replace(".", ",")} m</text>`;
     };
+    // hovered mass: light outline under the labels and handles (chip: placeChip)
+    const hm = this.hovMass;
+    if (hm) {
+      const hi = this.pal === PAL.dark ? "#ffd27a" : "#c26a00";
+      o += `<path d="M${massRing(hm).map((p) => S(p).map(n).join(",")).join("L")}Z" fill="${hi}" fill-opacity=".25" stroke="${hi}" stroke-width="2.5" stroke-linejoin="round" pointer-events="none"/>`;
+    }
     // labels: floors on every mass (locked: white on accent, as the mockup)
     for (const { m, ring } of ms) {
       const c = S(ringCentroid(ring));

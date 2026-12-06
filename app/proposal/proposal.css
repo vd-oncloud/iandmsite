@@ -98,7 +98,7 @@ input.tg:checked::after { left: 14px; }
 .pe-card .note { font-size: 12px; color: var(--gl-mut); line-height: 1.5; margin: 8px 0 0; }
 .pe-card .note:empty { display: none; }
 .pe-card .note.mono { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pe-card .go { width: 100%; height: 44px; border-radius: 12px; background: var(--acc-fill); color: #fff; font-weight: 700; font-size: 14px; margin-top: 14px; }
+.pe-card .go { width: 100%; height: 44px; display: flex; align-items: center; justify-content: center; text-align: center; border-radius: 12px; background: var(--acc-fill); color: #fff; font-weight: 700; font-size: 14px; margin-top: 14px; }
 .pe-card .go:disabled { background: var(--gl-hov); color: var(--gl-mut); border: 1px dashed var(--gl-line); }
 .act3 { display: flex; gap: 8px; margin-top: 8px; }
 .act3 button { flex: 1; min-width: 0; height: 36px; padding: 0 6px; border-radius: var(--r3); background: var(--gl-hov); border: 1px solid var(--gl-line); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

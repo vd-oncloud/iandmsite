@@ -898,7 +898,7 @@ if (params.get("p")) {
 
 // dev hook for automated checks: window.__iandm.pick(lon, lat, r, name?) then click "go"
 (window as any).__iandm = {
-  make3dm, json: () => pyDumps(state.site), state, go, svgOf, pv: () => pv, dv: () => dv, setMode, dataTiles: DATA, packs: PACKS, pack: () => PACK,
+  make3dm, json: () => pyDumps(state.site), state, go, svgOf, pv: () => pv, dv: () => dv, setMode, dataTiles: DATA, packs: PACKS, pack: () => PACK, map,
   pick: (lon: number, lat: number, r?: number, name?: string, frame?: "circle" | "square") => {
     if (frame) setFrame(frame);
     if (r) (rIn.value = String(r)), (state.r = r), ($("rv").textContent = sizeText());

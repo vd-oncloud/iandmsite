@@ -1,4 +1,4 @@
-// The 4 tiles with no open data in Vietnam (Q21): Zoning, Special districts, Cadastral, Plot size.
+// The 4 tiles with no open data in Vietnam: Zoning, Special districts, Cadastral, Plot size.
 // They exist in the library so the User sees why and what to do instead — faint buildings to locate the site + a note card.
 import { T } from "../i18n.ts";
 import { footer, frameAndHeader, page, text, type Ctx } from "../chrome.ts";

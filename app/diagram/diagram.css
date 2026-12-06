@@ -1,4 +1,4 @@
-/* Exploded diagram (B10 session 6, mock 5-diagram.html → 6d / 6e / 6f): the diagram is content, solid in the theme's
+/* Exploded diagram : the diagram is content, solid in the theme's
    colours (tile page), between the sidebar and a full-height glass panel (as the Proposal card). Grid 8, radii of style.css. */
 .dg { position: fixed; inset: 0; z-index: 3; color: var(--gl-ink); pointer-events: none; }
 .dg > * { pointer-events: auto; }

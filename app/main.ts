@@ -149,7 +149,7 @@ const maskData = () => ({ type: "Feature", properties: {}, geometry: { type: "Po
 const labData = () => ({ type: "FeatureCollection", features: AREAS.map((p) => ({ type: "Feature",
   properties: { t: `${areaName(p)} · ${W("cov_has")}` }, geometry: { type: "Point", coordinates: labelAt(p) } })) });
 /** Outline paint per theme: dark dims the outside (black veil), light fades it (paper veil) — a dark veil on the light map
- *  greys the glass cards over it below 4.5:1 (B10 contrast check). */
+ *  greys the glass cards over it below 4.5:1 (contrast check: scripts/b10_ui_check.py). */
 function paintCov() {
   if (!map.getLayer("cov-mask")) return;
   const dark = state.style === "dark";
@@ -278,7 +278,7 @@ $("nd-x").addEventListener("click", () => { $("nd").hidden = true; ndAdd = false
 // pick card row "Areas with data on this computer": each area (name, km², wards) + View ↗ (fit) + "＋ Add another area"
 function paintCovRow() {
   const nf = (x: number) => x.toLocaleString(state.lang === "vi" ? "vi-VN" : "en-US", { maximumFractionDigits: 1 });
-  $("cov-n").textContent = F("cov_n", { n: AREAS.length });
+  $("cov-n").textContent = AREAS.length === 1 ? F("cov_n1", {}) : F("cov_n", { n: AREAS.length });
   $("cov-list").innerHTML = AREAS.map((p, i) => {
     const sz = [p.km2 != null ? `${nf(p.km2)} km²` : "", p.wards ? F("cov_wards", { n: p.wards }) : ""].filter(Boolean).join(" · ");
     return `<div class="cov-it"><span>${esc(areaName(p))}</span><span class="mono">${sz}</span><button data-i="${i}">${W("cov_view")} ↗</button></div>`;
@@ -413,7 +413,7 @@ const ORDER = [...GROUPS.flatMap((g) => g[2].map((r) => r[0] as TileId)).filter(
 const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase();
 let openG = ROW.get(state.tile)?.g[1][0] ?? ""; // group open in the sidebar (VI name as key)
 let filt = "";
-let showAll = false; // "All sheets": every sheet on one screen in the middle (v0.2.1, Anh chose 2B)
+let showAll = false; // "All sheets": every sheet on one screen in the middle (v0.2.1)
 function drawFacts() {
   $("facts").innerHTML = siteFacts(state.site, state.lang).map((f) => `<div><b>${esc(f.v)}</b><span>${esc(f.k)}</span></div>`).join("");
 }
@@ -457,7 +457,7 @@ function drawIndex() {
   nav.querySelector<HTMLButtonElement>('[data-m="dx"]')!.addEventListener("click", () => state.site && setMode(mode === "dx" ? "ht" : "dx"));
   nav.querySelector<HTMLButtonElement>('[data-m="dg"]')!.addEventListener("click", () => state.site && setMode(mode === "dg" ? "ht" : "dg"));
 }
-// ---------- sidebar hover (v0.2.1, Anh chose 3-1): one pill slides to the item under the pointer;
+// ---------- sidebar hover (v0.2.1): one pill slides to the item under the pointer;
 // collapsed: a floating tooltip (name + one line) — fixed to the window, so the scrolling list cannot clip it ----------
 {
   const sb = $("sb"), pill = $("sb-pill"), tip = $("sbtip"), navl = $("idx");
@@ -938,7 +938,7 @@ function setMode(m: "ht" | "dx" | "dg") {
     if (pendingP) { pv.load(pendingP); pendingP = null; }
   }
 }
-// ---------- Exploded diagram (B10 session 6; sidebar "Diagram tách lớp"; "Thêm lớp" on a sheet) ----------
+// ---------- Exploded diagram (sidebar "Diagram tách lớp"; "Thêm lớp" on a sheet) ----------
 const lockedP = () => (pv && pv.step === "chot" && pv.p.masses.length ? pv.doc() : null);
 async function openDiagram(): Promise<DiagramView> {
   if (dv) return dv;

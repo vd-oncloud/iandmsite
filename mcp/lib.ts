@@ -126,7 +126,7 @@ export class Session {
       gazetteer_entries: this.gazetteer().length,
       chips: CHIPS.map(([name, lat, lon]) => ({ name, lat, lon, in_pack: insideExtent(m, lon, lat) })),
       radius_m: { min: R_MIN, max: R_MAX, step: R_STEP, default: 400 },
-      other_regions: "Gói khác: tự dựng bằng pipeline (README mục Pipeline). · Other regions: build a pack with the pipeline.",
+      other_regions: "Gói khác: tự dựng bằng pipeline (docs/tu-dung-vung.md). · Other regions: build a pack with the pipeline (docs/build-your-area.md).",
     };
   }
 

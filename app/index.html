@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" />
   <link rel="stylesheet" href="./style.css" />
-  <!-- theme before first paint: remembered choice, else the machine's light/dark setting (B10, Anh 06.12) -->
+  <!-- theme before first paint: remembered choice, else the machine's light/dark setting -->
   <script>
     try {
       const q = new URLSearchParams(location.search).get("theme"), m = q || localStorage.getItem("iandm.theme");
@@ -46,7 +46,7 @@
     <div class="hint" id="hint">Bấm vào bản đồ, gõ tên đường / địa danh, hoặc kéo chấm đỏ để dời khu đất.</div>
     <button class="back" id="back" hidden>← <span data-u="back_set">Về bộ tấm đang xem</span></button>
   </section>
-  <!-- pick: a point outside every pack on this machine → how to build it (B10 session 7) -->
+  <!-- pick: a point outside every pack on this machine → how to build it -->
   <section class="glass nd" id="nd" hidden aria-live="polite">
     <b class="nd-t"><i></i><span id="nd-tt">Khu này chưa có dữ liệu</span><button class="nd-x" id="nd-x" data-u-aria="close" aria-label="Đóng">×</button></b>
     <p class="mut2" id="nd-p"></p>

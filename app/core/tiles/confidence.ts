@@ -1,4 +1,4 @@
-// Tile "Data confidence" (Q24) — every building in the frame coloured by its height confidence:
+// Tile "Data confidence" — every building in the frame coloured by its height confidence:
 // A dark, B mid grey, C split by its cause (small < 30 m² → accent hatch; no height at all → accent fill).
 import { T } from "../i18n.ts";
 import { answer, footer, frameAndHeader, page, type Ctx } from "../chrome.ts";

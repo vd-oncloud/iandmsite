@@ -1,4 +1,4 @@
-// Tiles "High-rise" and "Low-rise" — one threshold (metres, set by the User; default on the tier edges of Q25),
+// Tiles "High-rise" and "Low-rise" — one threshold (metres, set by the User; default on the tier edges),
 // the selected buildings in the tile colour, the rest light, no-height in its own colour. Confidence C among the selected
 // is hatched (switch hatch_c). Answer block: how many, and the zone holding most of their footprint (arc on the frame).
 // High-rise labels the tallest buildings (at most 12, spread apart, never a level-C building): the height in metres or
@@ -55,7 +55,7 @@ function rise(c: Ctx, id: "highrise" | "lowrise"): string {
     ...(mz ? [mz.zone < 0 ? { v: A.spread, k: A.spread_k } : { v: t.zone[mz.zone], k: P(id === "highrise" ? A.where_high : A.where_low, "p", pct(mz.share, 1, lang)) }] : []),
   ]));
 
-  // floors on the same convention as the Q25 tier names (28 m starts "9–16", 14 m ends "3–4")
+  // floors on the same convention as the tier names (28 m starts "9–16", 14 m ends "3–4")
   const fl = id === "highrise" ? Math.ceil(th / FLOOR_M - 1e-9) : Math.ceil(th / FLOOR_M - 1e-9) - 1;
   const selLabel = id === "highrise" ? `≥ ${n(th, 1)} m` : `< ${n(th, 1)} m`;
   const selSub = id === "highrise" ? (lang === "vi" ? `≥ ${fl} tầng` : `≥ ${fl} fl`) : (lang === "vi" ? `≤ ${fl} tầng` : `≤ ${fl} fl`);

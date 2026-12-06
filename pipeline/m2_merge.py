@@ -1,8 +1,8 @@
 """M2 · Ghép chiều cao vào nhà, bề rộng vào đường, tính sẵn wind rose.
 
 Nhà   : footprint Overture (M1) → UTM 48N → diện tích; ước chiều cao = p90 điểm ảnh Google Open Buildings 2.5D
-        (band height, 0,5 m) nằm trong footprint — cùng cách thu-style/chuan_bi.py (mẫu B0). Đọc raster theo ô làm
-        0,02°; nhà chồng nhau tính riêng từng nhà để điểm ảnh chung được đếm cho cả hai (giống B0).
+        (band height, 0,5 m) nằm trong footprint — cùng cách với bản thử nghiệm trước đó. Đọc raster theo ô làm
+        0,02°; nhà chồng nhau tính riêng từng nhà để điểm ảnh chung được đếm cho cả hai (như bản thử nghiệm trước đó).
         "Bù nhà": Overture đã gộp OSM + Microsoft + Google Open Buildings → không thêm nguồn; ghi số theo nguồn.
 Đường : bề rộng = width_rules của Overture (thường từ thẻ OSM width) nếu có và hợp lý (1–60 m), còn lại giả định theo cấp.
 Gió   : ERA5 giờ 10 năm qua Open-Meteo tại tâm các ô 0,25° chạm vùng → hoa gió 16 hướng × 5 cấp tốc độ, cả năm + 2 mùa.
@@ -116,7 +116,7 @@ def estimate(utm, tiles):
     est = np.full(len(utm), np.nan); npx = np.zeros(len(utm), int)
     for k, (v, c) in res.items():
         est[k - 1], npx[k - 1] = v, c
-    # nhà chồng nhau: điểm ảnh chung bị nhãn sau đè → tính riêng (như B0 rasterize từng nhà)
+    # nhà chồng nhau: điểm ảnh chung bị nhãn sau đè → tính riêng (rasterize từng nhà)
     tree = shapely.STRtree(utm)
     a, b = tree.query(utm, predicate="intersects")
     pair = a != b

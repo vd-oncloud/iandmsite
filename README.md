@@ -62,7 +62,7 @@ When it prints `Local: http://localhost:5178/`, open that address in your browse
 
 ![Choose a site: circle or square frame](docs/img/pick-en.jpg)
 
-1. **Choose a site.** The map shows the **sample area: 3 × 3 km around Ben Thanh Market** (dashed frame, about 20,000 buildings). Click a point inside it, drag the red dot, or type a street / landmark name (accents optional) and press *Search*. A name search puts the dot on the road's centre line, so drag it onto your plot. Pick the **Frame**: *Circle* (radius 200–800 m) or *Square* (side 400–1,600 m, north up).
+1. **Choose a site.** The map shows the **sample area: 3 × 3 km around Ben Thanh Market** (about 20,000 buildings), drawn with an orange outline; the map outside it is dimmed. Click a point inside the outline, drag the red dot, or type a street / landmark name (accents optional) and press *Search*. A name search puts the dot on the road's centre line, so drag it onto your plot. Pick the **Frame**: *Circle* (radius 200–800 m) or *Square* (side 400–1,600 m, north up).
 2. **Analyse site**: about 1–3 seconds. The workspace has three parts: the **sidebar** (left) lists the 18 sheets in six groups (*Search* or `Ctrl K`, *Collapse* to icons), the **sheet** in the middle, and the **panel** (right) with the sheet's question, three numbers, its sources, confidence grades and options (threshold, season, date, layers). *Change* in the sidebar goes back to the map.
 3. **Export set** (sidebar): all sheets, the sheet on screen or none; SVG or PNG; plus the **Rhino .3dm** model (Rhino 7/8, metres) and the **site JSON** (the cut data). One download.
 4. **Design → Exploded diagram**: the site as stacked plates, 4 layers by default (ground and site, green and water, streets, buildings) and 7 more to tick (building use, public facilities, high-rise, trees, sun hours, walking, your locked massing). Drag to reorder, view from the SW or SE, orbit in 3D. *Export image* gives a **vector SVG** (one group per layer; opens in Illustrator and Rhino) or a PNG; *Add to set* puts it in the export.
@@ -105,7 +105,7 @@ When it prints `Local: http://localhost:5178/`, open that address in your browse
 | `npm error enoent … package.json` | The terminal is not in the right folder: go to the folder that contains `package.json` (step 2). |
 | `Port 5178 is already in use` | The app is already running in another terminal (use that one), or close it with `Ctrl + C` there. |
 | `npm install` fails with network errors | Check the internet connection / proxy, then run it again. |
-| "No data at …" and the card *No data for this area yet* | The point is outside the data area. Pick inside the dashed frame, or build that area with the command on the card ([guide](docs/build-your-area.md)). |
+| "No data at …" and the card *No data for this area yet* | The point is outside the data area. Pick inside the orange outline, or build that area with the command on the card ([guide](docs/build-your-area.md)). |
 | Some district buttons say "outside pack" and are greyed | Those districts are outside the sample area. |
 | The map background is blank | No internet: the background map is online. You can still type a street name and create diagrams. |
 
@@ -169,8 +169,8 @@ These apps change often: if a step differs, follow the app's own MCP documentati
 
 | Tool | Input | Output |
 |---|---|---|
-| `coverage` | — | packs available: extent, building count, confidence, sources + licences |
-| `find_site` | `query` (street / landmark name) or `lat` + `lon`; `r` 200–800 step 50 | `site_id`, buildings by confidence, warnings (empty area, frame crosses pack edge, centre on a road) |
+| `coverage` | — | packs available: the real outline of the area with data (km², wards), building count, confidence, sources + licences |
+| `find_site` | `query` (street / landmark name) or `lat` + `lon`; `r` 200–800 step 50 | `site_id`, buildings by confidence, warnings (empty area, frame crosses the edge of the area with data, centre on a road); a point outside the outline is refused (`OUTSIDE_PACK`) |
 | `list_tiles` | — | the 22 sheets, status, the question each answers, parameters |
 | `create_tile` | `tile`, `style`, `lang`, `params`, `use_proposal` | SVG file + the sheet's key numbers |
 | `describe_site` | `lang`, `use_proposal`, `date` | site-overview numbers with source, method and confidence; wind by season (direction = **blowing from**) |
@@ -208,10 +208,10 @@ npm test             # schemas, every diagram against approved reference output,
 
 | Folder | Contents |
 |---|---|
-| `schema/` | JSON Schemas for Region pack · Site context · Proposal, validator with semantic checks, samples ([docs/schemas.md](docs/schemas.md)) |
+| `schema/` | JSON Schemas for Region pack · Site context · Proposal, validator with semantic checks, samples ([docs/schemas.md](docs/schemas.md), Vietnamese) |
 | `pipeline/` | Python pipeline M1–M4, sample-pack cutter, site cutter (Python reference) |
 | `app/core/` | shared core: `renderTile(site, options) → SVG`, `export3dm(site) → .3dm`; no I/O, same input → same bytes |
-| `app/cut/` | cut a circular site from a pack (TypeScript, GEOS via WebAssembly) |
+| `app/cut/` | cut a circular or square site from a pack (TypeScript, GEOS via WebAssembly); `pick.ts`: site id, name search, point inside the pack outline |
 | `app/` | web app (Vite + MapLibre GL + PMTiles) |
 | `mcp/` | MCP server |
 | `tests/` | `npm test` |

@@ -1,4 +1,4 @@
-// Exploded diagram (B10 session 6): what each layer draws. A layer is not drawn again for the diagram: it is the map part of a
+// Exploded diagram: what each layer draws. A layer is not drawn again for the diagram: it is the map part of a
 // core tile (renderTile → the group clipped by the round frame), same data, same colours as the 2D sheet. Text on the map
 // (street names, floor labels) is left out: it would read slanted on an axonometric plate; names go in the label column.
 // The Buildings layer also stands its buildings up: one prism per building, coloured as that building on its tile.
@@ -17,7 +17,7 @@ export type Legend = { fill: string; line?: { w: number; dash?: string }; label:
 export type Prism = { id: string; polys: Pt[][][]; h: number; color: string };
 export type LayerData = {
   key: string; name: string;
-  /** plate colour (mock 6d / 6e: a plate a shade off the page, the ground a shade darker) */
+  /** plate colour (a plate a shade off the page, the ground a shade darker) */
   plate: string;
   /** SVG fragment in tile pixels (ids prefixed by the layer key) + the defs it uses (dot / hatch patterns) */
   frag: string; defs: string;
@@ -45,16 +45,16 @@ export const extent = (site: any, en: boolean) => {
   return isSq(site) ? `${f(2 * R)} × ${f(2 * R)} m` : `R ${f(R)} m`;
 };
 
-/** Diagram colours that are not a tile's: page, plates, rings, leader lines (mock 5-diagram.html, both themes). */
+/** Diagram colours that are not a tile's: page, plates, rings, leader lines (both themes). */
 export const DPAL = {
   paper: { bg: "#f7f5f0", ink: "#1d1d1f", mut: "#635d55", lead: "#a8a196", plate: "#ffffff", ground: "#e6e3de", ring: "#bdb6aa", hemi: 0xb9b2a4 },
   dark: { bg: "#1b1a19", ink: "#ece8e1", mut: "#b0a89c", lead: "#6b655c", plate: "#242321", ground: "#2f2d2a", ring: "#57524b", hemi: 0x2a2826 },
 };
 
-/** Default layers, top → bottom (mock 6d), and the ones the panel offers to tick. */
+/** Default layers, top → bottom, and the ones the panel offers to tick. */
 export const DEFAULT_KEYS = ["bld", "roads", "green", "ground"];
 export const EXTRA_KEYS = ["use", "facilities", "highrise", "trees", "sun", "walking", "proposal"];
-/** Stack tier, top = high (v0.2.1, Anh 06.12: "diagram luôn hợp lý về thứ tự"): 6 proposed massing · 5 buildings ·
+/** Stack tier, top = high (v0.2.1): 6 proposed massing · 5 buildings ·
  *  4 flat analysis layers · 3 streets · 2 green and water · 1 ground. A sheet added from the 2D view without a tier is analysis (4). */
 const TIER: Record<string, number> = {
   proposal: 6, bld: 5, buildings: 5, height: 5, highrise: 5, lowrise: 5,

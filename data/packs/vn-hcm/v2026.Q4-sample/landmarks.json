@@ -2,7 +2,7 @@
  "source": "overture-places",
  "confidence": "C",
  "curated_by": "lab",
- "note": "Địa danh lab chọn tay (SPEC Q26). Vị trí lấy nguyên từ Overture places 2026-11-18.0 (places bẩn) nên mức tin C. 4 mục mẫu B0, CHƯA Anh duyệt vị trí (B5).",
+ "note": "Địa danh chọn tay. Vị trí lấy nguyên từ Overture places 2026-11-18.0, chưa kiểm từng điểm, nên mức tin C.",
  "items": [
   {
    "id": "cho-ben-thanh",

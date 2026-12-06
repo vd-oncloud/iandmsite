@@ -19,7 +19,7 @@ On macOS / Linux use `python3.12` instead of `py -3.12` everywhere on this page.
 
 ## 2. Build
 
-Pick one of these, in the app folder:
+Pick one of these, in the app folder. In the app, *＋ Add another area* on the pick card (or a click outside every area) shows the `--tam` command for the map centre (or the clicked point), ready to copy.
 
 ```
 py -3.12 pipeline/run.py --tam 108.221,16.068          # the 0.1° cell (≈ 11 × 11 km) around a point: longitude,latitude
@@ -36,7 +36,7 @@ When it ends you see `gate: PASS …` and the folder of the new pack, for exampl
 
 ## 3. Open it in the app
 
-Run `npm run dev` (or reload the page if it is already running). The new area appears as a dashed frame on the map; click inside it and the app opens that pack. You can also open it directly: `http://localhost:5178/?pack=/packs/vn-dn/v2026.Q4-e1082n160`.
+Run `npm run dev` (or reload the page if it is already running). The new area appears on the map with an orange outline and its name, and in the row *Areas with data on this computer* on the pick card (*View ↗* zooms to it); click inside the outline and the app opens that pack. You can also open it directly: `http://localhost:5178/?pack=/packs/vn-dn/v2026.Q4-e1082n160`.
 
 ## Time and size (measured)
 

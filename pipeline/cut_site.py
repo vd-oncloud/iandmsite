@@ -1,8 +1,8 @@
 """Cắt một khu đất từ Region pack đã phát hành → Site context model (bản Python của M6, dùng cho mẫu kiểm B3).
 
 Đọc GeoParquet của gói (lọc theo cột bbox), đổi về mét cục bộ quanh tâm (UTM 48N, làm tròn cm), giữ phần tử chạm
-khung + đệm (R × 1,1) như thu-style/chuan_bi.py, rồi dựng đúng khuôn site-context (như convert_sample.py ở B0).
-Khác B0: chiều cao, mức tin, bậc, tên đường, bề rộng đường lấy thẳng từ gói (M2/M3), không tính lại.
+khung + đệm (R × 1,1) như bản thử nghiệm trước đó, rồi dựng đúng khuôn site-context (như convert_sample.py).
+Khác convert_sample.py: chiều cao, mức tin, bậc, tên đường, bề rộng đường lấy thẳng từ gói (M2/M3), không tính lại.
 
 Chạy (từ gốc repo):
   py -3.12 pipeline/cut_site.py <thư mục gói> [--id hcm-ben-thanh --lat 10.7725 --lon 106.698 --r 400] [--frame square] [--out <file>]
